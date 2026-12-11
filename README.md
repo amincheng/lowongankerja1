@@ -17,6 +17,12 @@ npm run dev
 
 Buka http://localhost:5173. Jika PostgreSQL sudah tersedia, lewati perintah Docker dan sesuaikan `DATABASE_URL` di `.env` dengan database yang sudah dibuat. `npm run db:init` membuat tabel dan menambahkan enam lowongan fiktif. Menjalankannya kembali tidak menggandakan data demo.
 
+Nama database bawaan adalah `loker1`. Jika volume Docker lama masih memakai `karirkita`, hentikan aplikasi yang terhubung ke database itu, jalankan perintah berikut dari folder proyek, lalu ubah bagian nama database di `DATABASE_URL` menjadi `loker1`.
+
+```sh
+docker compose exec -T postgres psql -U karir -d postgres -c 'ALTER DATABASE karirkita RENAME TO loker1;'
+```
+
 ## Akun demo
 
 `npm run db:demo-accounts` menambahkan empat akun untuk uji lokal. Lewati langkah itu pada server publik. Klik **Masuk** di header untuk mencoba akun berikut.
