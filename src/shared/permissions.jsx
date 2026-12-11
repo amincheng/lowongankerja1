@@ -1,0 +1,33 @@
+import React from 'react';
+
+export const membershipLabels = {
+  pending: 'Menunggu aktivasi',
+  active: 'Aktif',
+  inactive: 'Nonaktif'
+};
+
+export const companyPermissions = [
+  ['publish_jobs', 'Terbitkan lowongan'],
+  ['view_applications', 'Lihat jumlah lamaran'],
+  ['edit_company', 'Edit profil perusahaan']
+];
+
+export const supportPermissions = [
+  ['view_operations', 'Lihat operasi lowongan dan lamaran'],
+  ['view_companies', 'Lihat ringkasan profil perusahaan'],
+  ['view_memberships', 'Lihat ringkasan status keanggotaan']
+];
+
+export function canUseCompany(company, permission) {
+  return company.status === 'active' && (company.role === 'owner' || company.permissions.includes(permission));
+}
+
+export function PermissionOptions({ options, selected, onChange }) {
+  return <fieldset className="permission-options">
+    <legend>Izin akses</legend>
+    {options.map(([key, label]) => (
+      <label key={key}><input type="checkbox" checked={selected.includes(key)}
+        onChange={event => onChange(event.target.checked ? [...selected, key] : selected.filter(value => value !== key))} />{label}</label>
+    ))}
+  </fieldset>;
+}

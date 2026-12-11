@@ -1,4 +1,4 @@
-# KarirKita
+# LowonganKerja1
 
 Situs lowongan kerja berbahasa Indonesia dengan React dan Vite, Express di Node.js, serta PostgreSQL. Pengunjung bisa mencari dan memfilter lowongan, menyimpan lowongan di browser, dan mengirim lamaran demo yang disimpan di database.
 
@@ -11,10 +11,38 @@ npm install
 cp .env.example .env
 docker compose up -d --wait postgres
 npm run db:init
+npm run db:demo-accounts
 npm run dev
 ```
 
 Buka http://localhost:5173. Jika PostgreSQL sudah tersedia, lewati perintah Docker dan sesuaikan `DATABASE_URL` di `.env` dengan database yang sudah dibuat. `npm run db:init` membuat tabel dan menambahkan enam lowongan fiktif. Menjalankannya kembali tidak menggandakan data demo.
+
+## Akun demo
+
+`npm run db:demo-accounts` menambahkan empat akun untuk uji lokal. Lewati langkah itu pada server publik. Klik **Masuk** di header untuk mencoba akun berikut.
+
+| Peran | Email | Kata sandi |
+| --- | --- | --- |
+| Super Admin | admin@lowongankerja1.com | `AdminDemo!2026` |
+| Pencari Kerja | pelamar@lowongankerja1.com | `PelamarDemo!2026` |
+| Pemberi Kerja | rekruter@lowongankerja1.com | `RekruterDemo!2026` |
+| User Support | support@lowongankerja1.com | `SupportDemo!2026` |
+
+Setelah masuk, buka **Akun → Dashboard**. Super Admin melihat statistik, mengaktifkan atau menonaktifkan keanggotaan perusahaan, serta membuat akun dan mengatur izin User Support. User Support dapat melihat bagian dashboard yang diizinkan, yaitu operasi lowongan dan lamaran, ringkasan perusahaan, atau ringkasan status keanggotaan. Pemberi kerja mengakses perusahaan sesuai keanggotaan dan izinnya. Pencari kerja dapat membuka data diri, skill, dan lowongan tersimpan. Setel `COOKIE_SECURE=true` jika situs disajikan lewat HTTPS.
+
+Masuk sebagai pemberi kerja, lalu buka **Akun → Dashboard → Tambah perusahaan**. Nama perusahaan wajib diisi. Industri, lokasi, situs, dan deskripsi dapat dilengkapi kemudian. Akun yang membuat perusahaan menjadi kepala tim dengan akses aktif. Dari **Kelola profil & tim**, kepala tim dapat menambahkan akun pemberi kerja dan memilih izin **Terbitkan lowongan**, **Lihat jumlah lamaran**, atau **Edit profil perusahaan** untuk setiap anggota. Anggota baru menunggu aktivasi Super Admin. Saat keanggotaan dinonaktifkan, akses ke perusahaan tersebut berhenti dan lowongan terbit tetap tersedia.
+
+Setelah menyimpan profil perusahaan, kepala tim atau anggota dengan izin **Edit profil perusahaan** bisa membuka **Tag lokasi → Tambah tag lokasi**. Isi label seperti Gedung XXXX atau Kalibata, pilih negara, provinsi, dan kabupaten/kota, lalu tambahkan alamat jika perlu. Alamat lokasi yang dipilih ditampilkan pada iklan. Master wilayah ada di tabel `countries`, `provinces`, dan `cities`. Data awal memuat Indonesia, 38 provinsi, dan 514 kabupaten/kota.
+
+Di dashboard Super Admin, panel **Master lokasi** dapat menambah dan memperbarui negara, provinsi, kabupaten/kota, dan tag lokasi. Pilih wilayah induk sebelum menambah data. Kode wilayah yang sudah dipakai tetap menjadi identitas data. Master tag di tabel `location_tags` dapat diaktifkan atau dinonaktifkan dan memiliki salah satu dari sembilan jenis di `location_tag_types`. Pemberi kerja bisa memilih tag master aktif untuk wilayahnya atau membuat tag khusus perusahaan dengan jenis yang sesuai.
+
+Saat memilih **Pasang lowongan**, pilih perusahaan dan satu atau beberapa tag lokasi aktif dari perusahaan tersebut. Master profil dan tag ada di `companies` dan `company_locations`. Tabel `company_memberships` menghubungkan akun dan perusahaan. Tabel `job_locations` menyimpan salinan wilayah, label, dan alamat saat lowongan diterbitkan agar perubahan tag perusahaan tidak mengubah iklan lama. Lowongan lama dengan lokasi teks tetap ditampilkan.
+
+Pemberi kerja baru bisa memilih **Masuk → Daftar sebagai pemberi kerja**. Pendaftaran meminta email, kata sandi minimal 12 karakter, dan konfirmasi kata sandi. Untuk menerbitkan lowongan, akun harus menjadi pemilik atau anggota perusahaan yang dipilih. Pendaftaran saat ini belum memverifikasi kepemilikan email.
+
+Jalankan kembali `npm run db:init` pada database lama untuk membuat tabel baru, mengisi subkategori, dan memindahkan profil serta relasi lowongan lama ke master perusahaan. Profil dan lowongan lama dengan nama perusahaan yang berbeda dipisahkan per akun pemberi kerja karena nama saja belum cukup untuk menentukan kepemilikan bersama.
+
+Masuk sebagai pencari kerja dan buka **Akun → Data diri & skill** untuk mengisi profil dan memilih skill dari katalog. Setiap skill memiliki level Pemula, Menengah, Mahir, atau Ahli. Masukkan pengalaman dalam tahun dan bulan. PostgreSQL menyimpan durasi sebagai total bulan. Tabel `skills` memuat katalog awal, sedangkan `job_seeker_profiles` dan `job_seeker_skills` menyimpan data per akun.
 
 ## Menjalankan hasil build
 
@@ -25,4 +53,12 @@ npm start
 
 Express menyajikan frontend dan API di http://localhost:3001 dengan pengaturan bawaan.
 
-Lowongan dan perusahaan yang disertakan bersifat fiktif. Gunakan data contoh saat menguji formulir. Lamaran hanya masuk ke tabel `applications`. Versi ini belum memiliki akun perusahaan, panel admin, atau pengiriman email.
+## Struktur proyek
+
+- Menu **Artikel** tersedia di `/artikel` dengan 16 kategori, pencarian judul dan ringkasan, serta 12 artikel per halaman. Tabel `articles` menyimpan identitas dan kategori utama. Tabel `article_translations` menyimpan judul, slug, ringkasan, isi, dan tanggal terbit per bahasa. Nama kategori disimpan per bahasa di `article_category_translations`. API menerima parameter `lang` untuk memilih terjemahan yang sudah terbit. Artikel tambahan diimpor dari `server/database/seeds/articles/` saat inisialisasi.
+- `server/app.js` merakit middleware dan rute Express. `server/index.js` menjalankan server.
+- `server/modules/` memisahkan autentikasi, lowongan, taksonomi, profil pencari kerja, pemberi kerja, perusahaan, dashboard, dan pengaturan akses.
+- `server/database/` menyimpan koneksi PostgreSQL dan skema yang dijalankan oleh `npm run db:init`.
+- `src/app/` merakit navigasi dan halaman publik. `src/features/` memuat antarmuka per fitur dan `src/shared/` memuat utilitas bersama.
+
+Lowongan dan perusahaan yang disertakan bersifat fiktif. Gunakan data contoh saat menguji formulir. Lamaran disimpan di tabel `applications`. User Support memiliki akses baca ke ringkasan sesuai izin. Fitur edit atau hapus lowongan dan pengiriman email belum tersedia.

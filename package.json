@@ -7,7 +7,8 @@
     "dev": "concurrently -k -n api,web \"node --watch --env-file-if-exists=.env server/index.js\" \"vite --host 0.0.0.0\"",
     "db:init": "node --env-file-if-exists=.env server/init.js",
     "build": "vite build",
-    "start": "node --env-file-if-exists=.env server/index.js"
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "db:demo-accounts": "node --env-file-if-exists=.env server/demo-accounts.js"
   },
   "dependencies": {
     "express": "^5.1.0",

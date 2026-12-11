@@ -1,0 +1,39 @@
+import express from 'express';
+import { fileURLToPath } from 'node:url';
+import { auth } from './modules/auth/routes.js';
+import { profile } from './modules/job-seekers/routes.js';
+import { employers } from './modules/employers/routes.js';
+import { jobs } from './modules/jobs/routes.js';
+import { taxonomy } from './modules/taxonomy/routes.js';
+import { dashboard } from './modules/dashboard/routes.js';
+import { access } from './modules/access/routes.js';
+import { articles } from './modules/articles/routes.js';
+import { locations } from './modules/locations/routes.js';
+import { locationAdmin } from './modules/locations/admin.js';
+
+export const app = express();
+app.use(express.json({ limit: '16kb' }));
+app.use('/api/auth', auth);
+auth.use('/profile', profile);
+auth.use('/employer', employers);
+auth.use('/dashboard', dashboard);
+auth.use('/admin/access', access);
+auth.use('/admin/locations', locationAdmin);
+app.use('/api/categories', taxonomy);
+app.use('/api/jobs', jobs);
+app.use('/api/articles', articles);
+app.use('/api/locations', locations);
+
+app.use('/api', (_req, res) => res.status(404).json({ error: 'Endpoint tidak ditemukan.' }));
+app.use(express.static(fileURLToPath(new URL('../dist/', import.meta.url))));
+app.get(['/artikel', '/artikel/:slug'], (_req, res) => {
+  res.sendFile(fileURLToPath(new URL('../dist/index.html', import.meta.url)));
+});
+
+app.use((error, _req, res, _next) => {
+  if (error.status >= 400 && error.status < 500) {
+    return res.status(error.status).json({ error: 'Permintaan tidak valid.' });
+  }
+  console.error(error);
+  res.status(500).json({ error: 'Server sedang mengalami gangguan. Coba lagi sebentar.' });
+});

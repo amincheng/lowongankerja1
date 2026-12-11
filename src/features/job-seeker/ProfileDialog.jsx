@@ -1,0 +1,170 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Plus, Trash2, UserRound, X } from 'lucide-react';
+
+const levels = [
+  ['beginner', 'Pemula'], ['intermediate', 'Menengah'], ['advanced', 'Mahir'], ['expert', 'Ahli']
+];
+
+async function readJson(response) {
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) throw new Error(data?.error || 'Profil belum bisa diakses.');
+  return data;
+}
+
+export default function ProfileDialog({ onClose }) {
+  const dialog = useRef(null);
+  const [profile, setProfile] = useState(null);
+  const [catalog, setCatalog] = useState([]);
+  const [selected, setSelected] = useState('');
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    dialog.current.showModal();
+    const controller = new AbortController();
+    const { signal } = controller;
+    Promise.all([
+      fetch('/api/auth/profile', { signal }).then(readJson),
+      fetch('/api/auth/profile/catalog', { signal }).then(readJson)
+    ]).then(([data, skills]) => {
+      setCatalog(skills);
+      setProfile({
+        ...data,
+        skills: data.skills.map(skill => ({
+          ...skill, years: Math.floor(skill.experienceMonths / 12), months: skill.experienceMonths % 12
+        }))
+      });
+    }).catch(error => {
+      if (!signal.aborted) setError(error instanceof TypeError ? 'Koneksi gagal. Buka kembali profil untuk mencoba lagi.' : error.message);
+    });
+    return () => controller.abort();
+  }, []);
+
+  const skillById = new Map(catalog.map(skill => [skill.id, skill]));
+  const added = new Set(profile?.skills.map(skill => skill.skillId));
+  const term = search.trim().toLowerCase();
+  const choices = catalog.filter(skill => !added.has(skill.id) &&
+    (skill.name.toLowerCase().includes(term) || skill.group.toLowerCase().includes(term)));
+  const grouped = new Map();
+  for (const skill of choices) {
+    if (!grouped.has(skill.group)) grouped.set(skill.group, []);
+    grouped.get(skill.group).push(skill);
+  }
+
+  function changeField(event) {
+    const { name, value } = event.target;
+    setStatus('');
+    setProfile(previous => ({ ...previous, [name]: value }));
+  }
+
+  function changeSkill(skillId, values) {
+    setStatus('');
+    setProfile(previous => ({
+      ...previous,
+      skills: previous.skills.map(skill => skill.skillId === skillId ? { ...skill, ...values } : skill)
+    }));
+  }
+
+  function addSkill() {
+    const skillId = Number(selected);
+    if (!choices.some(skill => skill.id === skillId) || profile.skills.length >= 100) return;
+    setProfile(previous => ({
+      ...previous,
+      skills: [...previous.skills, { skillId, level: 'beginner', years: 0, months: 0 }]
+    }));
+    setSelected('');
+    setSearch('');
+    setStatus('');
+  }
+
+  function removeSkill(skillId) {
+    setProfile(previous => ({ ...previous, skills: previous.skills.filter(skill => skill.skillId !== skillId) }));
+    setStatus('');
+  }
+
+  async function save(event) {
+    event.preventDefault();
+    setSaving(true);
+    setError('');
+    setStatus('');
+    const skills = profile.skills.map(({ skillId, level, years, months }) => ({
+      skillId, level, experienceMonths: Number(years) * 12 + Number(months)
+    }));
+
+    try {
+      const response = await fetch('/api/auth/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...profile, skills })
+      });
+      setStatus((await readJson(response)).message);
+    } catch (error) {
+      setError(error instanceof TypeError ? 'Koneksi gagal. Coba simpan lagi.' : error.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <dialog ref={dialog} className="profile-dialog" aria-labelledby="profile-title" onClose={onClose}>
+      <div className="dialog-heading">
+        <span className="company-logo"><UserRound size={24} /></span>
+        <button className="save-icon" type="button" onClick={() => dialog.current.close()} aria-label="Tutup profil"><X size={20} /></button>
+      </div>
+      <h2 id="profile-title">Data diri &amp; skill</h2>
+      {!profile && (error ? <p role="alert">{error}</p> : <p role="status">Memuat profil…</p>)}
+      {profile && (
+        <form className="application account-form" onSubmit={save}>
+          <fieldset className="profile-fields" disabled={saving}>
+            <legend>Data diri</legend>
+            <label>Nama lengkap<input name="fullName" autoComplete="name" maxLength={120} value={profile.fullName} onChange={changeField} required /></label>
+            <div className="form-columns">
+              <label>Nomor telepon<input name="phone" type="tel" autoComplete="tel" maxLength={40} value={profile.phone} onChange={changeField} /></label>
+              <label>Domisili<input name="location" autoComplete="address-level2" maxLength={100} value={profile.location} onChange={changeField} /></label>
+            </div>
+            <label>Judul profesional<input name="headline" maxLength={140} value={profile.headline} onChange={changeField} /></label>
+            <label>Ringkasan profil<textarea name="summary" rows={3} maxLength={1500} value={profile.summary} onChange={changeField} /></label>
+          </fieldset>
+          <fieldset className="profile-fields" disabled={saving}>
+            <legend>Skill dan pengalaman</legend>
+            <label>Cari skill<input type="search" value={search} onChange={event => { setSearch(event.target.value); setSelected(''); }} placeholder="Contoh: Excel, React, atau Kesehatan" /></label>
+            <div className="skill-picker">
+              <select aria-label="Pilih skill" value={selected} onChange={event => setSelected(event.target.value)}>
+                <option value="">{choices.length ? 'Pilih dari katalog skill' : 'Tidak ada skill yang cocok'}</option>
+                {[...grouped].map(([group, skills]) => (
+                  <optgroup key={group} label={group}>
+                    {skills.map(skill => <option key={skill.id} value={skill.id}>{skill.name}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+              <button className="secondary" type="button" disabled={!selected || profile.skills.length >= 100} onClick={addSkill}><Plus size={16} /> Tambah skill</button>
+            </div>
+            {profile.skills.length === 0 && <p>Belum ada skill yang ditambahkan.</p>}
+            {profile.skills.length >= 100 && <p>Batas 100 skill tercapai.</p>}
+            {profile.skills.map(skill => {
+              const name = skillById.get(skill.skillId)?.name ?? 'Skill';
+              return (
+                <fieldset className="skill-row" key={skill.skillId}>
+                  <legend>{name}</legend>
+                  <label>Level
+                    <select aria-label={'Level ' + name} value={skill.level} onChange={event => changeSkill(skill.skillId, { level: event.target.value })}>
+                      {levels.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    </select>
+                  </label>
+                  <label>Tahun<input aria-label={'Tahun ' + name} type="number" min="0" max="80" step="1" value={skill.years} onChange={event => changeSkill(skill.skillId, { years: event.target.value })} /></label>
+                  <label>Bulan<input aria-label={'Bulan ' + name} type="number" min="0" max="11" step="1" value={skill.months} onChange={event => changeSkill(skill.skillId, { months: event.target.value })} /></label>
+                  <button className="save-icon" type="button" aria-label={'Hapus ' + name} onClick={() => removeSkill(skill.skillId)}><Trash2 size={16} /></button>
+                </fieldset>
+              );
+            })}
+          </fieldset>
+          {error && <p className="error" role="alert">{error}</p>}
+          {status && <p className="success" role="status">{status}</p>}
+          <button className="primary" type="submit" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan profil'}</button>
+        </form>
+      )}
+    </dialog>
+  );
+}

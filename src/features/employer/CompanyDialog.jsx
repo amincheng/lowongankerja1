@@ -1,0 +1,90 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Building2, X } from 'lucide-react';
+import { requestJson } from '../../shared/http.js';
+import CompanyTeam from './CompanyTeam.jsx';
+import CompanyLocations from './CompanyLocations.jsx';
+import { canUseCompany } from '../../shared/permissions.jsx';
+
+const emptyCompany = { name: '', industry: '', location: '', website: '', description: '' };
+const endpoint = '/api/auth/employer/companies';
+
+export default function CompanyDialog({ companyId, onClose, onSaved }) {
+  const dialog = useRef(null);
+  const [company, setCompany] = useState(companyId ? null : emptyCompany);
+  const [members, setMembers] = useState([]);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    dialog.current.showModal();
+    if (!companyId) return;
+    const controller = new AbortController();
+    requestJson(endpoint + '/' + companyId, { signal: controller.signal })
+      .then(data => {
+        setCompany(data.company);
+        setMembers(data.members);
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) setError(error.message);
+      });
+    return () => controller.abort();
+  }, [companyId]);
+
+  function change(event) {
+    const { name, value } = event.target;
+    setSaved(false);
+    setCompany(previous => ({ ...previous, [name]: value }));
+  }
+
+  async function save(event) {
+    event.preventDefault();
+    setPending(true);
+    setError('');
+    setSaved(false);
+    const creating = !company.id;
+    try {
+      const data = await requestJson(creating ? endpoint : endpoint + '/' + company.id, {
+        method: creating ? 'POST' : 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(company)
+      });
+      setCompany(data.company);
+      if (creating) setMembers(data.members);
+      setSaved(true);
+      onSaved();
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const readOnly = company?.id && !canUseCompany(company, 'edit_company');
+
+  return (
+    <dialog ref={dialog} onClose={onClose} aria-labelledby="company-title">
+      <div className="dialog-heading">
+        <span className="company-logo"><Building2 size={24} /></span>
+        <button className="save-icon" type="button" onClick={() => dialog.current.close()} aria-label="Tutup profil perusahaan"><X size={20} /></button>
+      </div>
+      <h2 id="company-title">{companyId || company?.id ? 'Profil perusahaan' : 'Tambah perusahaan'}</h2>
+      {company ? (
+        <>
+          <form className="application account-form" onSubmit={save}>
+            {!readOnly && <p>Nama perusahaan wajib diisi. Data lainnya bisa dilengkapi kemudian.</p>}
+            <label>Nama perusahaan<input name="name" value={company.name} onChange={change} maxLength={120} required readOnly={readOnly} disabled={pending} /></label>
+            <label>Industri<input name="industry" value={company.industry} onChange={change} maxLength={120} readOnly={readOnly} disabled={pending} /></label>
+            <label>Situs perusahaan<input type="url" name="website" value={company.website} onChange={change} placeholder="https://…" maxLength={500} readOnly={readOnly} disabled={pending} /></label>
+            <label>Tentang perusahaan<textarea name="description" value={company.description} onChange={change} rows={4} maxLength={2000} readOnly={readOnly} disabled={pending} /></label>
+            {saved && <p className="success" role="status">Profil perusahaan sudah disimpan.</p>}
+            {error && <p className="error" role="alert">{error}</p>}
+            {!readOnly && <button className="primary" disabled={pending}>{pending ? 'Menyimpan…' : 'Simpan profil perusahaan'}</button>}
+          </form>
+          {company.id && <CompanyLocations companyId={company.id} readOnly={readOnly} onUpdated={onSaved} />}
+          {company.role === 'owner' && <CompanyTeam companyId={company.id} members={members} onMembersChange={setMembers} />}
+        </>
+      ) : error ? <p role="alert">{error}</p> : <p role="status">Memuat profil perusahaan…</p>}
+    </dialog>
+  );
+}
