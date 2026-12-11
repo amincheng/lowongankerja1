@@ -62,6 +62,9 @@ CREATE TABLE IF NOT EXISTS applications (
   UNIQUE (job_id, email)
 );
 
+DO $$
+BEGIN
+IF current_setting('lowongankerja1.skip_demo_jobs', true) IS DISTINCT FROM 'on' THEN
 INSERT INTO jobs
   (slug, title, company, location, category, employment_type, arrangement, salary, description, logo, color, posted_at)
 VALUES
@@ -78,6 +81,8 @@ VALUES
   ('people-operations', 'People Operations Intern', 'Tim Reka', 'Yogyakarta', 'Sumber Daya Manusia', 'Magang', 'Hibrida', 'Rp2–4 juta',
    'Dukung proses rekrutmen dan orientasi karyawan. Kamu akan membantu menjadwalkan wawancara, merapikan data kandidat, dan menyiapkan materi orientasi.', 'users', 'purple', now() - interval '4 days')
 ON CONFLICT (slug) DO NOTHING;
+END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS categories (
   name text PRIMARY KEY

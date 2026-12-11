@@ -1,0 +1,46 @@
+services:
+  db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: loker1
+      POSTGRES_USER: karir
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD wajib diisi}
+    volumes:
+      - loker1-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "karir", "-d", "loker1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      database:
+        aliases:
+          - lowongankerja1-db
+    restart: unless-stopped
+
+  web:
+    build: .
+    environment:
+      PORT: 3001
+      COOKIE_SECURE: "true"
+      DATABASE_URL: postgresql://karir:${DB_PASSWORD:?DB_PASSWORD wajib diisi}@lowongankerja1-db:5432/loker1
+      PGOPTIONS: "-c lowongankerja1.skip_demo_jobs=on"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      database:
+      ingress:
+        aliases:
+          - lowongankerja1-web
+    restart: unless-stopped
+
+volumes:
+  loker1-data:
+
+networks:
+  database:
+    internal: true
+  ingress:
+    external: true
+    name: ${INGRESS_NETWORK:?INGRESS_NETWORK wajib diisi}

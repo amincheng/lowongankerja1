@@ -115,8 +115,8 @@ export function JobDialog({ job, onClose }) {
       {success ? <p className="success" role="status"><Check size={18} />{success}</p> :
         applying ? (
           <form className="application" onSubmit={submit}>
-            <h3>Kirim lamaran demo</h3>
-            <p>Gunakan data contoh. Lamaran disimpan di database situs dan tidak dikirim ke perusahaan.</p>
+            <h3>{job.demo ? 'Kirim lamaran demo' : 'Kirim lamaran'}</h3>
+            {job.demo && <p>Gunakan data contoh. Lamaran disimpan di database situs dan tidak dikirim ke perusahaan.</p>}
             <label>Nama lengkap<input name="name" maxLength={120} required /></label>
             <label>Email<input name="email" type="email" maxLength={254} required /></label>
             <label>Tautan portofolio (opsional)<input name="portfolio" type="url" maxLength={500} placeholder="https://…" /></label>

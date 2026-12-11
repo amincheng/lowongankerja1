@@ -12,7 +12,7 @@ jobs.get('/', async (req, res) => {
   const { rows } = await pool.query(
     `SELECT jobs.id, slug, title, COALESCE(NULLIF(companies.name, ''), jobs.company) AS company,
        jobs.location, jobs.category, subcategories.name AS subcategory,
-       employment_type, arrangement, salary, jobs.description, logo, color, posted_at,
+       employment_type, arrangement, salary, jobs.description, logo, color, posted_at, jobs.employer_id IS NULL AS demo,
        CASE WHEN companies.id IS NOT NULL THEN json_build_object('name', companies.name, 'industry', companies.industry,
          'location', companies.location, 'website', companies.website, 'description', companies.description) END AS company_profile,
        COALESCE((SELECT json_agg(json_build_object('id', company_location_id, 'label', job_locations.label,

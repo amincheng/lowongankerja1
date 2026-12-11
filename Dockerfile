@@ -1,0 +1,20 @@
+FROM node:22-bookworm-slim AS frontend
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY index.html vite.config.js ./
+COPY public ./public
+COPY src ./src
+RUN npm run build
+
+FROM node:22-bookworm-slim
+WORKDIR /app
+ENV NODE_ENV=production
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+COPY --chown=node:node --from=frontend /app/dist ./dist
+COPY --chown=node:node server ./server
+RUN chown node:node package.json package-lock.json
+USER node
+EXPOSE 3001
+CMD ["npm", "start"]
