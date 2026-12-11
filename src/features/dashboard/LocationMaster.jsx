@@ -31,7 +31,7 @@ function MasterPicker({ label, selection, data, onSelect, onAdd, onEdit, enabled
       <select aria-label={label} value={selection} disabled={!enabled || !items.length} onChange={event => onSelect(event.target.value)}>
         <option value="">Pilih {label.toLowerCase()}</option>
         {items.map(item => <option key={item.code ?? item.id} value={item.code ?? item.id}>
-          {item.name}{item.typeName ? ' · ' + item.typeName : ''}{item.active === false ? ' (nonaktif)' : ''}
+          {item.name}{item.typeName ? ' · ' + item.typeName : ''}{item.districtName ? ' · ' + item.districtName : ''}{item.active === false ? ' (nonaktif)' : ''}
         </option>)}
       </select>
     </label>
@@ -43,9 +43,11 @@ function MasterPicker({ label, selection, data, onSelect, onAdd, onEdit, enabled
   </section>;
 }
 
-function MasterEditor({ editor, types, onSaved, onClose }) {
+function MasterEditor({ editor, types, districts, onSaved, onClose }) {
   const { kind, label, path, item } = editor;
-  const [values, setValues] = useState(item ?? { code: '', name: '', alpha3: '', kind: '', typeCode: '', active: true });
+  const [values, setValues] = useState(item ?? {
+    code: '', name: '', alpha3: '', kind: '', typeCode: '', active: true, districtCode: editor.initialDistrict
+  });
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
 
@@ -89,6 +91,11 @@ function MasterEditor({ editor, types, onSaved, onClose }) {
         <option value="">Pilih jenis tag</option>
         {types.map(type => <option key={type.code} value={type.code}>{type.name}</option>)}
       </select></label>
+      <label>Kecamatan tag (opsional)<select aria-label="Kecamatan tag (opsional)" value={values.districtCode ?? ''}
+        onChange={event => change('districtCode', event.target.value)}>
+        <option value="">Seluruh kabupaten/kota</option>
+        {districts.map(district => <option key={district.code} value={district.code}>{district.name}</option>)}
+      </select></label>
       <label className="location-toggle"><input type="checkbox" checked={values.active} onChange={event => change('active', event.target.checked)} /> Tag aktif</label>
     </>}
     {error && <p className="error" role="alert">{error}</p>}
@@ -103,6 +110,7 @@ function LocationCatalog() {
   const [country, setCountry] = useState('ID');
   const [province, setProvince] = useState('');
   const [city, setCity] = useState('');
+  const [district, setDistrict] = useState('');
   const [tag, setTag] = useState('');
   const [editor, setEditor] = useState(null);
   const [notice, setNotice] = useState('');
@@ -111,10 +119,13 @@ function LocationCatalog() {
   const countriesPath = '/countries';
   const provincesPath = country && countriesPath + '/' + country + '/provinces';
   const citiesPath = province && provincesPath + '/' + province + '/cities';
-  const tagsPath = city && citiesPath + '/' + city + '/tags';
+  const selectedCityPath = city && citiesPath + '/' + city;
+  const districtsPath = selectedCityPath && selectedCityPath + '/districts';
+  const tagsPath = selectedCityPath && selectedCityPath + '/tags';
   const countries = useMasterList(publicApi + countriesPath, 'countries', revision);
   const provinces = useMasterList(provincesPath && publicApi + provincesPath, 'provinces', revision);
   const cities = useMasterList(citiesPath && publicApi + citiesPath, 'cities', revision);
+  const districts = useMasterList(districtsPath && publicApi + districtsPath, 'districts', revision);
   const tags = useMasterList(tagsPath && adminApi + tagsPath, 'tags', revision);
   const types = useMasterList(publicApi + '/tag-types', 'types', 0);
 
@@ -126,13 +137,15 @@ function LocationCatalog() {
     if (kind === 'province') setProvince(value);
     if (kind === 'country' || kind === 'province') setCity('');
     if (kind === 'city') setCity(value);
+    if (['country', 'province', 'city'].includes(kind)) setDistrict('');
+    if (kind === 'district') setDistrict(value);
     setTag(kind === 'tag' ? value : '');
     setEditor(null);
     setNotice('');
   }
 
   function begin(kind, label, path, item = null) {
-    setEditor({ kind, label, path, item });
+    setEditor({ kind, label, path, item, initialDistrict: kind === 'tag' ? district : '' });
     setNotice('');
   }
 
@@ -149,6 +162,7 @@ function LocationCatalog() {
         ['country', 'Negara', countriesPath, country, countries],
         ['province', 'Provinsi', provincesPath, province, provinces],
         ['city', 'Kabupaten/Kota', citiesPath, city, cities],
+        ['district', 'Kecamatan', districtsPath, district, districts],
         ['tag', 'Tag lokasi', tagsPath, tag, tags]
       ].map(([kind, label, path, selection, data]) => <MasterPicker key={kind}
         label={label} selection={selection} data={data} enabled={Boolean(path)}
@@ -158,7 +172,7 @@ function LocationCatalog() {
     {types?.error && <p role="alert">{types.error}</p>}
     {notice && <p className="success" role="status">{notice}</p>}
     {editor && <MasterEditor key={editor.kind + ':' + (editor.item?.code ?? editor.item?.id ?? 'new')}
-      editor={editor} types={types?.items ?? []} onSaved={saved} onClose={() => setEditor(null)} />}
+      editor={editor} types={types?.items ?? []} districts={districts?.items ?? []} onSaved={saved} onClose={() => setEditor(null)} />}
   </>;
 }
 
@@ -167,7 +181,7 @@ export default function LocationMaster() {
   return <section className="dashboard-panel">
     <h2>Master lokasi</h2>
     <details className="support-create" onToggle={event => setOpen(event.currentTarget.open)}>
-      <summary>Kelola negara, provinsi, kabupaten/kota, dan tag lokasi</summary>
+      <summary>Kelola negara, provinsi, kabupaten/kota, kecamatan, dan tag lokasi</summary>
       {open && <LocationCatalog />}
     </details>
   </section>;

@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BriefcaseBusiness, Check, X } from 'lucide-react';
+import { BriefcaseBusiness, Check, Plus, X } from 'lucide-react';
 import { requestJson } from '../../shared/http.js';
 import { canUseCompany } from '../../shared/permissions.jsx';
+import JobLocationField, { emptyWorkLocation, prefillJobLocations } from './JobLocationField.jsx';
 
 export default function JobPostDialog({ categories, initialCompanyId, onClose, onPublished, returnToDashboard, onManageCompany }) {
   const dialog = useRef(null);
+  const locationKeys = useRef(0);
   const [category, setCategory] = useState('');
   const [subcategory, setSubcategory] = useState('');
   const [error, setError] = useState('');
@@ -14,8 +16,6 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
   const [companyId, setCompanyId] = useState('');
   const [locations, setLocations] = useState(null);
   const [locationError, setLocationError] = useState('');
-  const [locationIds, setLocationIds] = useState([]);
-  const company = companies?.find(item => item.id === Number(companyId));
   const subcategories = categories.find(item => item.name === category)?.subcategories ?? [];
 
   useEffect(() => {
@@ -39,12 +39,25 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
     if (!companyId) return;
     const controller = new AbortController();
     requestJson('/api/auth/employer/companies/' + companyId + '/locations', { signal: controller.signal })
-      .then(data => setLocations(data.locations.filter(item => item.active)))
+      .then(data => {
+        const prefilled = prefillJobLocations(data.locations);
+        setLocations((prefilled.length ? prefilled : [emptyWorkLocation])
+          .map(location => ({ ...location, key: ++locationKeys.current })));
+      })
       .catch(error => {
         if (!controller.signal.aborted) setLocationError(error.message);
       });
     return () => controller.abort();
   }, [companyId]);
+
+  function addLocation() {
+    const location = { ...emptyWorkLocation, key: ++locationKeys.current };
+    setLocations(previous => [...previous, location]);
+  }
+
+  function changeLocation(key, values) {
+    setLocations(previous => previous.map(location => location.key === key ? { ...location, ...values } : location));
+  }
 
   async function publish(event) {
     event.preventDefault();
@@ -56,7 +69,10 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
       const response = await fetch('/api/auth/employer/jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...fields, companyId: Number(companyId), locationIds, subcategoryId: Number(subcategory) })
+        body: JSON.stringify({
+          ...fields, companyId: Number(companyId), locations: locations.map(({ key, ...location }) => location),
+          subcategoryId: Number(subcategory)
+        })
       });
       const data = await response.json();
       if (!response.ok) {
@@ -92,10 +108,9 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
         <form className="application account-form" onSubmit={publish}>
           <label>Judul lowongan<input name="title" maxLength={120} required /></label>
           <label><span id="post-company-label">Perusahaan</span>
-            <select aria-labelledby="post-company-label" value={companyId} onChange={event => {
+            <select aria-labelledby="post-company-label" value={companyId} disabled={pending} onChange={event => {
               setCompanyId(event.target.value);
               setLocations(null);
-              setLocationIds([]);
               setLocationError('');
             }} required>
               <option value="">Pilih perusahaan</option>
@@ -118,28 +133,18 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
               </select>
             </label>
           </div>
-          <fieldset className="job-location-options">
-            <legend>Tag lokasi kerja</legend>
+          <section className="job-work-locations" aria-label="Lokasi kerja">
             {!companyId ? <p>Pilih perusahaan untuk menampilkan lokasinya.</p> : locationError ? <p role="alert">{locationError}</p> :
-              !locations ? <p role="status">Memuat lokasi perusahaan…</p> : locations.length ? (
+              !locations ? <p role="status">Memuat lokasi perusahaan…</p> : (
                 <>
-                  <p>Pilih satu atau beberapa tag lokasi. {locationIds.length} dipilih.</p>
-                  <div className="job-location-tags">
-                    {locations.map(item => (
-                      <label key={item.id} className="job-location-tag"><input type="checkbox" checked={locationIds.includes(item.id)}
-                        disabled={pending}
-                        onChange={event => setLocationIds(previous => event.target.checked ? [...previous, item.id] : previous.filter(id => id !== item.id))} />
-                        <span>{item.label} <small>{[item.typeName, item.cityName, item.provinceName].filter(Boolean).join(' · ')}</small></span>
-                      </label>
-                    ))}
-                  </div>
+                  <p>Isian awal mengikuti lokasi perusahaan. Sesuaikan wilayah dan pilih beberapa tag master jika diperlukan.</p>
+                  {locations.map((location, index) => <JobLocationField key={location.key} index={index} location={location}
+                    disabled={pending} onChange={values => changeLocation(location.key, values)}
+                    onRemove={locations.length > 1 ? () => setLocations(previous => previous.filter(item => item.key !== location.key)) : null} />)}
+                  <button type="button" className="secondary" onClick={addLocation} disabled={pending}><Plus size={16} /> Tambah lokasi kerja</button>
                 </>
-              ) : <>
-                <p>Perusahaan belum memiliki tag lokasi aktif.</p>
-                {company && canUseCompany(company, 'edit_company') && <button type="button" className="secondary"
-                  onClick={() => onManageCompany(company.id)}>Kelola tag lokasi</button>}
-              </>}
-          </fieldset>
+              )}
+          </section>
           <div className="form-columns">
             <label><span id="post-employment-label">Tipe pekerjaan</span>
               <select aria-labelledby="post-employment-label" name="employmentType" defaultValue="" required>
@@ -156,7 +161,10 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
           <label>Deskripsi pekerjaan<textarea name="description" rows={4} maxLength={3000} required /></label>
           {error && <p className="error" role="alert">{error}</p>}
           {categories.length === 0 && <p role="status">Kategori belum tersedia. Muat ulang halaman untuk mencoba lagi.</p>}
-          <button className="primary" disabled={pending || categories.length === 0 || locationIds.length === 0}>{pending ? 'Menerbitkan…' : 'Terbitkan lowongan'}</button>
+          <button className="primary" disabled={pending || categories.length === 0 || !locations?.length ||
+            locations.some(location => !location.countryCode || !location.provinceCode || !location.cityCode)}>
+            {pending ? 'Menerbitkan…' : 'Terbitkan lowongan'}
+          </button>
         </form>
       ) : error ? <p role="alert">{error}</p> : companies ? (
         <>

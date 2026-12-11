@@ -100,7 +100,7 @@ function EmployerOverview({ data, onCompany, onPost }) {
           <div>
             <strong>{company.name || 'Profil belum bernama'}</strong>
             <p>{[company.role === 'owner' ? 'Kepala tim' : 'Anggota tim', membershipLabels[company.status], company.industry,
-              company.locationCount + ' tag lokasi aktif'].filter(Boolean).join(' · ')}</p>
+              company.locationCount + ' lokasi aktif'].filter(Boolean).join(' · ')}</p>
           </div>
           <div className="company-list-actions">
             {company.status === 'active' && <button className="secondary" onClick={() => onCompany(company.id)}

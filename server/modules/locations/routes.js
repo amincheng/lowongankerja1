@@ -44,6 +44,16 @@ locations.get('/tag-types', async (_req, res) => {
   res.json({ types: rows });
 });
 
+locations.get('/countries/:countryCode/provinces/:provinceCode/cities/:cityCode/districts', async (req, res) => {
+  const { countryCode, provinceCode, cityCode } = req.params;
+  if (!regionCodes(countryCode, provinceCode, cityCode)) return res.status(400).json({ error: 'Kode wilayah tidak valid.' });
+  const { rows } = await pool.query(
+    'SELECT code, name FROM districts WHERE country_code = $1 AND province_code = $2 AND city_code = $3 ORDER BY name, code',
+    [countryCode, provinceCode, cityCode]
+  );
+  res.json({ districts: rows });
+});
+
 locations.get('/countries/:countryCode/provinces/:provinceCode/cities/:cityCode/tags', async (req, res) => {
   const { countryCode, provinceCode, cityCode } = req.params;
   if (!regionCodes(countryCode, provinceCode, cityCode)) return res.status(400).json({ error: 'Kode wilayah tidak valid.' });

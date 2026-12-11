@@ -76,7 +76,23 @@ export function JobDialog({ job, onClose }) {
       <div className="tags"><span>{job.employment_type}</span><span>{job.arrangement}</span><span>{job.salary}</span></div>
       <p className="company-name">{[job.category, job.subcategory].filter(Boolean).join(' / ')}</p>
       <p className="description">{job.description}</p>
-      {job.locations?.length > 0 && (
+      {job.workLocations?.length > 0 && (
+        <section className="job-company-profile">
+          <h3>Lokasi kerja</h3>
+          <ul className="job-locations">
+            {job.workLocations.map(location => <li key={location.id}>
+              <strong>{[location.district, location.city, location.province].filter(Boolean).join(', ')}</strong>
+              {location.address && <span>{location.address}</span>}
+              {location.tags.length > 0 && <ul className="job-locations work-tag-list">
+                {location.tags.map(tag => <li key={tag.id}>
+                  <strong className="location-tag">{tag.label}</strong><span>{[tag.type, tag.address].filter(Boolean).join(' · ')}</span>
+                </li>)}
+              </ul>}
+            </li>)}
+          </ul>
+        </section>
+      )}
+      {!job.workLocations?.length && job.locations?.length > 0 && (
         <section className="job-company-profile">
           <h3>Lokasi kerja</h3>
           <ul className="job-locations">

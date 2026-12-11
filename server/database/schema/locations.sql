@@ -668,9 +668,6 @@ CREATE TABLE IF NOT EXISTS location_tags (
   FOREIGN KEY (country_code, province_code, city_code) REFERENCES cities(country_code, province_code, code)
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS location_tags_region_name_idx
-  ON location_tags (country_code, province_code, city_code, type_code, lower(name));
-
 ALTER TABLE company_locations
   ADD COLUMN IF NOT EXISTS type_code text REFERENCES location_tag_types(code),
   ADD COLUMN IF NOT EXISTS master_tag_id integer REFERENCES location_tags(id);

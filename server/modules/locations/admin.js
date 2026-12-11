@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { pool } from '../../database/pool.js';
 import { positiveId } from '../access/policy.js';
 import { requireSuperAdmin } from '../auth/routes.js';
-import { listTags, regionCodes } from './tags.js';
+import { isDistrictCode, listTags, regionCodes } from './tags.js';
 
 export const locationAdmin = Router();
 locationAdmin.use(requireSuperAdmin);
@@ -19,15 +19,16 @@ function saveRegion({ path, codePattern, alternateField, alternatePattern, inser
     const creating = req.method === 'POST';
     const { code: inputCode, name, [alternateField]: alternate } = req.body ?? {};
     const code = creating ? inputCode : req.params.code;
-    const { countryCode, provinceCode } = req.params;
+    const { countryCode, provinceCode, cityCode } = req.params;
     if (!validCode(code, codePattern) || !validName(name) ||
         (countryCode !== undefined && !validCode(countryCode, countryCodePattern)) ||
         (provinceCode !== undefined && !validCode(provinceCode, provinceCodePattern)) ||
+        (cityCode !== undefined && !validCode(cityCode, cityCodePattern)) ||
         (alternatePattern && !alternatePattern(alternate))) {
       return res.status(400).json({ error: 'Periksa kode, nama, dan jenis wilayah.' });
     }
 
-    const scope = [countryCode, provinceCode].filter(value => value !== undefined);
+    const scope = [countryCode, provinceCode, cityCode].filter(value => value !== undefined);
     const parameters = [...scope, code, name.trim(), ...(alternateField ? [alternate] : [])];
     try {
       const { rows: [region] } = await pool.query(creating ? insert : update, parameters);
@@ -68,7 +69,15 @@ saveRegion({
   update: 'UPDATE cities SET name = $4, kind = $5 WHERE country_code = $1 AND province_code = $2 AND code = $3 RETURNING code, name, kind'
 });
 
-const cityPath = '/countries/:countryCode/provinces/:provinceCode/cities/:cityCode/tags';
+const cityRegionPath = '/countries/:countryCode/provinces/:provinceCode/cities/:cityCode';
+saveRegion({
+  path: cityRegionPath + '/districts',
+  codePattern: cityCodePattern,
+  insert: 'INSERT INTO districts (country_code, province_code, city_code, code, name) VALUES ($1, $2, $3, $4, $5) RETURNING code, name',
+  update: 'UPDATE districts SET name = $5 WHERE country_code = $1 AND province_code = $2 AND city_code = $3 AND code = $4 RETURNING code, name'
+});
+
+const cityPath = cityRegionPath + '/tags';
 locationAdmin.get(cityPath, async (req, res) => {
   const { countryCode, provinceCode, cityCode } = req.params;
   if (!regionCodes(countryCode, provinceCode, cityCode)) return res.status(400).json({ error: 'Kode wilayah tidak valid.' });
@@ -77,26 +86,27 @@ locationAdmin.get(cityPath, async (req, res) => {
 
 async function saveTag(req, res) {
   const { countryCode, provinceCode, cityCode } = req.params;
-  const { name, typeCode, active = true } = req.body ?? {};
+  const { name, typeCode, active = true, districtCode = null } = req.body ?? {};
   const creating = req.method === 'POST';
   const id = creating ? null : positiveId(req.params.id);
   if (!regionCodes(countryCode, provinceCode, cityCode) || !validName(name) ||
-      !validCode(typeCode, /^[a-z]{1,25}$/) || typeof active !== 'boolean' || (!creating && !id)) {
+      !validCode(typeCode, /^[a-z]{1,25}$/) || typeof active !== 'boolean' || (!creating && !id) ||
+      (districtCode !== null && districtCode !== '' && !isDistrictCode(districtCode))) {
     return res.status(400).json({ error: 'Periksa nama, jenis, dan status tag.' });
   }
   try {
     const { rows: [tag] } = await pool.query(creating
-      ? `INSERT INTO location_tags (country_code, province_code, city_code, name, type_code, active)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, name, type_code AS "typeCode", active`
-      : `UPDATE location_tags SET name = $4, type_code = $5, active = $6
-         WHERE country_code = $1 AND province_code = $2 AND city_code = $3 AND id = $7
+      ? `INSERT INTO location_tags (country_code, province_code, city_code, name, type_code, active, district_code)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, name, type_code AS "typeCode", active`
+      : `UPDATE location_tags SET name = $4, type_code = $5, active = $6, district_code = $7
+         WHERE country_code = $1 AND province_code = $2 AND city_code = $3 AND id = $8
          RETURNING id, name, type_code AS "typeCode", active`,
-    [countryCode, provinceCode, cityCode, name.trim(), typeCode, active, ...(creating ? [] : [id])]);
+    [countryCode, provinceCode, cityCode, name.trim(), typeCode, active, districtCode || null, ...(creating ? [] : [id])]);
     if (!tag) return res.status(404).json({ error: 'Tag lokasi tidak ditemukan.' });
     res.status(creating ? 201 : 200).json({ tag });
   } catch (error) {
     if (error.code === '23505') return res.status(409).json({ error: 'Tag dengan nama dan jenis itu sudah ada di kabupaten/kota ini.' });
-    if (error.code === '23503') return res.status(400).json({ error: 'Kabupaten/kota atau jenis tag tidak ditemukan.' });
+    if (error.code === '23503') return res.status(400).json({ error: 'Kabupaten/kota, kecamatan, atau jenis tag tidak ditemukan.' });
     throw error;
   }
 }
