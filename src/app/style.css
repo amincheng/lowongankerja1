@@ -30,7 +30,7 @@ button { color: inherit; }
 .account-button { display: flex; align-items: center; gap: 7px; margin-left: -42px; padding: 10px 14px; background: #1c4235; color: #fff; border: 1px solid #1c4235; border-radius: 9px; font-size: 14px; font-weight: 650; }
 .account-button:hover { background: #285942; }
 .account-button:disabled { opacity: .65; cursor: wait; }
-.hero { color: #fff; background: #112f29; position: relative; overflow: hidden; }
+.hero { color: #fff; background: #112f29; position: relative; }
 .hero-inner { position: relative; padding-block: 66px 46px; }
 .hero-pattern { position: absolute; inset: 0; pointer-events: none; background: repeating-radial-gradient(circle at 90% 56%, transparent 0 24px, #c1f78f1c 25px 26px, transparent 27px 39px); mask-image: linear-gradient(90deg, transparent 41%, black 86%); }
 .hero h1 { position: relative; margin: 0; font-size: clamp(46px, 6vw, 82px); line-height: .99; letter-spacing: -.075em; font-weight: 800; }
@@ -39,7 +39,11 @@ button { color: inherit; }
 .hero p { margin: 24px 0 29px; color: #cadbd1; font-size: 16px; line-height: 1.55; }
 .search { display: flex; align-items: stretch; gap: 7px; max-width: 770px; background: #fff; padding: 7px; border-radius: 12px; color: var(--ink); }
 .search label { flex: 1.2; display: flex; align-items: center; gap: 11px; padding: 0 13px; min-width: 0; color: #4c695c; }
-.search label:nth-child(2) { flex: 1; border-left: 1px solid var(--line); }
+.location-search { position: relative; display: flex; flex: 1; min-width: 0; border-left: 1px solid var(--line); }
+.location-suggestions { position: absolute; inset: calc(100% + 8px) 0 auto; z-index: 3; min-width: min(280px, 100%); max-height: 300px; overflow-y: auto; list-style: none; margin: 0; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: 0 8px 24px #102d2826; }
+.location-suggestions li { display: grid; gap: 3px; padding: 8px 10px; cursor: pointer; text-align: left; font-size: 14px; border-radius: 6px; }
+.location-suggestions li:hover, .location-suggestions li[aria-selected="true"] { background: #eaf4ed; }
+.location-suggestions span { font-size: 12px; color: #4c695c; }
 .search label svg { flex-shrink: 0; }
 .search input { min-width: 0; width: 100%; border: 0; padding: 12px 0; font-size: 14px; color: var(--ink); background: transparent; }
 .search input::placeholder { color: #566862; opacity: 1; }
@@ -228,7 +232,7 @@ dialog h2 { margin: 14px 0 3px; letter-spacing: -.035em; }
   .hero h1 { font-size: clamp(38px, 9vw, 58px); }
   .hero p { margin-block: 18px 22px; }
   .search { flex-direction: column; }
-  .search label:nth-child(2) { border: 0; border-top: 1px solid var(--line); }
+  .location-search { border: 0; border-top: 1px solid var(--line); }
   .listing { padding-block: 30px 42px; }
   .filter-bar { flex-wrap: wrap; gap: 9px; }
   .categories { width: 100%; flex-wrap: nowrap; overflow-x: auto; padding: 4px; }

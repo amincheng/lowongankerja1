@@ -1,11 +1,30 @@
 import { Router } from 'express';
 import { pool } from '../../database/pool.js';
+import { positiveId } from '../access/policy.js';
 
 export const jobs = Router();
 
+function readLocationKey(key) {
+  if (key === '' || key === 'remote') return [key, null, null, null, null, null];
+  if (typeof key !== 'string' || key.length > 110) return null;
+  const [kind, country, province, city, district, ...extra] = key.split(':');
+  if (kind === 'tag' && province === undefined && positiveId(country)) {
+    return [kind, null, null, null, null, positiveId(country)];
+  }
+  if (extra.length || !/^[A-Z]{2}$/.test(country ?? '') || !/^[A-Z0-9-]{1,30}$/.test(province ?? '')) return null;
+  if (kind === 'province' && city === undefined) return [kind, country, province, null, null, null];
+  if (!/^[A-Z0-9.-]{1,30}$/.test(city ?? '')) return null;
+  if (kind === 'city' && district === undefined) return [kind, country, province, city, null, null];
+  if (kind === 'district' && /^[A-Z0-9.-]{1,30}$/.test(district ?? '')) {
+    return [kind, country, province, city, district, null];
+  }
+  return null;
+}
+
 jobs.get('/', async (req, res) => {
-  const { q = '', category = '', location = '', type = '', sort = '' } = req.query;
-  if ([q, category, location, type, sort].some(value => typeof value !== 'string' || value.length > 120)) {
+  const { q = '', category = '', location = '', locationKey = '', type = '', sort = '' } = req.query;
+  const place = readLocationKey(locationKey);
+  if (!place || [q, category, location, type, sort].some(value => typeof value !== 'string' || value.length > 120)) {
     return res.status(400).json({ error: 'Filter pencarian tidak valid.' });
   }
 
@@ -40,12 +59,29 @@ jobs.get('/', async (req, res) => {
      LEFT JOIN companies ON companies.id = jobs.company_id
      WHERE strpos(lower(concat_ws(' ', title, COALESCE(NULLIF(companies.name, ''), jobs.company), jobs.category, subcategories.name)), lower($1)) > 0
        AND ($2 = '' OR jobs.category = $2)
-       AND (strpos(lower(concat_ws(' ', jobs.location, arrangement)), lower($3)) > 0
+       AND ($6 <> '' OR strpos(lower(concat_ws(' ', jobs.location, arrangement)), lower($3)) > 0
          OR EXISTS (SELECT 1 FROM job_work_locations AS work JOIN job_work_location_tags AS tags ON tags.work_location_id = work.id
            WHERE work.job_id = jobs.id AND strpos(lower(tags.label), lower($3)) > 0))
+       AND (
+         $6 = '' OR ($6 = 'remote' AND arrangement = 'Remote')
+         OR ($6 = 'tag' AND EXISTS (
+           SELECT 1 FROM job_work_locations AS work JOIN job_work_location_tags AS tags ON tags.work_location_id = work.id
+           WHERE work.job_id = jobs.id AND tags.tag_id = $11
+         ))
+         OR ($6 IN ('province', 'city', 'district') AND EXISTS (
+           SELECT 1 FROM job_work_locations AS work WHERE work.job_id = jobs.id
+             AND (work.country_code, work.province_code) = ($7, $8)
+             AND ($9::text IS NULL OR work.city_code = $9)
+             AND ($10::text IS NULL OR work.district_code = $10)
+           UNION ALL
+           SELECT 1 FROM job_locations AS legacy WHERE legacy.job_id = jobs.id AND $10 IS NULL
+             AND (legacy.country_code, legacy.province_code) = ($7, $8)
+             AND ($9 IS NULL OR legacy.city_code = $9)
+         ))
+       )
        AND ($4 = '' OR employment_type = $4)
      ORDER BY CASE WHEN $5 = 'oldest' THEN posted_at END ASC, posted_at DESC, jobs.id DESC`,
-    [q.trim(), category, location.trim(), type, sort]
+    [q.trim(), category, location.trim(), type, sort, ...place]
   );
   res.json(rows);
 });

@@ -20,11 +20,14 @@ services:
 
   web:
     build: .
+    image: lowongankerja1-web
     environment:
       PORT: 3001
       COOKIE_SECURE: "true"
-      DATABASE_URL: postgresql://karir:${DB_PASSWORD:?DB_PASSWORD wajib diisi}@lowongankerja1-db:5432/loker1
-      PGOPTIONS: "-c lowongankerja1.skip_demo_jobs=on"
+      PGHOST: lowongankerja1-db
+      PGDATABASE: loker1
+      PGUSER: loker1_app
+      PGPASSWORD: ${DB_RUNTIME_PASSWORD:?DB_RUNTIME_PASSWORD wajib diisi}
     depends_on:
       db:
         condition: service_healthy
@@ -33,7 +36,29 @@ services:
       ingress:
         aliases:
           - lowongankerja1-web
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/categories', { signal: AbortSignal.timeout(3000) }).then(r => { if (!r.ok) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]
+      interval: 5s
+      timeout: 4s
+      retries: 6
+      start_period: 10s
     restart: unless-stopped
+
+  migrate:
+    profiles: [maintenance]
+    image: lowongankerja1-web
+    command: ["npm", "run", "db:init"]
+    environment:
+      PGHOST: lowongankerja1-db
+      PGDATABASE: loker1
+      PGUSER: karir
+      PGPASSWORD: ${DB_PASSWORD:?DB_PASSWORD wajib diisi}
+      PGOPTIONS: "-c lowongankerja1.skip_demo_jobs=on"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - database
 
 volumes:
   loker1-data:

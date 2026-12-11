@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowRight, ArrowUpRight, Bookmark, BriefcaseBusiness, ChevronDown, Globe2, MapPin, Search, UserRound
+  ArrowDown, ArrowRight, ArrowUpRight, Bookmark, BriefcaseBusiness, ChevronDown, Globe2, Search, UserRound
 } from 'lucide-react';
 import AccountDialog from '../features/account/AccountDialog.jsx';
 import JobPostDialog from '../features/employer/JobPostDialog.jsx';
@@ -9,8 +9,9 @@ import { JobCard, JobDialog } from '../features/jobs/JobDetails.jsx';
 import Dashboard from '../features/dashboard/Dashboard.jsx';
 import CompanyDialog from '../features/employer/CompanyDialog.jsx';
 import ArticlePage from '../features/articles/ArticlePage.jsx';
+import LocationSearch from '../features/jobs/LocationSearch.jsx';
 
-const initialFilters = { q: '', location: '', category: '', type: '', sort: 'newest' };
+const initialFilters = { q: '', location: '', locationKey: '', category: '', type: '', sort: 'newest' };
 
 function readSaved() {
   try {
@@ -31,6 +32,7 @@ export default function App() {
   const [filters, setFilters] = useState(initialFilters);
   const [query, setQuery] = useState('');
   const [location, setLocation] = useState('');
+  const [locationKey, setLocationKey] = useState('');
   const [jobs, setJobs] = useState([]);
   const [saved, setSaved] = useState(readSaved);
   const [view, setView] = useState(() => window.location.hash === '#tersimpan' ? 'saved' : 'all');
@@ -158,18 +160,19 @@ export default function App() {
 
   function search(event) {
     event.preventDefault();
-    updateFilters({ q: query, location });
+    updateFilters({ q: query, location: locationKey ? '' : location, locationKey });
     goToResults('all');
   }
 
   function clearSearch() {
     setQuery('');
     setLocation('');
+    setLocationKey('');
     setFilters(initialFilters);
   }
 
   const visibleJobs = view === 'saved' ? jobs.filter(job => saved.includes(job.id)) : jobs;
-  const hasFilters = filters.q || filters.location || filters.category || filters.type;
+  const hasFilters = filters.q || filters.location || filters.locationKey || filters.category || filters.type;
 
   return (
     <>
@@ -201,7 +204,9 @@ export default function App() {
             <p>Cari peluang kerja berdasarkan posisi, lokasi, atau cara kerja yang kamu inginkan.</p>
             <form className="search" onSubmit={search}>
               <label><Search size={20} /><input aria-label="Posisi atau perusahaan" placeholder="Posisi atau perusahaan" value={query} maxLength={120} onChange={event => setQuery(event.target.value)} /></label>
-              <label><MapPin size={20} /><input aria-label="Kota atau remote" placeholder="Kota atau remote" value={location} maxLength={120} onChange={event => setLocation(event.target.value)} /></label>
+              <LocationSearch value={location} selectedKey={locationKey}
+                onChange={value => { setLocation(value); setLocationKey(''); }}
+                onSelect={(key, label) => { setLocation(label); setLocationKey(key); }} />
               <button className="primary" type="submit">Cari lowongan <ArrowRight size={18} /></button>
             </form>
             <div className="quick-search">
@@ -210,7 +215,8 @@ export default function App() {
                 <button key={term} onClick={() => {
                   setQuery(term === 'Remote' ? '' : term);
                   setLocation(term === 'Remote' ? term : '');
-                  setFilters({ ...initialFilters, q: term === 'Remote' ? '' : term, location: term === 'Remote' ? term : '' });
+                  setLocationKey(term === 'Remote' ? 'remote' : '');
+                  setFilters({ ...initialFilters, q: term === 'Remote' ? '' : term, locationKey: term === 'Remote' ? 'remote' : '' });
                   goToResults('all');
                 }}>{term}<ArrowUpRight size={12} /></button>
               ))}

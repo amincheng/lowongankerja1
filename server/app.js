@@ -12,6 +12,19 @@ import { locations } from './modules/locations/routes.js';
 import { locationAdmin } from './modules/locations/admin.js';
 
 export const app = express();
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.set({
+    'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY'
+  });
+  if (process.env.COOKIE_SECURE === 'true') {
+    res.set('Strict-Transport-Security', 'max-age=31536000');
+  }
+  next();
+});
 app.use(express.json({ limit: '16kb' }));
 app.use('/api/auth', auth);
 auth.use('/profile', profile);

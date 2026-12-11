@@ -1,18 +1,15 @@
 import { readFile } from 'node:fs/promises';
-import { pool } from './database/pool.js';
+import { runDatabaseOperation } from './database/operations.js';
 import { seedArticles } from './database/seeds/articles.js';
 
-try {
-  await pool.query(await readFile(new URL('./database/schema/core.sql', import.meta.url), 'utf8'));
-  await pool.query(await readFile(new URL('./database/schema/profile.sql', import.meta.url), 'utf8'));
-  await pool.query(await readFile(new URL('./database/schema/companies.sql', import.meta.url), 'utf8'));
-  await pool.query(await readFile(new URL('./database/schema/access.sql', import.meta.url), 'utf8'));
-  await pool.query(await readFile(new URL('./database/schema/articles.sql', import.meta.url), 'utf8'));
-  await pool.query(await readFile(new URL('./database/schema/locations.sql', import.meta.url), 'utf8'));
-  await pool.query(await readFile(new URL('./database/schema/districts.sql', import.meta.url), 'utf8'));
-  await pool.query(await readFile(new URL('./database/seeds/districts-id.sql', import.meta.url), 'utf8'));
-  await seedArticles();
-  console.log('Tabel dan data demo siap.');
-} finally {
-  await pool.end();
-}
+const files = [
+  'schema/core.sql', 'schema/profile.sql', 'schema/companies.sql', 'schema/access.sql',
+  'schema/articles.sql', 'schema/locations.sql', 'schema/districts.sql', 'seeds/districts-id.sql'
+];
+const stages = files.map(file => [file, async client => {
+  await client.query(await readFile(new URL('./database/' + file, import.meta.url), 'utf8'));
+}]);
+stages.push(['Artikel', seedArticles]);
+
+await runDatabaseOperation('migration', stages);
+console.log('Migrasi database selesai.');

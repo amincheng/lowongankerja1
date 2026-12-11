@@ -59,6 +59,40 @@ npm start
 
 Express menyajikan frontend dan API di http://localhost:3001 dengan pengaturan bawaan.
 
+## PostgreSQL produksi
+
+Compose produksi menjalankan aplikasi dengan role `loker1_app`. Role ini diberi izin per tabel dan memiliki batas waktu kueri 5 detik. Role `karir` hanya dipakai untuk bootstrap dan migrasi. Simpan `DB_PASSWORD`, `DB_RUNTIME_PASSWORD`, dan `INGRESS_NETWORK` dalam `.env` produksi dengan izin file `600`. Buat kata sandi runtime yang berbeda dengan `openssl rand -hex 32`.
+
+Untuk instalasi baru, buat image web, jalankan database, lalu inisialisasi skema melalui layanan migrasi.
+
+```sh
+docker compose -f compose.production.yaml build web
+docker compose -f compose.production.yaml up -d --wait db
+docker compose -f compose.production.yaml run --rm migrate
+```
+
+Setelah skema tersedia, masukkan kata sandi runtime dari `.env` ke sesi shell tanpa mencetaknya. Jalankan skrip provisioning dari akun pemeliharaan database berikut. Jalankan kembali skrip ini jika izin tabel atau kata sandi runtime berubah.
+
+```sh
+export DB_RUNTIME_PASSWORD="$(sed -n 's/^DB_RUNTIME_PASSWORD=//p' .env)"
+docker compose -f compose.production.yaml exec -T -e DB_RUNTIME_PASSWORD db \
+  psql -X -U karir -d loker1 < server/database/production-runtime.sql
+unset DB_RUNTIME_PASSWORD
+```
+
+## Riwayat deploy dan pemeliharaan database
+
+Untuk rilis produksi setelah PostgreSQL disiapkan, gunakan `bash scripts/deploy-production.sh <versi-rilis>`. Isi versi dengan tag rilis atau SHA commit sumber. Skrip mencatat deployment, membangun image, menjalankan migrasi, dan memeriksa kesehatan web sebelum mencatat keberhasilan. Jika pergantian web gagal, skrip mencoba menjalankan image web sebelumnya. Migrasi yang sudah berhasil tetap berlaku, jadi perubahan skema harus kompatibel dengan kedua versi web saat rilis.
+
+`npm run db:init` mencatat migrasi skema dan pengisian data awal. Untuk perubahan pemeliharaan SQL, jalankan dengan kredensial migrasi. Contoh pada Compose produksi:
+
+```sh
+docker compose -f compose.production.yaml run --rm -T -e RELEASE_VERSION=v1.2.3 migrate \
+  npm run db:update -- pembaruan-master < pembaruan-master.sql
+```
+
+Jalankan skrip SQL yang telah diperiksa. Untuk beberapa perintah yang harus berhasil bersama, gunakan satu transaksi. **Dashboard Super Admin → Riwayat deploy dan database** menampilkan versi, tahap terakhir, status, serta waktu mulai dan selesai dalam WIB. Role runtime hanya dapat membaca riwayat. Catatan tersedia sejak pemakaian alur ini. Operasi yang terputus sebelum status terakhir tersimpan tetap tercatat sebagai sedang berjalan.
+
 ## Struktur proyek
 
 - Menu **Artikel** tersedia di `/artikel` dengan 16 kategori, pencarian judul dan ringkasan, serta 12 artikel per halaman. Tabel `articles` menyimpan identitas dan kategori utama. Tabel `article_translations` menyimpan judul, slug, ringkasan, isi, dan tanggal terbit per bahasa. Nama kategori disimpan per bahasa di `article_category_translations`. API menerima parameter `lang` untuk memilih terjemahan yang sudah terbit. Artikel tambahan diimpor dari `server/database/seeds/articles/` saat inisialisasi.

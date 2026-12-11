@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import { pool } from '../../database/pool.js';
 import { listTags, regionCodes } from './tags.js';
+import { searchLocations } from './search.js';
 
 export const locations = Router();
+locations.get('/search', searchLocations);
 
 locations.get('/countries', async (_req, res) => {
   const { rows } = await pool.query(

@@ -5,6 +5,7 @@ import { roleLabels } from '../../shared/roles.js';
 import { canUseCompany, membershipLabels } from '../../shared/permissions.jsx';
 import AdminAccess from './AdminAccess.jsx';
 import LocationMaster from './LocationMaster.jsx';
+import MaintenanceHistory from './MaintenanceHistory.jsx';
 
 const dateFormat = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
 
@@ -59,6 +60,7 @@ function AdminOverview({ data, onUpdated }) {
       <h2>Akun berdasarkan peran</h2>
       <Metrics items={Object.entries(roleLabels).map(([role, label]) => [label, counts.get(role) ?? 0])} />
     </section>
+    <MaintenanceHistory />
     <AdminAccess onUpdated={onUpdated} />
     <LocationMaster />
     <RecentCompanies companies={companies} />

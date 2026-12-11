@@ -3,3 +3,4 @@ dist/
 .env
 /PublicKey/
 .DS_Store
+/.deploy.lock

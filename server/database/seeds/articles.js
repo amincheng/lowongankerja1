@@ -1,5 +1,4 @@
 import { readFile } from 'node:fs/promises';
-import { pool } from '../pool.js';
 
 const articles = [
   {
@@ -358,7 +357,7 @@ const articles = [
   }
 ];
 
-export async function seedArticles() {
+export async function seedArticles(client) {
   const data = await Promise.all(articles.map(async article => {
     const file = new URL('./articles/' + article.slug + '.md', import.meta.url);
     const markdown = await readFile(file, 'utf8');
@@ -369,7 +368,6 @@ export async function seedArticles() {
   }));
 
   const catalog = JSON.stringify(data);
-  const client = await pool.connect();
   try {
     await client.query('BEGIN');
     await client.query(
@@ -390,7 +388,5 @@ export async function seedArticles() {
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
-  } finally {
-    client.release();
   }
 }
