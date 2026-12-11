@@ -62,9 +62,10 @@ button { color: inherit; }
 .select select { appearance: none; border: 0; background: transparent; color: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
 .filter-bar { margin: 23px 0 17px; }
 .categories { display: flex; gap: 7px; flex-wrap: wrap; }
-.categories button { font-size: 13px; padding: 8px 12px; border-radius: 7px; border: 1px solid var(--line); background: #fff; color: #4a6055; white-space: nowrap; }
-.categories button.selected { background: #1c4235; color: #fff; border-color: #1c4235; }
-.categories button:hover:not(.selected) { background: #ebf2e8; }
+.categories a { font-size: 13px; padding: 8px 12px; border-radius: 7px; border: 1px solid var(--line); background: #fff; color: #4a6055; white-space: nowrap; text-decoration: none; }
+.categories a.selected { background: #1c4235; color: #fff; border-color: #1c4235; }
+.categories a:hover:not(.selected) { background: #ebf2e8; }
+.subcategories { margin-top: 8px; }
 .job-list { display: grid; gap: 10px; margin-top: 17px; }
 .job-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 16px; padding: 18px 20px; background: #fff; border: 1px solid #e0e6df; border-radius: 12px; }
 .job-card:hover { border-color: #a8bfad; }

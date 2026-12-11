@@ -1,0 +1,38 @@
+@lowongan_maintenance file {
+	root /config
+	try_files /lowongankerja1-maintenance
+}
+
+handle @lowongan_maintenance {
+	header {
+		Content-Type "text/html; charset=utf-8"
+		Cache-Control "no-store, max-age=0"
+		Retry-After "120"
+	}
+	respond <<HTML
+		<!doctype html>
+		<html lang="id">
+		<head>
+		  <meta charset="utf-8">
+		  <meta name="viewport" content="width=device-width, initial-scale=1">
+		  <title>Pemeliharaan · LowonganKerja1</title>
+		  <style>
+		    * { box-sizing: border-box; }
+		    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+		      background: #112f29; color: #fff; font: 1rem/1.6 system-ui, sans-serif; }
+		    main { width: min(100%, 34rem); }
+		    h1 { margin: .35em 0; font-size: clamp(2rem, 6vw, 3.5rem); line-height: 1.1; }
+		    p { margin: 0; color: #cadbd1; }
+		    strong { color: #c9ef78; }
+		  </style>
+		</head>
+		<body>
+		  <main>
+		    <strong>LowonganKerja1</strong>
+		    <h1>Situs sedang dalam pemeliharaan</h1>
+		    <p>Kami sedang memasang pembaruan. Silakan coba lagi beberapa menit lagi.</p>
+		  </main>
+		</body>
+		</html>
+		HTML 503
+}

@@ -6,6 +6,7 @@ import { canUseCompany, membershipLabels } from '../../shared/permissions.jsx';
 import AdminAccess from './AdminAccess.jsx';
 import LocationMaster from './LocationMaster.jsx';
 import MaintenanceHistory from './MaintenanceHistory.jsx';
+import PageTitleSettings from './PageTitleSettings.jsx';
 
 const dateFormat = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
 
@@ -48,7 +49,7 @@ function RecentCompanies({ companies }) {
   </section>;
 }
 
-function AdminOverview({ data, onUpdated }) {
+function AdminOverview({ data, categories, onUpdated }) {
   const { totals, accounts, companies } = data;
   const counts = new Map(accounts.map(account => [account.role, account.count]));
   return <>
@@ -60,6 +61,7 @@ function AdminOverview({ data, onUpdated }) {
       <h2>Akun berdasarkan peran</h2>
       <Metrics items={Object.entries(roleLabels).map(([role, label]) => [label, counts.get(role) ?? 0])} />
     </section>
+    <PageTitleSettings categories={categories} />
     <MaintenanceHistory />
     <AdminAccess onUpdated={onUpdated} />
     <LocationMaster />
@@ -134,7 +136,7 @@ function SeekerOverview({ data, savedCount, onProfile, onSaved, onBrowse }) {
   </>;
 }
 
-export default function Dashboard({ user, revision, savedCount, onBrowse, onSaved, onProfile, onCompany, onPost }) {
+export default function Dashboard({ user, categories, revision, savedCount, onBrowse, onSaved, onProfile, onCompany, onPost }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -159,7 +161,7 @@ export default function Dashboard({ user, revision, savedCount, onBrowse, onSave
       </div>
       {error && <div className="dashboard-panel"><p role="alert">{error}</p><button className="secondary" onClick={() => setRetry(value => value + 1)}>Coba lagi</button></div>}
       {!data && !error && <p role="status">Memuat dashboard…</p>}
-      {data?.role === 'super_admin' && <AdminOverview data={data} onUpdated={() => setRetry(value => value + 1)} />}
+      {data?.role === 'super_admin' && <AdminOverview data={data} categories={categories} onUpdated={() => setRetry(value => value + 1)} />}
       {data?.role === 'support' && <SupportOverview data={data} />}
       {data?.role === 'employer' && <EmployerOverview data={data} onCompany={onCompany} onPost={onPost} />}
       {data?.role === 'job_seeker' && <SeekerOverview data={data} savedCount={savedCount} onProfile={onProfile} onSaved={onSaved} onBrowse={onBrowse} />}

@@ -27,6 +27,11 @@ SQL
 
 previous_image=
 switched=0
+maintenance_on=0
+proxy_container=${DEPLOY_MAINTENANCE_PROXY:-}
+if [[ -z $proxy_container && -r .env ]]; then
+  proxy_container=$(sed -n 's/^DEPLOY_MAINTENANCE_PROXY=//p' .env)
+fi
 
 stage() {
   history -v id="$deployment_id" -v stage="$1" <<'SQL'
@@ -43,6 +48,13 @@ SQL
 
 rollout() { compose up -d --no-deps --no-build --wait --wait-timeout 60 web; }
 
+stop_maintenance() {
+  if (( maintenance_on )); then
+    docker exec "$proxy_container" rm -f /config/lowongankerja1-maintenance || return
+    maintenance_on=0
+  fi
+}
+
 on_exit() {
   local code=$?
   trap - EXIT
@@ -50,13 +62,17 @@ on_exit() {
     if [[ -n $previous_image ]]; then
       if ! docker image tag "$previous_image" lowongankerja1-web:latest; then
         stage 'Pemulihan image web gagal' || true
-      elif (( switched )); then
+      elif (( switched || maintenance_on )); then
         if rollout; then
-          stage 'Pemeriksaan web gagal, image sebelumnya dipulihkan' || true
+          stage 'Image web sebelumnya dipulihkan' || true
+          stop_maintenance || printf 'Mode maintenance belum dapat dinonaktifkan.\n' >&2
         else
           stage 'Pemulihan image web gagal' || true
         fi
       fi
+    fi
+    if (( maintenance_on )); then
+      printf 'Mode maintenance tetap aktif karena pemulihan belum terkonfirmasi.\n' >&2
     fi
     finish failed || printf 'Status deployment belum dapat diperbarui.\n' >&2
   fi
@@ -71,10 +87,17 @@ if [[ -n $previous_container ]]; then
   previous_image=$(docker inspect --format '{{.Image}}' "$previous_container")
 fi
 compose build web
+if [[ -n $proxy_container ]]; then
+  stage 'Aktivasi mode maintenance'
+  docker exec "$proxy_container" touch /config/lowongankerja1-maintenance
+  maintenance_on=1
+fi
 stage 'Migrasi database'
 compose run --rm -T -e "RELEASE_VERSION=$release" migrate
 stage 'Pemeriksaan web dan koneksi database'
 switched=1
 rollout
+stage 'Web sehat'
+stop_maintenance
 finish succeeded
 printf 'Deployment %s selesai. ID riwayat %s.\n' "$release" "$deployment_id"

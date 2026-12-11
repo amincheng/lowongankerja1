@@ -22,9 +22,11 @@ function readLocationKey(key) {
 }
 
 jobs.get('/', async (req, res) => {
-  const { q = '', category = '', location = '', locationKey = '', type = '', sort = '' } = req.query;
+  const { q = '', category = '', subcategory = '', location = '', locationKey = '', type = '', sort = '' } = req.query;
   const place = readLocationKey(locationKey);
-  if (!place || [q, category, location, type, sort].some(value => typeof value !== 'string' || value.length > 120)) {
+  const subcategoryId = subcategory === '' ? null : positiveId(subcategory);
+  if (!place || (subcategory !== '' && !subcategoryId) ||
+      [q, category, location, type, sort].some(value => typeof value !== 'string' || value.length > 120)) {
     return res.status(400).json({ error: 'Filter pencarian tidak valid.' });
   }
 
@@ -59,6 +61,7 @@ jobs.get('/', async (req, res) => {
      LEFT JOIN companies ON companies.id = jobs.company_id
      WHERE strpos(lower(concat_ws(' ', title, COALESCE(NULLIF(companies.name, ''), jobs.company), jobs.category, subcategories.name)), lower($1)) > 0
        AND ($2 = '' OR jobs.category = $2)
+       AND ($12::integer IS NULL OR jobs.subcategory_id = $12)
        AND ($6 <> '' OR strpos(lower(concat_ws(' ', jobs.location, arrangement)), lower($3)) > 0
          OR EXISTS (SELECT 1 FROM job_work_locations AS work JOIN job_work_location_tags AS tags ON tags.work_location_id = work.id
            WHERE work.job_id = jobs.id AND strpos(lower(tags.label), lower($3)) > 0))
@@ -81,7 +84,7 @@ jobs.get('/', async (req, res) => {
        )
        AND ($4 = '' OR employment_type = $4)
      ORDER BY CASE WHEN $5 = 'oldest' THEN posted_at END ASC, posted_at DESC, jobs.id DESC`,
-    [q.trim(), category, location.trim(), type, sort, ...place]
+    [q.trim(), category, location.trim(), type, sort, ...place, subcategoryId]
   );
   res.json(rows);
 });

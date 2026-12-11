@@ -5,6 +5,7 @@ import { profile } from './modules/job-seekers/routes.js';
 import { employers } from './modules/employers/routes.js';
 import { jobs } from './modules/jobs/routes.js';
 import { taxonomy } from './modules/taxonomy/routes.js';
+import { pageTitleAdmin, pageTitles, renderJobPage } from './modules/taxonomy/page-titles.js';
 import { dashboard } from './modules/dashboard/routes.js';
 import { access } from './modules/access/routes.js';
 import { articles } from './modules/articles/routes.js';
@@ -32,12 +33,15 @@ auth.use('/employer', employers);
 auth.use('/dashboard', dashboard);
 auth.use('/admin/access', access);
 auth.use('/admin/locations', locationAdmin);
+auth.use('/admin/page-titles', pageTitleAdmin);
 app.use('/api/categories', taxonomy);
+app.use('/api/page-titles', pageTitles);
 app.use('/api/jobs', jobs);
 app.use('/api/articles', articles);
 app.use('/api/locations', locations);
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Endpoint tidak ditemukan.' }));
+app.get(['/', '/index.html'], renderJobPage);
 app.use(express.static(fileURLToPath(new URL('../dist/', import.meta.url))));
 app.get(['/artikel', '/artikel/:slug'], (_req, res) => {
   res.sendFile(fileURLToPath(new URL('../dist/index.html', import.meta.url)));

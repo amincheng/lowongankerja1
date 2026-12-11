@@ -10,8 +10,17 @@ import Dashboard from '../features/dashboard/Dashboard.jsx';
 import CompanyDialog from '../features/employer/CompanyDialog.jsx';
 import ArticlePage from '../features/articles/ArticlePage.jsx';
 import LocationSearch from '../features/jobs/LocationSearch.jsx';
+import { jobPageHref, pageTitleParams } from '../shared/pageTitles.js';
+import { requestJson } from '../shared/http.js';
 
-const initialFilters = { q: '', location: '', locationKey: '', category: '', type: '', sort: 'newest' };
+const initialFilters = { q: '', location: '', locationKey: '', category: '', subcategory: '', type: '', sort: 'newest' };
+
+function readTaxonomy() {
+  const params = new URLSearchParams(window.location.search);
+  const category = params.get('kategori') ?? '';
+  const subcategory = params.get('subkategori') ?? '';
+  return { category, subcategory: category && /^[1-9]\d{0,9}$/.test(subcategory) ? subcategory : '' };
+}
 
 function readSaved() {
   try {
@@ -29,7 +38,7 @@ function Brand() {
 export default function App() {
   const articleRoute = window.location.pathname.match(/^\/artikel(?:\/([^/]+))?\/?$/);
   const isArticlesPage = Boolean(articleRoute);
-  const [filters, setFilters] = useState(initialFilters);
+  const [filters, setFilters] = useState(() => ({ ...initialFilters, ...readTaxonomy() }));
   const [query, setQuery] = useState('');
   const [location, setLocation] = useState('');
   const [locationKey, setLocationKey] = useState('');
@@ -105,8 +114,42 @@ export default function App() {
     if (['#lowongan', '#tersimpan'].includes(window.location.hash)) results.current?.scrollIntoView();
   }, []);
 
+  useEffect(() => {
+    function onPopState() {
+      setFilters(previous => ({ ...previous, ...readTaxonomy() }));
+      setView(window.location.hash === '#tersimpan' ? 'saved' : 'all');
+      setDashboardOpen(false);
+    }
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
+    if (isArticlesPage || dashboardOpen) return;
+    const controller = new AbortController();
+    const params = pageTitleParams(filters.category, filters.subcategory);
+    requestJson('/api/page-titles?' + params, { signal: controller.signal })
+      .then(({ title }) => { if (!controller.signal.aborted) document.title = title; })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [filters.category, filters.subcategory, isArticlesPage, dashboardOpen]);
+
   function updateFilters(values) {
     setFilters(previous => ({ ...previous, ...values }));
+  }
+
+  function updateTaxonomyUrl(category = '', subcategory = '') {
+    const href = jobPageHref(category, subcategory);
+    if (window.location.pathname + window.location.search + window.location.hash !== href) {
+      window.history.pushState(null, '', href);
+    }
+  }
+
+  function selectTaxonomy(event, category, subcategory = '') {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    updateTaxonomyUrl(category, subcategory);
+    updateFilters({ category, subcategory });
   }
 
   function toggleSave(id) {
@@ -168,20 +211,20 @@ export default function App() {
     setQuery('');
     setLocation('');
     setLocationKey('');
+    updateTaxonomyUrl();
     setFilters(initialFilters);
   }
 
   const visibleJobs = view === 'saved' ? jobs.filter(job => saved.includes(job.id)) : jobs;
+  const activeCategory = categories.find(category => category.name === filters.category);
+  const activeSubcategory = activeCategory?.subcategories.find(item => String(item.id) === filters.subcategory);
   const hasFilters = filters.q || filters.location || filters.locationKey || filters.category || filters.type;
 
   return (
     <>
       <header className="header">
         <div className="container header-inner">
-          <a href={isArticlesPage ? '/' : '#'} className="home" aria-label="LowonganKerja1, beranda" onClick={() => {
-            setDashboardOpen(false);
-            setView('all');
-          }}><Brand /></a>
+          <a href="/" className="home" aria-label="LowonganKerja1, beranda"><Brand /></a>
           <nav aria-label="Navigasi utama">
             <button className={!isArticlesPage && !dashboardOpen && view === 'all' ? 'current' : ''} onClick={() => goToResults('all')}>Jelajahi Lowongan</button>
             <a href="/artikel" aria-current={isArticlesPage && !dashboardOpen ? 'page' : undefined}>Artikel</a>
@@ -194,7 +237,7 @@ export default function App() {
           </button>
         </div>
       </header>
-      {dashboardOpen && user ? <Dashboard user={user} revision={dashboardRevision} savedCount={saved.length}
+      {dashboardOpen && user ? <Dashboard user={user} categories={categories} revision={dashboardRevision} savedCount={saved.length}
         onBrowse={() => goToResults('all')} onSaved={() => goToResults('saved')} onProfile={openProfile}
         onCompany={openCompany} onPost={openPost} /> : isArticlesPage ? <ArticlePage slug={articleRoute[1]} /> : <main>
         <section className="hero">
@@ -216,6 +259,7 @@ export default function App() {
                   setQuery(term === 'Remote' ? '' : term);
                   setLocation(term === 'Remote' ? term : '');
                   setLocationKey(term === 'Remote' ? 'remote' : '');
+                  updateTaxonomyUrl();
                   setFilters({ ...initialFilters, q: term === 'Remote' ? '' : term, locationKey: term === 'Remote' ? 'remote' : '' });
                   goToResults('all');
                 }}>{term}<ArrowUpRight size={12} /></button>
@@ -226,7 +270,8 @@ export default function App() {
         <section className="container listing" ref={results} id="lowongan" aria-labelledby="listing-title">
           <div className="listing-heading">
             <div>
-              <h2 id="listing-title">{view === 'saved' ? 'Lowongan tersimpan' : 'Jelajahi lowongan'}</h2>
+              <h2 id="listing-title">{view === 'saved' ? 'Lowongan tersimpan' :
+                activeSubcategory?.name || activeCategory?.name || 'Jelajahi lowongan'}</h2>
               <p aria-live="polite">{loading ? 'Memuat lowongan…' : error ? 'Lowongan belum bisa dimuat.' : visibleJobs.length + ' lowongan' + (view === 'saved' ? ' tersimpan' : ' ditemukan')}</p>
             </div>
             <label className="select sort"><ArrowDown size={15} /><select aria-label="Urutkan lowongan" value={filters.sort} onChange={event => updateFilters({ sort: event.target.value })}><option value="newest">Terbaru</option><option value="oldest">Terlama</option></select><ChevronDown size={14} /></label>
@@ -235,9 +280,22 @@ export default function App() {
             <div className="filter-bar">
               <div className="categories" aria-label="Kategori lowongan">
                 {['', ...categories.map(category => category.name)].map(category => (
-                  <button key={category} className={filters.category === category ? 'selected' : ''} aria-pressed={filters.category === category} onClick={() => updateFilters({ category })}>{category || 'Semua'}</button>
+                  <a key={category} href={jobPageHref(category)}
+                    className={filters.category === category ? 'selected' : ''}
+                    aria-current={filters.category === category && !filters.subcategory ? 'page' : undefined}
+                    onClick={event => selectTaxonomy(event, category)}>{category || 'Semua'}</a>
                 ))}
               </div>
+              {activeCategory?.subcategories.length > 0 && (
+                <div className="categories subcategories" aria-label="Subkategori lowongan">
+                  {activeCategory.subcategories.map(item => (
+                    <a key={item.id} href={jobPageHref(activeCategory.name, item.id)}
+                      className={String(item.id) === filters.subcategory ? 'selected' : ''}
+                      aria-current={String(item.id) === filters.subcategory ? 'page' : undefined}
+                      onClick={event => selectTaxonomy(event, activeCategory.name, String(item.id))}>{item.name}</a>
+                  ))}
+                </div>
+              )}
               <label className="select"><select aria-label="Tipe pekerjaan" value={filters.type} onChange={event => updateFilters({ type: event.target.value })}><option value="">Semua tipe</option><option>Penuh waktu</option><option>Paruh waktu</option><option>Kontrak</option><option>Magang</option></select><ChevronDown size={14} /></label>
             </div>
           )}

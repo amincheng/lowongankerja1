@@ -18,7 +18,7 @@ GRANT USAGE ON SCHEMA public TO loker1_app;
 
 GRANT SELECT ON
   applications, article_categories, article_category_translations, article_translations, articles,
-  categories, cities, companies, company_locations, company_memberships, countries, districts,
+  categories, cities, companies, company_locations, company_memberships, countries, districts, home_page_settings,
   job_locations, job_seeker_profiles, job_seeker_skills, job_work_location_tags, job_work_locations,
   jobs, location_tag_types, location_tags, maintenance_history, provinces, sessions, skills, subcategories, support_access, users
   TO loker1_app;
@@ -29,6 +29,7 @@ GRANT INSERT, UPDATE ON
   job_seeker_profiles, location_tags, provinces, support_access TO loker1_app;
 GRANT INSERT, DELETE ON job_seeker_skills TO loker1_app;
 GRANT DELETE ON company_memberships, sessions TO loker1_app;
+GRANT UPDATE (page_title) ON home_page_settings, categories, subcategories TO loker1_app;
 
 ALTER ROLE loker1_app IN DATABASE loker1 SET statement_timeout = '5s';
 ALTER ROLE loker1_app IN DATABASE loker1 SET lock_timeout = '2s';

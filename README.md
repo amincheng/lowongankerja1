@@ -84,6 +84,10 @@ unset DB_RUNTIME_PASSWORD
 
 Untuk rilis produksi setelah PostgreSQL disiapkan, gunakan `bash scripts/deploy-production.sh <versi-rilis>`. Isi versi dengan tag rilis atau SHA commit sumber. Skrip mencatat deployment, membangun image, menjalankan migrasi, dan memeriksa kesehatan web sebelum mencatat keberhasilan. Jika pergantian web gagal, skrip mencoba menjalankan image web sebelumnya. Migrasi yang sudah berhasil tetap berlaku, jadi perubahan skema harus kompatibel dengan kedua versi web saat rilis.
 
+Untuk mengaktifkan mode maintenance otomatis di VPS, masukkan isi `ops/caddy/maintenance.caddy` ke blok Caddy `www.lowongankerja1.com` sebelum `reverse_proxy`, lalu validasi dan muat ulang Caddy. Caddy harus memakai volume persisten di `/config`. Tambahkan `DEPLOY_MAINTENANCE_PROXY=krishand-cloud-production-proxy-1` ke `.env` produksi.
+
+Build berjalan saat website masih aktif. Setelah build selesai, Caddy mengembalikan halaman maintenance dengan HTTP `503` dan `Retry-After` selama migrasi dan pergantian image. Halaman normal kembali setelah web dan database sehat atau setelah versi web sebelumnya berhasil dipulihkan. Jika pemulihan gagal, halaman maintenance tetap aktif. Setelah memperbaiki dan memeriksa kesehatan web, operator dapat menonaktifkannya dengan `docker exec krishand-cloud-production-proxy-1 rm -f /config/lowongankerja1-maintenance`.
+
 `npm run db:init` mencatat migrasi skema dan pengisian data awal. Untuk perubahan pemeliharaan SQL, jalankan dengan kredensial migrasi. Contoh pada Compose produksi:
 
 ```sh
