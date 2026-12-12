@@ -2,8 +2,52 @@ import { Router } from 'express';
 import { pool } from '../../database/pool.js';
 import { positiveId } from '../access/policy.js';
 import { publicListing } from '../job-packages/credits.js';
+import { sendPage } from '../../render-page.js';
+import { jobCode } from './public-url.js';
+import { companyLogoUrl } from '../storage/company-logo.js';
 
 export const jobs = Router();
+
+const publicJobQuery = `SELECT jobs.id, jobs.slug, title, COALESCE(NULLIF(companies.name, ''), jobs.company) AS company,
+       jobs.location, jobs.category, subcategories.name AS subcategory, ${companyLogoUrl} AS "logoUrl",
+       employment_type, arrangement, salary, jobs.description, logo, color, posted_at, jobs.employer_id IS NULL AS demo,
+       COALESCE(jobs.premium_until > now(), false) AS premium,
+       json_build_object('system', system_apply, 'chat', chat_enabled, 'whatsapp', whatsapp <> '',
+         'email', application_email <> '') AS "applicationOptions",
+       json_build_object('gender', required_gender, 'minAge', min_age, 'maxAge', max_age, 'education', min_education,
+         'experience', min_experience_months,
+         'skills', COALESCE((SELECT json_agg(skills.name ORDER BY skills.name)
+           FROM job_required_skills JOIN skills ON skills.id = job_required_skills.skill_id
+           WHERE job_required_skills.job_id = jobs.id), '[]')) AS requirements,
+       CASE WHEN companies.id IS NOT NULL THEN json_build_object('name', companies.name, 'industry', companies.industry, 'employerType', companies.employer_type,
+         'location', companies.location, 'website', companies.website,
+         'description', COALESCE(NULLIF(staff_job_postings.company_profile, ''), companies.description)) END AS company_profile,
+       staff_job_postings.opening, staff_job_postings.requirements_text AS "requirementsText",
+       COALESCE(staff_job_postings.application_instructions <> '', false) AS "hasApplicationInstructions",
+       COALESCE((SELECT json_agg(json_build_object('id', company_location_id, 'label', job_locations.label,
+         'address', job_locations.address, 'city', cities.name, 'province', provinces.name, 'type', location_tag_types.name)
+         ORDER BY job_locations.label, company_location_id)
+         FROM job_locations JOIN cities ON (cities.country_code, cities.province_code, cities.code) =
+           (job_locations.country_code, job_locations.province_code, job_locations.city_code)
+         JOIN provinces ON (provinces.country_code, provinces.code) = (job_locations.country_code, job_locations.province_code)
+         LEFT JOIN location_tag_types ON location_tag_types.code = job_locations.type_code
+         WHERE job_locations.job_id = jobs.id), '[]') AS locations,
+       COALESCE((SELECT json_agg(json_build_object(
+         'id', work.id, 'city', cities.name, 'province', provinces.name, 'district', districts.name, 'address', work.address,
+         'tags', COALESCE((SELECT json_agg(json_build_object('id', tags.tag_id, 'label', tags.label,
+           'type', location_tag_types.name, 'address', tags.address) ORDER BY tags.label, tags.tag_id)
+           FROM job_work_location_tags AS tags JOIN location_tag_types ON location_tag_types.code = tags.type_code
+           WHERE tags.work_location_id = work.id), '[]')
+         ) ORDER BY provinces.name, cities.name, districts.name, work.id)
+         FROM job_work_locations AS work JOIN cities ON (cities.country_code, cities.province_code, cities.code) =
+           (work.country_code, work.province_code, work.city_code)
+         JOIN provinces ON (provinces.country_code, provinces.code) = (work.country_code, work.province_code)
+         LEFT JOIN districts ON (districts.country_code, districts.province_code, districts.city_code, districts.code) =
+           (work.country_code, work.province_code, work.city_code, work.district_code)
+         WHERE work.job_id = jobs.id), '[]') AS "workLocations"
+     FROM jobs LEFT JOIN subcategories ON subcategories.id = jobs.subcategory_id
+     LEFT JOIN companies ON companies.id = jobs.company_id
+     LEFT JOIN staff_job_postings ON staff_job_postings.job_id = jobs.id`;
 
 function readLocationKey(key) {
   if (key === '' || key === 'remote') return [key, null, null, null, null, null];
@@ -29,9 +73,57 @@ function numberFilter(raw, min, max) {
   return value >= min && value <= max ? value : NaN;
 }
 
+function slugText(value, limit) {
+  return value.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, limit).replace(/-+$/, '');
+}
+
+function publicJob(row) {
+  const code = jobCode(row.id);
+  const cities = [...new Set([...row.workLocations, ...row.locations].map(place => place.city).filter(Boolean))];
+  const location = cities.length > 2
+    ? cities.slice(0, 2).join(', ') + ' dan ' + (cities.length - 2) + ' lokasi lainnya'
+    : cities.join(', ') || row.location;
+  const prefix = [slugText(row.title, 96), slugText(row.company, 48), slugText(location, 48)].filter(Boolean).join('-');
+  const employer = [row.company, location].filter(Boolean).join(', ');
+  const title = [row.title, employer].filter(Boolean).join(' – ');
+  return {
+    ...row, code,
+    url: '/lowongan/' + (prefix ? prefix + '-' : '') + code.toLowerCase(),
+    pageTitle: title + ' (' + code + ') | LowonganKerja1'
+  };
+}
+
+async function findPublicJob(reference) {
+  if (reference.length > 208) return null;
+  const code = reference.match(/(?:^|-)lk-([0-9]{1,10})$/i);
+  const id = code && positiveId(code[1]);
+  if (!id) return null;
+  const { rows: [row] } = await pool.query(
+    `${publicJobQuery} WHERE jobs.id = $1 AND ${publicListing}`, [id]
+  );
+  return row ? publicJob(row) : null;
+}
+
+export async function renderJobDetail(req, res) {
+  const job = await findPublicJob(req.params.reference);
+  if (!job) return sendPage(res.status(404), 'Lowongan tidak ditemukan | LowonganKerja1');
+  if (req.path !== job.url) {
+    const { search } = new URL(req.originalUrl, 'http://localhost');
+    return res.redirect(301, job.url + search);
+  }
+  return sendPage(res, job.pageTitle);
+}
+
 jobs.get('/skills', async (_req, res) => {
   const { rows } = await pool.query('SELECT id, name, skill_group AS "group" FROM skills ORDER BY name, id');
   res.json({ skills: rows });
+});
+
+jobs.get('/detail/:reference', async (req, res) => {
+  const job = await findPublicJob(req.params.reference);
+  if (!job) return res.status(404).json({ error: 'Lowongan tidak ditemukan atau sudah ditutup.' });
+  return res.json({ job });
 });
 
 jobs.get('/', async (req, res) => {
@@ -61,42 +153,7 @@ jobs.get('/', async (req, res) => {
        UNION
        SELECT job_id FROM job_locations JOIN group_cities USING (country_code, province_code, city_code)
      )
-     SELECT jobs.id, jobs.slug, title, COALESCE(NULLIF(companies.name, ''), jobs.company) AS company,
-       jobs.location, jobs.category, subcategories.name AS subcategory,
-       employment_type, arrangement, salary, jobs.description, logo, color, posted_at, jobs.employer_id IS NULL AS demo,
-       COALESCE(jobs.premium_until > now(), false) AS premium,
-       json_build_object('system', system_apply, 'chat', chat_enabled, 'whatsapp', whatsapp <> '',
-         'email', application_email <> '') AS "applicationOptions",
-       json_build_object('gender', required_gender, 'minAge', min_age, 'maxAge', max_age, 'education', min_education,
-         'experience', min_experience_months,
-         'skills', COALESCE((SELECT json_agg(skills.name ORDER BY skills.name)
-           FROM job_required_skills JOIN skills ON skills.id = job_required_skills.skill_id
-           WHERE job_required_skills.job_id = jobs.id), '[]')) AS requirements,
-       CASE WHEN companies.id IS NOT NULL THEN json_build_object('name', companies.name, 'industry', companies.industry,
-         'location', companies.location, 'website', companies.website, 'description', companies.description) END AS company_profile,
-       COALESCE((SELECT json_agg(json_build_object('id', company_location_id, 'label', job_locations.label,
-         'address', job_locations.address, 'city', cities.name, 'province', provinces.name, 'type', location_tag_types.name)
-         ORDER BY job_locations.label, company_location_id)
-         FROM job_locations JOIN cities ON (cities.country_code, cities.province_code, cities.code) =
-           (job_locations.country_code, job_locations.province_code, job_locations.city_code)
-         JOIN provinces ON (provinces.country_code, provinces.code) = (job_locations.country_code, job_locations.province_code)
-         LEFT JOIN location_tag_types ON location_tag_types.code = job_locations.type_code
-         WHERE job_locations.job_id = jobs.id), '[]') AS locations,
-       COALESCE((SELECT json_agg(json_build_object(
-         'id', work.id, 'city', cities.name, 'province', provinces.name, 'district', districts.name, 'address', work.address,
-         'tags', COALESCE((SELECT json_agg(json_build_object('id', tags.tag_id, 'label', tags.label,
-           'type', location_tag_types.name, 'address', tags.address) ORDER BY tags.label, tags.tag_id)
-           FROM job_work_location_tags AS tags JOIN location_tag_types ON location_tag_types.code = tags.type_code
-           WHERE tags.work_location_id = work.id), '[]')
-         ) ORDER BY provinces.name, cities.name, districts.name, work.id)
-         FROM job_work_locations AS work JOIN cities ON (cities.country_code, cities.province_code, cities.code) =
-           (work.country_code, work.province_code, work.city_code)
-         JOIN provinces ON (provinces.country_code, provinces.code) = (work.country_code, work.province_code)
-         LEFT JOIN districts ON (districts.country_code, districts.province_code, districts.city_code, districts.code) =
-           (work.country_code, work.province_code, work.city_code, work.district_code)
-         WHERE work.job_id = jobs.id), '[]') AS "workLocations"
-     FROM jobs LEFT JOIN subcategories ON subcategories.id = jobs.subcategory_id
-     LEFT JOIN companies ON companies.id = jobs.company_id
+     ${publicJobQuery}
      LEFT JOIN group_jobs ON group_jobs.job_id = jobs.id
      WHERE ${publicListing}
        AND strpos(lower(concat_ws(' ', title, COALESCE(NULLIF(companies.name, ''), jobs.company), jobs.category, subcategories.name)), lower($1)) > 0
@@ -140,7 +197,7 @@ jobs.get('/', async (req, res) => {
       educationLevel, experienceMonths, candidateAge, arrangement, skillIds, featured === '1']
   );
   if (featured) res.set('Cache-Control', 'no-store');
-  res.json(rows);
+  res.json(rows.map(publicJob));
 });
 
 jobs.post('/:slug/applications', (_req, res) => {

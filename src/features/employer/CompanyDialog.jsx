@@ -4,8 +4,10 @@ import { requestJson } from '../../shared/http.js';
 import CompanyTeam from './CompanyTeam.jsx';
 import CompanyLocations from './CompanyLocations.jsx';
 import { canUseCompany } from '../../shared/permissions.jsx';
+import EmployerTypeField from './EmployerTypeField.jsx';
+import CompanyLogoUpload from './CompanyLogoUpload.jsx';
 
-const emptyCompany = { name: '', industry: '', location: '', website: '', description: '' };
+const emptyCompany = { name: '', industry: '', location: '', website: '', description: '', employerType: 'company' };
 const endpoint = '/api/auth/employer/companies';
 
 export default function CompanyDialog({ companyId, onClose, onSaved }) {
@@ -68,19 +70,26 @@ export default function CompanyDialog({ companyId, onClose, onSaved }) {
         <span className="company-logo"><Building2 size={24} /></span>
         <button className="save-icon" type="button" onClick={() => dialog.current.close()} aria-label="Tutup profil perusahaan"><X size={20} /></button>
       </div>
-      <h2 id="company-title">{companyId || company?.id ? 'Profil perusahaan' : 'Tambah perusahaan'}</h2>
+      <h2 id="company-title">{companyId || company?.id ? 'Profil pemberi kerja' : 'Tambah profil pemberi kerja'}</h2>
       {company ? (
         <>
           <form className="application account-form" onSubmit={save}>
-            {!readOnly && <p>Nama perusahaan wajib diisi. Data lainnya bisa dilengkapi kemudian.</p>}
-            <label>Nama perusahaan<input name="name" value={company.name} onChange={change} maxLength={120} required readOnly={readOnly} disabled={pending} /></label>
-            <label>Industri<input name="industry" value={company.industry} onChange={change} maxLength={120} readOnly={readOnly} disabled={pending} /></label>
-            <label>Situs perusahaan<input type="url" name="website" value={company.website} onChange={change} placeholder="https://…" maxLength={500} readOnly={readOnly} disabled={pending} /></label>
-            <label>Tentang perusahaan<textarea name="description" value={company.description} onChange={change} rows={4} maxLength={2000} readOnly={readOnly} disabled={pending} /></label>
-            {saved && <p className="success" role="status">Profil perusahaan sudah disimpan.</p>}
+            <EmployerTypeField value={company.employerType} onChange={change} disabled={Boolean(readOnly) || pending} />
+            <label>{company.employerType === 'individual' ? 'Nama pemberi kerja' : 'Nama perusahaan'}
+              <input name="name" value={company.name} onChange={change} maxLength={120} required readOnly={readOnly} disabled={pending} />
+            </label>
+            <label>Bidang usaha<input name="industry" value={company.industry} onChange={change} maxLength={120} readOnly={readOnly} disabled={pending} /></label>
+            <label>Situs web<input type="url" name="website" value={company.website} onChange={change} placeholder="https://…" maxLength={500} readOnly={readOnly} disabled={pending} /></label>
+            <label>Tentang pemberi kerja<textarea name="description" value={company.description} onChange={change} rows={4} maxLength={2000} readOnly={readOnly} disabled={pending} /></label>
+            {saved && <p className="success" role="status">Profil pemberi kerja sudah disimpan.</p>}
             {error && <p className="error" role="alert">{error}</p>}
-            {!readOnly && <button className="primary" disabled={pending}>{pending ? 'Menyimpan…' : 'Simpan profil perusahaan'}</button>}
+            {!readOnly && <button className="primary" disabled={pending}>{pending ? 'Menyimpan…' : 'Simpan profil'}</button>}
           </form>
+          {company.id && !readOnly && (
+            <CompanyLogoUpload endpoint={endpoint + '/' + company.id + '/logo'} logoUrl={company.logoUrl} disabled={pending}
+              onSaved={logoUrl => { setCompany(previous => ({ ...previous, logoUrl })); onSaved(); }} />
+          )}
+          {readOnly && company.logoUrl && <img src={company.logoUrl} alt="Logo pemberi kerja" className="company-logo-preview" />}
           {company.id && <CompanyLocations companyId={company.id} readOnly={readOnly} onUpdated={onSaved} />}
           {company.role === 'owner' && <CompanyTeam companyId={company.id} members={members} onMembersChange={setMembers} />}
         </>

@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, ArrowUpRight, BarChart3, Bookmark, BriefcaseBusiness, Check, Clock3, Code2, MapPin, Megaphone, Shapes, Users, Wallet, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, BarChart3, Bookmark, BriefcaseBusiness, Check, Clock3, Code2, MapPin, Megaphone, Shapes, Users, Wallet } from 'lucide-react';
 import { requestJson } from '../../shared/http.js';
 import { educationLabels, genderLabels } from '../recruitment/fields.jsx';
 import { useLocationList } from '../../shared/LocationRegion.jsx';
@@ -16,15 +16,20 @@ function relativeDate(value) {
 
 function CompanyLogo({ job }) {
   const Icon = logos[job.logo] || BriefcaseBusiness;
-  return <div className={'company-logo ' + job.color}><Icon size={24} /></div>;
+  const [unavailable, setUnavailable] = useState(null);
+  return <div className={'company-logo ' + job.color}>
+    {job.logoUrl && unavailable !== job.logoUrl
+      ? <img src={job.logoUrl} alt="" onError={() => setUnavailable(job.logoUrl)} />
+      : <Icon size={24} />}
+  </div>;
 }
 
-export function JobCard({ job, saved, onSave, onOpen }) {
+export function JobCard({ job, saved, onSave }) {
   return (
     <article className="job-card">
       <CompanyLogo job={job} />
       <div className="job-content">
-        <h3><button onClick={onOpen}>{job.title}</button></h3>
+        <h3><a href={job.url}>{job.title}</a></h3>
         <p className="company-name">{job.company}<span className="dot" /><MapPin size={14} />{job.location}</p>
         <div className="tags">{job.premium && <span className="premium-badge">Premium</span>}<span>{job.employment_type}</span><span>{job.arrangement}</span></div>
       </div>
@@ -38,8 +43,35 @@ export function JobCard({ job, saved, onSave, onOpen }) {
   );
 }
 
-export function JobDialog({ job, user, onClose, onSignIn, onChat }) {
-  const dialog = useRef(null);
+export function JobPage({ reference, user, checkingSession, onSignIn, onChat }) {
+  const [job, setJob] = useState(null);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    requestJson('/api/jobs/detail/' + encodeURIComponent(reference), { signal: controller.signal })
+      .then(({ job }) => {
+        if (!controller.signal.aborted) {
+          setJob(job);
+          document.title = job.pageTitle;
+        }
+      })
+      .catch(error => { if (!controller.signal.aborted) setError(error.message); });
+    return () => controller.abort();
+  }, [reference, retry]);
+
+  return <main className="container job-detail">
+    <a className="job-back" href="/#lowongan"><ArrowLeft size={17} /> Jelajahi lowongan</a>
+    {job ? <JobDetails job={job} user={user} checkingSession={checkingSession} onSignIn={onSignIn} onChat={onChat} /> :
+      error ? <div className="empty">
+        <p role="alert">{error}</p>
+        <button onClick={() => { setError(''); setRetry(value => value + 1); }}>Coba lagi</button>
+      </div> : <p role="status">Memuat lowongan…</p>}
+  </main>;
+}
+
+function JobDetails({ job, user, checkingSession, onSignIn, onChat }) {
   const [applying, setApplying] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -59,10 +91,6 @@ export function JobDialog({ job, user, onClose, onSignIn, onChat }) {
     requirements.experience != null && 'Pengalaman minimum ' + requirements.experience + ' bulan',
     requirements.skills.length > 0 && 'Skill wajib ' + requirements.skills.join(', ')
   ].filter(Boolean);
-
-  useEffect(() => {
-    dialog.current.showModal();
-  }, []);
 
   async function submit(event) {
     event.preventDefault();
@@ -91,7 +119,6 @@ export function JobDialog({ job, user, onClose, onSignIn, onChat }) {
         const { id } = await requestJson('/api/auth/recruitment/chat', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jobSlug: job.slug })
         });
-        dialog.current?.close();
         onChat(id);
       } else {
         setContact(await requestJson('/api/auth/recruitment/jobs/' + encodeURIComponent(job.slug) + '/contact'));
@@ -104,25 +131,24 @@ export function JobDialog({ job, user, onClose, onSignIn, onChat }) {
   }
 
   return (
-    <dialog ref={dialog} onClose={onClose} aria-labelledby="dialog-title">
-      <div className="dialog-heading">
-        <CompanyLogo job={job} />
-        <button className="save-icon" onClick={() => dialog.current.close()} aria-label="Tutup detail"><X size={20} /></button>
-      </div>
-      <h2 id="dialog-title">{job.title}</h2>
+    <article className="job-detail-card">
+      <CompanyLogo job={job} />
+      <h1>{job.title} <span className="job-code">({job.code})</span></h1>
       <p className="company-name">{job.company}<span className="dot" /><MapPin size={14} />{job.location}</p>
       <div className="tags">{job.premium && <span className="premium-badge">Premium</span>}
         <span>{job.employment_type}</span><span>{job.arrangement}</span><span>{job.salary}</span>
       </div>
       <p className="company-name">{[job.category, job.subcategory].filter(Boolean).join(' / ')}</p>
+      {job.opening && <p className="description">{job.opening}</p>}
       <p className="description">{job.description}</p>
-      {criteria.length > 0 && <section className="job-company-profile">
-        <h3>Persyaratan kandidat</h3>
-        <ul>{criteria.map(criterion => <li key={criterion}>{criterion}</li>)}</ul>
+      {(job.requirementsText || criteria.length > 0) && <section className="job-company-profile">
+        <h2>Persyaratan kandidat</h2>
+        {job.requirementsText && <p className="description">{job.requirementsText}</p>}
+        {criteria.length > 0 && <ul>{criteria.map(criterion => <li key={criterion}>{criterion}</li>)}</ul>}
       </section>}
       {job.workLocations?.length > 0 && (
         <section className="job-company-profile">
-          <h3>Lokasi kerja</h3>
+          <h2>Lokasi kerja</h2>
           <ul className="job-locations">
             {job.workLocations.map(location => <li key={location.id}>
               <strong>{[location.district, location.city, location.province].filter(Boolean).join(', ')}</strong>
@@ -138,7 +164,7 @@ export function JobDialog({ job, user, onClose, onSignIn, onChat }) {
       )}
       {!job.workLocations?.length && job.locations?.length > 0 && (
         <section className="job-company-profile">
-          <h3>Lokasi kerja</h3>
+          <h2>Lokasi kerja</h2>
           <ul className="job-locations">
             {job.locations.map(location => <li key={location.id}>
               <strong className="location-tag">{location.label}</strong>
@@ -150,27 +176,34 @@ export function JobDialog({ job, user, onClose, onSignIn, onChat }) {
       )}
       {job.company_profile && (
         <section className="job-company-profile">
-          <h3>Tentang {job.company_profile.name}</h3>
-          <p>{[job.company_profile.industry, job.company_profile.location].filter(Boolean).join(' · ')}</p>
+          <h2>Tentang {job.company_profile.name}</h2>
+          <p>{[job.company_profile.employerType === 'individual' ? 'Perorangan' : '', job.company_profile.industry,
+            job.company_profile.location].filter(Boolean).join(' · ')}</p>
           {job.company_profile.description && <p className="company-description">{job.company_profile.description}</p>}
           {job.company_profile.website && <a className="dashboard-link" href={job.company_profile.website} target="_blank" rel="noreferrer">Situs perusahaan</a>}
         </section>
       )}
-      {!user && <button className="primary" onClick={onSignIn}>Masuk atau daftar untuk melamar</button>}
+      {!user && !checkingSession && <button className="primary" onClick={onSignIn}>Masuk atau daftar untuk melamar</button>}
       {user && !seeker && <p>Masuk sebagai pencari kerja untuk melamar.</p>}
       {seeker && <>
         <div className="account-actions">
           {options.system && !applying && !success &&
             <button className="primary" onClick={() => setApplying(true)}>Lamar lewat LowonganKerja1 <ArrowUpRight size={17} /></button>}
           {options.chat && <button className="secondary" disabled={contactPending} onClick={() => openContact(true)}>Chat pemberi kerja</button>}
-          {(options.whatsapp || options.email) && !contact &&
-            <button className="secondary" disabled={contactPending} onClick={() => openContact(false)}>Lihat kontak lamaran</button>}
+          {(job.hasApplicationInstructions || options.whatsapp || options.email) && !contact &&
+            <button className="secondary" disabled={contactPending} onClick={() => openContact(false)}>
+              {job.hasApplicationInstructions ? 'Lihat cara melamar' : 'Lihat kontak lamaran'}
+            </button>}
           {contact?.whatsapp && <a className="secondary" href={'https://wa.me/' + contact.whatsapp} target="_blank" rel="noreferrer">WhatsApp</a>}
           {contact?.email && <a className="secondary" href={'mailto:' + encodeURIComponent(contact.email).replace('%40', '@')}>Kirim email lamaran</a>}
         </div>
+        {contact?.instructions && <section className="job-company-profile">
+          <h2>Cara melamar</h2>
+          <p className="description">{contact.instructions}</p>
+        </section>}
         {success ? <p className="success" role="status"><Check size={18} />{success}</p> : applying && (
           <form className="application" onSubmit={submit}>
-            <h3>{job.demo ? 'Kirim lamaran demo' : 'Kirim lamaran'}</h3>
+            <h2>{job.demo ? 'Kirim lamaran demo' : 'Kirim lamaran'}</h2>
             {job.demo && <p>Gunakan data contoh. Lamaran disimpan di database situs dan tidak dikirim ke perusahaan.</p>}
             {!job.demo && <p>Jenis kelamin, umur, pendidikan, pengalaman, dan skill dari profil akan disertakan untuk penyaringan.</p>}
             <label>Nama lengkap<input name="name" maxLength={120} required /></label>
@@ -193,6 +226,6 @@ export function JobDialog({ job, user, onClose, onSignIn, onChat }) {
         )}
       </>}
       {error && <p className="error" role="alert">{error}</p>}
-    </dialog>
+    </article>
   );
 }

@@ -13,6 +13,7 @@ import { PendingAccounts, PublicationManagement } from './PublicationManagement.
 import PackageAdministration from '../job-packages/PackageAdministration.jsx';
 import { CompanyCredits } from '../job-packages/EmployerCredits.jsx';
 import StorageSettings from '../storage/StorageSettings.jsx';
+import StaffPosting from './StaffPosting.jsx';
 import { ApplicationHistory, CandidateDirectory, HiringInbox } from '../recruitment/RecruitmentDashboard.jsx';
 
 const dateFormat = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
@@ -117,12 +118,12 @@ function EmployerOverview({ data, revision, onCompany, onPost, onChat }) {
       ...(totals.applications === null ? [] : [['Lamaran masuk', totals.applications]])
     ]} />
     <section className="dashboard-panel">
-      <h2>Perusahaan saya</h2>
+      <h2>Profil pemberi kerja</h2>
       {companies.length ? <ul className="company-list">
         {companies.map(company => <li key={company.id}>
           <div>
             <strong>{company.name || 'Profil belum bernama'}</strong>
-            <p>{[company.role === 'owner' ? 'Kepala tim' : 'Anggota tim', membershipLabels[company.status], company.industry,
+            <p>{[company.employerType === 'individual' ? 'Perorangan' : 'Perusahaan', company.role === 'owner' ? 'Kepala tim' : 'Anggota tim', membershipLabels[company.status], company.industry,
               company.locationCount + ' lokasi aktif'].filter(Boolean).join(' · ')}</p>
           </div>
           <div className="company-list-actions">
@@ -187,6 +188,8 @@ export default function Dashboard({ user, categories, revision, savedCount, onBr
       </div>
       {error && <div className="dashboard-panel"><p role="alert">{error}</p><button className="secondary" onClick={() => setRetry(value => value + 1)}>Coba lagi</button></div>}
       {!data && !error && <p role="status">Memuat dashboard…</p>}
+      {(data?.role === 'super_admin' || (data?.role === 'support' && data.permissions.includes('post_employer_jobs'))) &&
+        <StaffPosting categories={categories} />}
       {data?.role === 'super_admin' && <AdminOverview data={data} categories={categories} onChat={onChat} onUpdated={() => setRetry(value => value + 1)} />}
       {data?.role === 'support' && <SupportOverview data={data} />}
       {data?.role === 'employer' && <EmployerOverview data={data} revision={revision} onCompany={onCompany} onPost={onPost} onChat={onChat} />}

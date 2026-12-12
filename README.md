@@ -85,6 +85,8 @@ R2_SECRET_ACCESS_KEY=
 
 Setelah migrasi database dan deploy, buka **Dashboard Super Admin → Penyimpanan Cloudflare R2** untuk mengecek koneksi dan menyalin logo bawaan atau mengunggah logo baru. Jika R2 belum dikonfigurasi, situs memakai logo bawaan. Pencari kerja dapat mengunggah CV PDF hingga 8 MB dari profil dan memilih versi CV yang aktif saat mengirim lamaran. Pemberi kerja dapat mengunduh lampiran dari lamaran perusahaan yang berhak ia kelola. Mengganti atau melepas CV dari profil tetap mempertahankan dokumen yang sudah dilampirkan pada lamaran lama.
 
+Logo pemberi kerja memakai bucket media yang sama. Pemilik profil atau editor dapat mengunggah logo setelah akun aktif. Super Admin atau support berizin dapat mengunggahnya saat memposting lowongan atas nama pemberi kerja. Logo PNG, JPEG, atau WebP hingga 4 MB tampil di daftar dan detail lowongan.
+
 ### Cadangan PostgreSQL ke R2
 
 Siapkan `age` dan AWS CLI di VPS. Jalankan `aws configure --profile lowongankerja1-backup` memakai kredensial **Object Read & Write** khusus bucket `lowongankerja1-backups` dan region `auto`. Simpan kunci privat `age` di luar VPS untuk pemulihan. Jalankan dari direktori proyek produksi dengan endpoint S3 dan public recipient milik sistem cadangan.
@@ -96,6 +98,18 @@ bash scripts/backup-r2.sh
 ```
 
 Skrip memeriksa arsip dump, mengenkripsinya, dan memeriksa ukuran objek setelah unggah. Jika unggah gagal, skrip menampilkan lokasi salinan terenkripsi di VPS. Uji pemulihan dengan mengunduh objek, mendekripsi menggunakan `age -d -i` dan kunci privat, lalu jalankan `pg_restore` ke database terpisah. Jalankan skrip sesuai jadwal yang dipilih setelah uji pemulihan. [Siklus hidup objek R2](https://developers.cloudflare.com/r2/buckets/object-lifecycles/)
+
+## Pengiriman email lowongan dari dashboard
+
+Tambahkan pengaturan berikut di `.env` privat pada VPS. Isi `SMTP_FROM` dengan alamat pengirim yang disetujui penyedia SMTP. Enkode karakter khusus dalam nama pengguna dan kata sandi agar dapat dipakai di URL. Gunakan `smtp://` dengan STARTTLS atau `smtps://` dengan TLS langsung.
+
+```dotenv
+PUBLIC_SITE_URL=https://www.lowongankerja1.com
+SMTP_URL=
+SMTP_FROM=
+```
+
+Super Admin dapat memberi User Support izin **Posting lowongan dan kirim email atas nama perusahaan**. Dashboard menampilkan konfirmasi pengiriman setelah iklan terbit. Jika alamat penerima berbeda dari akun pemberi kerja, pesannya ditandai sebagai tes dan sandi yang ditampilkan berupa contoh. Kata sandi sementara dari undangan asli berlaku selama 24 jam dan harus diganti sebelum pemberi kerja bisa masuk.
 
 ## PostgreSQL produksi
 
@@ -143,4 +157,4 @@ Jalankan skrip SQL yang telah diperiksa. Untuk beberapa perintah yang harus berh
 - `server/database/` menyimpan koneksi PostgreSQL dan skema yang dijalankan oleh `npm run db:init`.
 - `src/app/` merakit navigasi dan halaman publik. `src/features/` memuat antarmuka per fitur dan `src/shared/` memuat utilitas bersama.
 
-Lowongan dan perusahaan yang disertakan bersifat fiktif. Gunakan data contoh saat menguji formulir. Lamaran disimpan di tabel `applications`. User Support memiliki akses baca ke ringkasan sesuai izin. Fitur edit atau hapus lowongan dan pengiriman email belum tersedia.
+Lowongan dan perusahaan contoh bersifat fiktif. Gunakan data contoh saat menguji formulir. Lamaran disimpan di tabel `applications`. User Support dapat membaca ringkasan atau memposting atas nama pemberi kerja sesuai izin. Pengiriman email dari dashboard memakai SMTP.

@@ -2,20 +2,12 @@ import { raw, Router } from 'express';
 import { readFile } from 'node:fs/promises';
 import { requireSuperAdmin } from '../auth/routes.js';
 import { checkStorage, getObject, putObject, sendObject, storageEnabled } from './r2.js';
+import { detectImage, imageTypes } from './image.js';
 
 export const storageAdmin = Router();
 const key = 'site/logo';
-const imageTypes = ['image/png', 'image/jpeg', 'image/webp'];
 const logoFile = new URL('../../../dist/lowongankerja1-logo.png', import.meta.url);
 const localLogo = new URL('../../../public/lowongankerja1-logo.png', import.meta.url);
-
-function detectImage(data) {
-  if (!Buffer.isBuffer(data)) return null;
-  if (data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return 'image/png';
-  if (data.subarray(0, 3).equals(Buffer.from([255, 216, 255]))) return 'image/jpeg';
-  if (data.subarray(0, 4).toString('ascii') === 'RIFF' && data.subarray(8, 12).toString('ascii') === 'WEBP') return 'image/webp';
-  return null;
-}
 
 async function shippedLogo() {
   try {

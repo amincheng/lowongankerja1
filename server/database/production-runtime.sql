@@ -46,6 +46,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON job_seeker_work_history TO loker1_app;
 GRANT SELECT ON job_seeker_work_experience TO loker1_app;
 GRANT SELECT, INSERT ON candidate_cv_files TO loker1_app;
 GRANT UPDATE (is_current) ON candidate_cv_files TO loker1_app;
+GRANT SELECT, INSERT, DELETE ON employer_setups TO loker1_app;
+GRANT UPDATE (temporary_hash, expires_at) ON employer_setups TO loker1_app;
+GRANT SELECT, INSERT ON staff_job_postings TO loker1_app;
+GRANT UPDATE (notified_at, test_sent_at) ON staff_job_postings TO loker1_app;
+GRANT UPDATE (password_hash) ON users TO loker1_app;
 
 ALTER ROLE loker1_app IN DATABASE loker1 SET statement_timeout = '5s';
 ALTER ROLE loker1_app IN DATABASE loker1 SET lock_timeout = '2s';

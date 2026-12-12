@@ -1,5 +1,5 @@
 export const companyPermissions = ['publish_jobs', 'view_applications', 'edit_company', 'manage_recruitment'];
-export const supportPermissions = ['view_operations', 'view_companies', 'view_memberships', 'manage_job_publication', 'activate_users'];
+export const supportPermissions = ['view_operations', 'view_companies', 'view_memberships', 'manage_job_publication', 'activate_users', 'post_employer_jobs'];
 
 export function validPermissions(requested, allowed) {
   return Array.isArray(requested) && requested.length <= allowed.length &&

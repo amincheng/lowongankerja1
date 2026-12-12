@@ -1,0 +1,239 @@
+import { randomBytes } from 'node:crypto';
+import { Router } from 'express';
+import { pool } from '../../database/pool.js';
+import { positiveId } from '../access/policy.js';
+import { hashPassword } from '../auth/routes.js';
+import { validEmployerType } from '../companies/profile.js';
+import { insertJob, postingError, prepareLocations, validText } from '../employers/posting.js';
+import { publicListing, validRequestKey } from '../job-packages/credits.js';
+import { requireWebsitePermission } from '../jobs/publication.js';
+import { jobCodePath } from '../jobs/public-url.js';
+import { recruitmentOptions, validId } from '../recruitment/rules.js';
+import { companyLogoBody, companyLogoUrl, uploadCompanyLogo } from '../storage/company-logo.js';
+import { storageEnabled } from '../storage/r2.js';
+import { mailEnabled, normalizeEmail, sendPostingEmail } from './mail.js';
+
+export const staffPosting = Router();
+staffPosting.use(requireWebsitePermission('post_employer_jobs'));
+
+const postings = `SELECT jobs.id, jobs.title, jobs.company, users.email, users.id AS "employerId", users.active,
+       jobs.company_id AS "companyId", ${companyLogoUrl} AS "logoUrl",
+       (${publicListing}) AS "isPublic",
+       staff_job_postings.notified_at AS "notifiedAt", staff_job_postings.test_sent_at AS "testSentAt",
+       employer_setups.user_id IS NOT NULL AS "needsSetup", employer_setups.expires_at > now() AS "setupReady"
+  FROM staff_job_postings JOIN jobs ON jobs.id = staff_job_postings.job_id
+  JOIN companies ON companies.id = jobs.company_id
+  JOIN users ON users.id = staff_job_postings.employer_id
+  LEFT JOIN employer_setups ON employer_setups.user_id = users.id`;
+const visiblePostings = '($1::integer IS NULL OR staff_job_postings.posted_by = $1)';
+const actorFilter = user => user.role === 'super_admin' ? null : user.id;
+const displayPosting = ({ id, title, company, email, notifiedAt, needsSetup, setupReady, isPublic, logoUrl }) => ({
+  id, title, company, email, notifiedAt, needsSetup, setupReady: Boolean(setupReady), isPublic, logoUrl, url: jobCodePath(id)
+});
+
+class PostingError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function readPosting(client, user, jobId) {
+  const { rows: [posting] } = await client.query(
+    postings + ' WHERE ' + visiblePostings + ' AND jobs.id = $2', [actorFilter(user), jobId]
+  );
+  return posting;
+}
+
+staffPosting.get('/', async (_req, res) => {
+  const { rows } = await pool.query(
+    postings + ' WHERE ' + visiblePostings + ' ORDER BY jobs.id DESC LIMIT 20', [actorFilter(res.locals.websiteUser)]
+  );
+  res.json({ posts: rows.map(displayPosting), mailEnabled, logoEnabled: storageEnabled('media') });
+});
+
+async function employerForPosting(client, email) {
+  const passwordHash = await hashPassword(randomBytes(24).toString('base64url'));
+  const { rows: [created] } = await client.query(
+    `INSERT INTO users (email, password_hash, role) VALUES ($1, $2, 'employer')
+     ON CONFLICT (email) DO NOTHING RETURNING id`, [email, passwordHash]
+  );
+  if (created) {
+    await client.query('INSERT INTO employer_setups (user_id, temporary_hash) VALUES ($1, $2)', [created.id, passwordHash]);
+    return created.id;
+  }
+  const { rows: [employer] } = await client.query('SELECT id, role FROM users WHERE email = $1 FOR UPDATE', [email]);
+  if (employer?.role !== 'employer') throw new PostingError(409, 'Email ini sudah dipakai oleh akun selain pemberi kerja.');
+  return employer.id;
+}
+
+async function companyForPosting(client, employerId, { name, profile, employerType, industry }) {
+  const { rows: [match] } = await client.query(
+    `SELECT companies.id, (membership.status = 'active' AND
+       (membership.role = 'owner' OR 'publish_jobs' = ANY(membership.permissions))) AS allowed
+     FROM companies JOIN company_memberships AS membership ON membership.company_id = companies.id
+     WHERE membership.user_id = $1 AND lower(btrim(companies.name)) = lower($2) AND companies.employer_type = $3
+     ORDER BY allowed DESC, companies.id LIMIT 1 FOR NO KEY UPDATE OF companies FOR SHARE OF membership`,
+    [employerId, name, employerType]
+  );
+  if (match) {
+    if (!match.allowed) throw new PostingError(403, 'Akun pemberi kerja ini tidak memiliki izin aktif untuk menerbitkan lowongan di perusahaan tersebut.');
+    if (industry) await client.query(
+      "UPDATE companies SET industry = $2 WHERE id = $1 AND btrim(industry) = ''", [match.id, industry]
+    );
+    return match.id;
+  }
+  const { rows: [company] } = await client.query(
+    'INSERT INTO companies (created_by, name, description, employer_type, industry) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+    [employerId, name, profile, employerType, industry]
+  );
+  await client.query(
+    "INSERT INTO company_memberships (company_id, user_id, role) VALUES ($1, $2, 'owner')", [company.id, employerId]
+  );
+  return company.id;
+}
+
+staffPosting.post('/', async (req, res) => {
+  const { requestKey, email, company, companyProfile, title, employmentType, category, subcategoryId, employerType = 'company', industry = '',
+    locations, opening, requirementsText, description, applicationInstructions, arrangement = 'Di kantor', salary = '' } = req.body ?? {};
+  const recipient = normalizeEmail(email);
+  const fields = [[company, 120], [companyProfile, 3000], [title, 120], [opening, 1000],
+    [requirementsText, 2000], [description, 3000], [applicationInstructions, 1500]];
+  if (!recipient || !requestKey || !validRequestKey(requestKey) ||
+      fields.some(([value, limit]) => !validText(value, limit) || !value.trim()) || !validText(salary, 80) ||
+      !validEmployerType(employerType) || !validText(industry, 120) ||
+      (category !== undefined && (!validText(category, 120) || !category.trim())) ||
+      !validId(subcategoryId) || !['Penuh waktu', 'Paruh waktu', 'Kontrak', 'Magang'].includes(employmentType) ||
+      !['Di kantor', 'Hibrida', 'Remote'].includes(arrangement)) {
+    return res.status(400).json({ error: 'Periksa email perusahaan dan kelengkapan data iklan.' });
+  }
+  const prepared = Array.isArray(locations) && locations.length <= 20 && prepareLocations(locations);
+  const settings = recruitmentOptions(req.body.recruitment);
+  if (!prepared || !settings || (settings.applicationEmail && !normalizeEmail(settings.applicationEmail))) {
+    return res.status(400).json({ error: 'Periksa lokasi kerja, persyaratan kandidat, dan pilihan melamar.' });
+  }
+  const actor = res.locals.websiteUser;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 815931))', [actor.id + ':' + requestKey]);
+    const { rows: [previous] } = await client.query(
+      'SELECT job_id FROM staff_job_postings WHERE posted_by = $1 AND request_key = $2', [actor.id, requestKey]
+    );
+    let jobId = previous?.job_id;
+    if (!jobId) {
+      if (category !== undefined) {
+        const { rowCount } = await client.query('SELECT id FROM subcategories WHERE id = $1 AND category = $2', [subcategoryId, category]);
+        if (!rowCount) throw new PostingError(400, 'Subkategori tidak cocok dengan kategori lowongan.');
+      }
+      const userId = await employerForPosting(client, recipient);
+      const companyId = await companyForPosting(client, userId, {
+        name: company.trim(), profile: companyProfile.trim(), employerType, industry: industry.trim()
+      });
+      const posting = await insertJob(client, {
+        companyId, title, prepared, employmentType, arrangement, salary, description, userId, subcategoryId, settings
+      });
+      if (!posting.allowed) throw new PostingError(403, 'Izin perusahaan belum aktif.');
+      const error = postingError(posting);
+      if (error) throw new PostingError(400, error);
+      jobId = posting.job.id;
+      await client.query(
+        `INSERT INTO staff_job_postings (job_id, posted_by, employer_id, request_key, company_profile, opening,
+            requirements_text, application_instructions)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [jobId, actor.id, userId, requestKey, companyProfile.trim(), opening.trim(), requirementsText.trim(), applicationInstructions.trim()]
+      );
+    }
+    const job = await readPosting(client, actor, jobId);
+    await client.query('COMMIT');
+    res.status(previous ? 200 : 201).json({ job: displayPosting(job), mailEnabled, logoEnabled: storageEnabled('media') });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    if (error instanceof PostingError) return res.status(error.status).json({ error: error.message });
+    throw error;
+  } finally {
+    client.release();
+  }
+});
+
+staffPosting.put('/:id/logo', companyLogoBody, async (req, res) => {
+  const id = positiveId(req.params.id);
+  const actor = res.locals.websiteUser;
+  const job = id && await readPosting(pool, actor, id);
+  if (!job) return res.status(404).json({ error: 'Iklan tidak ditemukan.' });
+  await uploadCompanyLogo(req, res, {
+    companyId: job.companyId,
+    permission: `EXISTS (
+      SELECT FROM staff_job_postings JOIN jobs ON jobs.id = staff_job_postings.job_id
+      JOIN users AS actor ON actor.id = $4 AND actor.active
+      WHERE staff_job_postings.job_id = $3 AND jobs.company_id = companies.id
+        AND (actor.role = 'super_admin' OR (actor.role = 'support' AND staff_job_postings.posted_by = actor.id AND EXISTS (
+          SELECT FROM support_access WHERE user_id = actor.id AND 'post_employer_jobs' = ANY(permissions)
+        )))
+    )`,
+    values: [id, actor.id]
+  });
+});
+
+staffPosting.post('/:id/email', async (req, res) => {
+  const id = positiveId(req.params.id);
+  const to = normalizeEmail(req.body?.to);
+  if (!id || !to) return res.status(400).json({ error: 'Periksa iklan dan alamat email penerima.' });
+  if (!mailEnabled) return res.status(503).json({ error: 'SMTP belum dikonfigurasi. Iklan tetap tersimpan.' });
+
+  const actor = res.locals.websiteUser;
+  const client = await pool.connect();
+  try {
+    const original = await readPosting(client, actor, id);
+    if (!original) return res.status(404).json({ error: 'Iklan tidak ditemukan.' });
+    const { rows: [{ locked }] } = await client.query(
+      'SELECT pg_try_advisory_lock(815932, $1::integer) AS locked', [original.employerId]
+    );
+    if (!locked) return res.status(409).json({ error: 'Email untuk perusahaan ini sedang diproses.' });
+
+    const job = await readPosting(client, actor, id);
+    if (!job) return res.status(404).json({ error: 'Iklan tidak ditemukan.' });
+    if (!job.isPublic) return res.status(409).json({ error: 'Aktifkan iklan sebelum mengirim tautannya.' });
+    const test = to !== job.email;
+    if (test && job.testSentAt && Date.now() - new Date(job.testSentAt).valueOf() < 30000) {
+      return res.status(429).json({ error: 'Tunggu 30 detik sebelum mengirim tes berikutnya.' });
+    }
+    if (!test && job.notifiedAt && (!job.needsSetup || job.setupReady)) {
+      return res.json({ job: displayPosting(job), message: 'Email sudah dikirim ke perusahaan.' });
+    }
+
+    let password = test && job.needsSetup && !job.setupReady ? 'CONTOH-SANDI-SEMENTARA' : null;
+    let issuedHash;
+    if (!test && job.needsSetup && !job.setupReady) {
+      if (!job.active) return res.status(409).json({ error: 'Akun ini dinonaktifkan. Aktifkan akun sebelum mengirim detail login.' });
+      const candidate = randomBytes(18).toString('base64url');
+      const hash = await hashPassword(candidate);
+      const { rowCount } = await client.query(
+        `UPDATE employer_setups SET temporary_hash = $2, expires_at = now() + interval '24 hours'
+         WHERE user_id = $1 AND (expires_at IS NULL OR expires_at <= now())`, [job.employerId, hash]
+      );
+      if (rowCount) {
+        issuedHash = hash;
+        password = candidate;
+      }
+    }
+    try {
+      await sendPostingEmail({ job, to, test, password });
+    } catch (error) {
+      if (issuedHash) await client.query(
+        'UPDATE employer_setups SET expires_at = NULL WHERE user_id = $1 AND temporary_hash = $2', [job.employerId, issuedHash]
+      );
+      console.error('Pengiriman email lowongan gagal.', error.code ?? error.name);
+      return res.status(502).json({ error: 'Email belum berhasil dikirim. Iklan tetap tersimpan dan bisa dicoba lagi.' });
+    }
+    await client.query(
+      test ? 'UPDATE staff_job_postings SET test_sent_at = now() WHERE job_id = $1' :
+        'UPDATE staff_job_postings SET notified_at = now() WHERE job_id = $1', [id]
+    );
+    const updated = await readPosting(client, actor, id);
+    res.json({ job: displayPosting(updated), message: test ? 'Email tes sudah dikirim.' : 'Email sudah dikirim ke perusahaan.' });
+  } finally {
+    // A dedicated connection owns the advisory lock for the whole SMTP attempt.
+    client.release(true);
+  }
+});

@@ -1,0 +1,84 @@
+import { randomUUID } from 'node:crypto';
+import { raw } from 'express';
+import { pool } from '../../database/pool.js';
+import { positiveId } from '../access/policy.js';
+import { detectImage, imageTypes } from './image.js';
+import { deleteObject, getObject, putObject, sendObject, storageEnabled } from './r2.js';
+
+export const companyLogoUrl = `CASE WHEN companies.logo_version IS NOT NULL
+  THEN '/media/companies/' || companies.id || '/logo?v=' || companies.logo_version END`;
+export const companyLogoBody = raw({ type: imageTypes, limit: '4mb' });
+
+function logoKey(companyId, version) {
+  return 'companies/' + companyId + '/logo/' + version;
+}
+
+async function removeLogo(companyId, version) {
+  try {
+    await deleteObject('media', logoKey(companyId, version));
+  } catch (error) {
+    console.error('Logo lama belum dapat dibersihkan.', error.code ?? error.name);
+  }
+}
+
+export async function uploadCompanyLogo(req, res, { companyId, permission, values }) {
+  if (!storageEnabled('media')) return res.status(503).json({ error: 'Penyimpanan logo R2 belum dikonfigurasi.' });
+  const type = detectImage(req.body);
+  if (!type || !req.is(type)) return res.status(400).json({ error: 'Pilih logo PNG, JPEG, atau WebP yang valid.' });
+  const version = randomUUID();
+  try {
+    await putObject('media', logoKey(companyId, version), req.body, type);
+  } catch (error) {
+    console.error('Unggahan logo perusahaan gagal.', error.code ?? error.name);
+    return res.status(502).json({ error: 'Logo belum berhasil disimpan ke R2.' });
+  }
+
+  let saved;
+  try {
+    const result = await pool.query(
+      `WITH target AS (
+         SELECT id, logo_version FROM companies WHERE companies.id = $1 AND ${permission} FOR UPDATE
+       )
+       UPDATE companies SET logo_version = $2 FROM target WHERE companies.id = target.id
+       RETURNING target.logo_version AS previous, ${companyLogoUrl} AS "logoUrl"`,
+      [companyId, version, ...values]
+    );
+    saved = result.rows[0];
+  } catch (error) {
+    // Check whether PostgreSQL committed before removing the uploaded version.
+    try {
+      const { rows: [current] } = await pool.query('SELECT logo_version FROM companies WHERE id = $1', [companyId]);
+      if (current?.logo_version !== version) await removeLogo(companyId, version);
+    } catch {
+      console.error('Status penyimpanan logo belum terkonfirmasi.');
+    }
+    throw error;
+  }
+  if (!saved) {
+    await removeLogo(companyId, version);
+    return res.status(403).json({ error: 'Izin mengubah logo pemberi kerja belum aktif.' });
+  }
+  if (saved.previous) await removeLogo(companyId, saved.previous);
+  res.json({ logoUrl: saved.logoUrl });
+}
+
+export async function serveCompanyLogo(req, res) {
+  const id = positiveId(req.params.companyId);
+  if (!id || !storageEnabled('media')) return res.sendStatus(404);
+  const { rows: [company] } = await pool.query('SELECT logo_version FROM companies WHERE id = $1', [id]);
+  if (!company?.logo_version) return res.sendStatus(404);
+
+  let object;
+  try {
+    object = await getObject('media', logoKey(id, company.logo_version));
+  } catch (error) {
+    if (error.$metadata?.httpStatusCode === 404) return res.sendStatus(404);
+    console.error('Logo perusahaan tidak dapat dimuat.', error.code ?? error.name);
+    return res.sendStatus(502);
+  }
+  if (!imageTypes.includes(object.ContentType)) {
+    object.Body?.destroy?.();
+    return res.sendStatus(404);
+  }
+  await sendObject(res, object, { cacheControl: 'public, max-age=60' });
+}

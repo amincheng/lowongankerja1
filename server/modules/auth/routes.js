@@ -2,6 +2,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { Router } from 'express';
 import { pool } from '../../database/pool.js';
+import { validEmployerType } from '../companies/profile.js';
 
 const deriveKey = promisify(scrypt);
 const sessionCookie = 'lowongankerja1_session';
@@ -33,6 +34,17 @@ function trackAttempt(entries, ip) {
     attempt = { count: 0, until: now + attemptWindow };
     entries.set(ip, attempt);
   }
+  return attempt;
+}
+
+function loginAttempt(req, res) {
+  const attempt = trackAttempt(attempts, req.ip);
+  if (attempt.count >= 15) {
+    res.set('Retry-After', String(Math.ceil((attempt.until - Date.now()) / 1000)));
+    res.status(429).json({ error: 'Terlalu banyak percobaan masuk. Coba lagi nanti.' });
+    return null;
+  }
+  attempt.count++;
   return attempt;
 }
 
@@ -86,13 +98,20 @@ auth.use((_req, res, next) => {
 });
 
 auth.post(['/register-employer', '/register-job-seeker'], async (req, res) => {
-  const { email, password } = req.body ?? {};
+  const { email, password, employerProfile } = req.body ?? {};
   if (typeof email !== 'string' || email.length > 254 || email.includes('\0') ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
       typeof password !== 'string' || password.length < 12 || password.length > 256) {
     return res.status(400).json({ error: 'Gunakan email yang valid dan kata sandi minimal 12 karakter.' });
   }
 
+  const role = req.path.toLowerCase().startsWith('/register-employer') ? 'employer' : 'job_seeker';
+  const profile = role === 'employer' ? employerProfile : undefined;
+  if (profile !== undefined && (!validEmployerType(profile?.employerType) ||
+      typeof profile.name !== 'string' || !profile.name.trim() || profile.name.length > 120 || profile.name.includes('\0') ||
+      typeof profile.industry !== 'string' || profile.industry.length > 120 || profile.industry.includes('\0'))) {
+    return res.status(400).json({ error: 'Pilih jenis pemberi kerja dan isi nama profil yang valid.' });
+  }
   const attempt = trackAttempt(signupAttempts, req.ip);
   if (attempt.count >= 5) {
     res.set('Retry-After', String(Math.ceil((attempt.until - Date.now()) / 1000)));
@@ -100,11 +119,21 @@ auth.post(['/register-employer', '/register-job-seeker'], async (req, res) => {
   }
   attempt.count++;
 
-  const role = req.path.toLowerCase().startsWith('/register-employer') ? 'employer' : 'job_seeker';
   const { rows: [user] } = await pool.query(
-    `INSERT INTO users (email, password_hash, role, active, activation_pending) VALUES ($1, $2, $3, false, true)
-     ON CONFLICT (email) DO NOTHING RETURNING email`,
-    [email.trim().toLowerCase(), await hashPassword(password), role]
+    `WITH created AS (
+       INSERT INTO users (email, password_hash, role, active, activation_pending) VALUES ($1, $2, $3, false, true)
+       ON CONFLICT (email) DO NOTHING RETURNING id, email
+     ), profile AS (
+       INSERT INTO companies (created_by, name, employer_type, industry)
+       SELECT id, $4::text, $5, $6 FROM created WHERE $4 IS NOT NULL
+       RETURNING id, created_by
+     ), membership AS (
+       INSERT INTO company_memberships (company_id, user_id, role)
+       SELECT id, created_by, 'owner' FROM profile
+     )
+     SELECT email FROM created`,
+    [email.trim().toLowerCase(), await hashPassword(password), role,
+      profile?.name.trim() ?? null, profile?.employerType ?? 'company', profile?.industry.trim() ?? '']
   );
   if (!user) return res.status(409).json({ error: 'Email sudah terdaftar. Silakan masuk dengan akun tersebut.' });
   res.status(201).json({ email: user.email });
@@ -117,15 +146,15 @@ auth.post('/login', async (req, res) => {
     return res.status(400).json({ error: 'Isi email dan kata sandi yang valid.' });
   }
 
-  const attempt = trackAttempt(attempts, req.ip);
-  if (attempt.count >= 15) {
-    res.set('Retry-After', String(Math.ceil((attempt.until - Date.now()) / 1000)));
-    return res.status(429).json({ error: 'Terlalu banyak percobaan masuk. Coba lagi nanti.' });
-  }
-  attempt.count++;
+  const attempt = loginAttempt(req, res);
+  if (!attempt) return;
 
   const { rows: [user] } = await pool.query(
-    'SELECT id, email, role, password_hash, active, activation_pending FROM users WHERE email = $1',
+    `SELECT users.id, email, role, active, activation_pending,
+       employer_setups.user_id IS NOT NULL AS setup_pending,
+       CASE WHEN employer_setups.user_id IS NULL THEN users.password_hash
+            WHEN employer_setups.expires_at > now() THEN employer_setups.temporary_hash END AS password_hash
+     FROM users LEFT JOIN employer_setups ON employer_setups.user_id = users.id WHERE email = $1`,
     [email.trim().toLowerCase()]
   );
   const valid = await verifyPassword(password, user?.password_hash ?? invalidPasswordHash);
@@ -133,6 +162,7 @@ auth.post('/login', async (req, res) => {
   attempt.count--;
   if (user.activation_pending) return res.status(403).json({ error: 'Akun masih menunggu aktivasi oleh pengelola situs.' });
   if (!user.active) return res.status(403).json({ error: 'Akun ini dinonaktifkan. Hubungi pengelola situs.' });
+  if (user.setup_pending) return res.status(403).json({ setupRequired: true, error: 'Buat kata sandi baru untuk mengaktifkan akun pemberi kerja.' });
 
   const token = randomBytes(32).toString('hex');
   const { rowCount } = await pool.query(
@@ -146,6 +176,38 @@ auth.post('/login', async (req, res) => {
   if (!rowCount) return res.status(403).json({ error: 'Akun ini dinonaktifkan. Hubungi pengelola situs.' });
   res.cookie(sessionCookie, token, { ...cookieOptions, maxAge: sessionDuration });
   res.json({ user: { email: user.email, role: user.role } });
+});
+
+auth.post('/setup-employer', async (req, res) => {
+  const { email, temporaryPassword, password } = req.body ?? {};
+  if (typeof email !== 'string' || email.length > 254 || !email.trim() || email.includes('\0') ||
+      typeof temporaryPassword !== 'string' || !temporaryPassword || temporaryPassword.length > 256 ||
+      typeof password !== 'string' || password.length < 12 || password.length > 256 || password === temporaryPassword) {
+    return res.status(400).json({ error: 'Isi email dan buat kata sandi baru yang berbeda, minimal 12 karakter.' });
+  }
+  const attempt = loginAttempt(req, res);
+  if (!attempt) return;
+  const { rows: [user] } = await pool.query(
+    `SELECT users.id, temporary_hash FROM users JOIN employer_setups ON user_id = users.id
+     WHERE users.email = $1 AND users.role = 'employer' AND users.active AND expires_at > now()`, [email.trim().toLowerCase()]
+  );
+  const invalid = 'Email atau kata sandi sementara tidak valid atau sudah kedaluwarsa.';
+  const valid = await verifyPassword(temporaryPassword, user?.temporary_hash ?? invalidPasswordHash);
+  if (!user || !valid) return res.status(401).json({ error: invalid });
+
+  const { rowCount } = await pool.query(
+    `WITH account AS (
+       SELECT id FROM users WHERE id = $1 AND active AND role = 'employer' FOR UPDATE
+     ), consumed AS (
+       DELETE FROM employer_setups USING account WHERE user_id = account.id AND temporary_hash = $2 AND expires_at > now()
+       RETURNING user_id
+     )
+     UPDATE users SET password_hash = $3 FROM consumed WHERE users.id = consumed.user_id`,
+    [user.id, user.temporary_hash, await hashPassword(password)]
+  );
+  if (!rowCount) return res.status(401).json({ error: invalid });
+  attempt.count--;
+  res.json({ email: email.trim().toLowerCase() });
 });
 
 auth.get('/session', async (req, res) => {

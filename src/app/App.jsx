@@ -5,7 +5,7 @@ import {
 import AccountDialog from '../features/account/AccountDialog.jsx';
 import JobPostDialog from '../features/employer/JobPostDialog.jsx';
 import ProfileDialog from '../features/job-seeker/ProfileDialog.jsx';
-import { JobCard, JobDialog } from '../features/jobs/JobDetails.jsx';
+import { JobCard, JobPage } from '../features/jobs/JobDetails.jsx';
 import Dashboard from '../features/dashboard/Dashboard.jsx';
 import CompanyDialog from '../features/employer/CompanyDialog.jsx';
 import ArticlePage from '../features/articles/ArticlePage.jsx';
@@ -35,7 +35,10 @@ function Brand() {
 export default function App() {
   const articleRoute = window.location.pathname.match(/^\/artikel(?:\/([^/]+))?\/?$/);
   const articleCategoryRoute = window.location.pathname.match(/^\/artikel\/kategori\/([^/]+)\/?$/);
+  const jobDetailRoute = window.location.pathname.match(/^\/lowongan\/([^/]+)\/?$/i);
   const isArticlesPage = Boolean(articleRoute || articleCategoryRoute);
+  const isListingPage = !isArticlesPage && !jobDetailRoute;
+  const employerSetup = new URLSearchParams(window.location.search).get('setup-employer') === '1';
   const [filters, setFilters] = useState(initialFilters);
   const [taxonomy, setTaxonomy] = useState(readJobTaxonomy);
   const [query, setQuery] = useState('');
@@ -46,9 +49,8 @@ export default function App() {
   const [jobs, setJobs] = useState([]);
   const [saved, setSaved] = useState(readSaved);
   const [view, setView] = useState(() => window.location.hash === '#tersimpan' ? 'saved' : 'all');
-  const [activeJob, setActiveJob] = useState(null);
   const [chatDialog, setChatDialog] = useState(null);
-  const [accountOpen, setAccountOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(employerSetup);
   const [postOpen, setPostOpen] = useState(false);
   const [postCompanyId, setPostCompanyId] = useState(null);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -110,7 +112,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (isArticlesPage || dashboardOpen || (view === 'all' && taxonomyUnresolved)) return;
+    if (!isListingPage || dashboardOpen || (view === 'all' && taxonomyUnresolved)) return;
     const controller = new AbortController();
     const params = new URLSearchParams(view === 'all' ? { ...filters, category, subcategory } : { sort: filters.sort });
     if (showFeatured) params.set('featured', '1');
@@ -131,7 +133,7 @@ export default function App() {
         if (!controller.signal.aborted) { setError(true); setLoading(false); }
       });
     return () => controller.abort();
-  }, [filters, view, retry, isArticlesPage, dashboardOpen, category, subcategory, taxonomyUnresolved, showFeatured]);
+  }, [filters, view, retry, isListingPage, dashboardOpen, category, subcategory, taxonomyUnresolved, showFeatured]);
 
   useEffect(() => {
     if (['#lowongan', '#tersimpan'].includes(window.location.hash)) results.current?.scrollIntoView();
@@ -148,14 +150,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (isArticlesPage || dashboardOpen || taxonomyUnresolved) return;
+    if (!isListingPage || dashboardOpen || taxonomyUnresolved) return;
     const controller = new AbortController();
     const params = pageTitleParams(category, subcategory);
     requestJson('/api/page-titles?' + params, { signal: controller.signal })
       .then(({ title }) => { if (!controller.signal.aborted) document.title = title; })
       .catch(() => {});
     return () => controller.abort();
-  }, [category, subcategory, taxonomyUnresolved, isArticlesPage, dashboardOpen]);
+  }, [category, subcategory, taxonomyUnresolved, isListingPage, dashboardOpen]);
 
   function updateFilters(values) {
     setFilters(previous => ({ ...previous, ...values }));
@@ -187,7 +189,7 @@ export default function App() {
   }
 
   function goToResults(nextView) {
-    if (isArticlesPage) {
+    if (!isListingPage) {
       window.location.assign(nextView === 'saved' ? '/#tersimpan' : '/#lowongan');
       return;
     }
@@ -262,7 +264,7 @@ export default function App() {
         <div className="container header-inner">
           <a href="/" className="home" aria-label="LowonganKerja1, beranda"><Brand /></a>
           <nav aria-label="Navigasi utama">
-            <button className={!isArticlesPage && !dashboardOpen && view === 'all' ? 'current' : ''} onClick={browseJobs}>Jelajahi Lowongan</button>
+            <button className={isListingPage && !dashboardOpen && view === 'all' ? 'current' : ''} onClick={browseJobs}>Jelajahi Lowongan</button>
             <a href="/artikel" aria-current={isArticlesPage && !dashboardOpen ? 'page' : undefined}>Artikel</a>
           </nav>
           <button className={'saved-button' + (view === 'saved' ? ' current' : '')} onClick={() => goToResults('saved')}>
@@ -276,7 +278,9 @@ export default function App() {
       {dashboardOpen && user ? <Dashboard user={user} categories={categories} revision={dashboardRevision} savedCount={saved.length}
         onBrowse={() => goToResults('all')} onSaved={() => goToResults('saved')} onProfile={openProfile}
         onCompany={openCompany} onPost={openPost} onChat={openChat} /> : isArticlesPage ?
-          <ArticlePage slug={articleRoute?.[1]} categoryCode={articleCategoryRoute?.[1]} /> : <main>
+          <ArticlePage slug={articleRoute?.[1]} categoryCode={articleCategoryRoute?.[1]} /> : jobDetailRoute ?
+          <JobPage reference={jobDetailRoute[1]} user={user} checkingSession={checkingSession}
+            onSignIn={() => setAccountOpen(true)} onChat={openChat} /> : <main>
         <section className="hero">
           <div className="hero-pattern" aria-hidden="true" />
           <div className="container hero-inner">
@@ -327,7 +331,7 @@ export default function App() {
               loading ? <div className="empty"><BriefcaseBusiness size={26} /><p>Memuat daftar lowongan…</p></div> :
               error ? <div className="empty"><p>Pastikan server dan database berjalan.</p><button onClick={() => setRetry(previous => previous + 1)}>Coba lagi</button></div> :
               visibleJobs.length === 0 ? <div className="empty"><Search size={26} /><p>{view === 'saved' ? 'Belum ada lowongan tersimpan.' : 'Belum ada lowongan yang cocok.'}</p>{view === 'all' && hasFilters && <button onClick={clearSearch}>Atur ulang pencarian</button>}</div> :
-                visibleJobs.map(job => <JobCard job={job} key={job.id} saved={saved.includes(job.id)} onSave={() => toggleSave(job.id)} onOpen={() => setActiveJob(job)} />)}
+                visibleJobs.map(job => <JobCard job={job} key={job.id} saved={saved.includes(job.id)} onSave={() => toggleSave(job.id)} />)}
           </div>
           {showFeatured && !loading && !error && visibleJobs.length > 0 && (
             <button className="secondary more-jobs" onClick={browseJobs}>Lihat semua lowongan <ArrowRight size={16} /></button>
@@ -358,9 +362,7 @@ export default function App() {
         )}
       </main>}
       <footer className="footer"><div className="container footer-inner"><Brand /><span><Globe2 size={16} /> Bahasa Indonesia</span></div></footer>
-      {activeJob && <JobDialog job={activeJob} user={user} onSignIn={() => setAccountOpen(true)}
-        onChat={openChat} onClose={() => setActiveJob(null)} />}
-      {accountOpen && <AccountDialog user={user} onUserChange={updateUser} onClose={() => setAccountOpen(false)}
+      {accountOpen && <AccountDialog user={user} initialSetup={employerSetup} onUserChange={updateUser} onClose={() => setAccountOpen(false)}
         onAddJob={() => openPost()} onOpenProfile={openProfile} onDashboard={() => {
         setAccountOpen(false);
         setDashboardOpen(true);

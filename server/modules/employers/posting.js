@@ -4,9 +4,9 @@ import { recruitmentOptions } from '../recruitment/rules.js';
 import { findUsage, readAvailableCredit, readChoice, recordUsage, validRequestKey, withCompanyCredits } from '../job-packages/credits.js';
 
 const validId = id => Number.isInteger(id) && id > 0 && id <= 2147483647;
-const validText = (text, limit) => typeof text === 'string' && text.length <= limit && !text.includes('\0');
+export const validText = (text, limit) => typeof text === 'string' && text.length <= limit && !text.includes('\0');
 
-function prepareLocations(locations) {
+export function prepareLocations(locations) {
   if (!Array.isArray(locations) || !locations.length) return null;
   const keys = new Set();
   const prepared = [];
@@ -107,6 +107,24 @@ SELECT EXISTS (SELECT 1 FROM allowed_company) AS allowed, valid_places AS "valid
     'premiumUntil', premium_until) FROM published) AS job
 FROM checks`;
 
+export async function insertJob(client, { companyId, title, prepared, employmentType, arrangement,
+  salary, description, userId, subcategoryId, settings, listingDays = null, premiumDays = null }) {
+  const { rows: [posting] } = await client.query(insertPosting, [
+    randomUUID(), companyId, title.trim(), JSON.stringify(prepared), employmentType, arrangement,
+    salary.trim(), description.trim(), userId, subcategoryId, JSON.stringify(settings), settings.skillIds,
+    listingDays, premiumDays
+  ]);
+  return posting;
+}
+
+export function postingError(posting) {
+  if (!posting.validLocations) return 'Provinsi, kabupaten/kota, atau kecamatan tidak cocok.';
+  if (!posting.validTags) return 'Gunakan tag master yang aktif dan sesuai dengan wilayah iklan.';
+  if (!posting.validSkills) return 'Pilih skill dari katalog yang tersedia.';
+  if (!posting.job) return 'Subkategori tidak ditemukan.';
+  return null;
+}
+
 export async function publishJob(req, res) {
   const { title, companyId, locations, employmentType, arrangement, salary, description, subcategoryId,
     packageChoice = 'default', requestKey = null } = req.body ?? {};
@@ -130,11 +148,8 @@ export async function publishJob(req, res) {
     if (prior) return prior.operation === 'publish' ? { prior } : { unavailable: true };
     const credit = await readAvailableCredit(client, companyId, choice);
     if (!credit) return { unavailable: true };
-    const { rows: [posting] } = await client.query(insertPosting, [
-      randomUUID(), companyId, title.trim(), JSON.stringify(prepared), employmentType, arrangement,
-      salary.trim(), description.trim(), userId, subcategoryId, JSON.stringify(settings), settings.skillIds,
-      credit.listingDays, credit.premiumDays
-    ]);
+    const posting = await insertJob(client, { companyId, title, prepared, employmentType, arrangement,
+      salary, description, userId, subcategoryId, settings, listingDays: credit.listingDays, premiumDays: credit.premiumDays });
     if (posting.job) await recordUsage(client, companyId, posting.job.id, userId, credit, 'publish', requestKey);
     return { posting };
   });
@@ -144,9 +159,7 @@ export async function publishJob(req, res) {
   if (result.unavailable) return res.status(409).json({ error: 'Kuota paket tidak tersedia. Periksa paket perusahaan.' });
   if (result.prior) return res.json({ job: result.prior });
   const posting = result.posting;
-  if (!posting.validLocations) return res.status(400).json({ error: 'Provinsi, kabupaten/kota, atau kecamatan tidak cocok.' });
-  if (!posting.validTags) return res.status(400).json({ error: 'Gunakan tag master yang aktif dan sesuai dengan wilayah iklan.' });
-  if (!posting.validSkills) return res.status(400).json({ error: 'Pilih skill dari katalog yang tersedia.' });
-  if (!posting.job) return res.status(400).json({ error: 'Subkategori tidak ditemukan.' });
+  const error = postingError(posting);
+  if (error) return res.status(400).json({ error });
   res.status(201).json({ job: posting.job });
 }

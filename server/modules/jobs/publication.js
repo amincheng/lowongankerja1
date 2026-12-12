@@ -25,10 +25,11 @@ const companyPermission = `EXISTS (
   FOR SHARE
 )`;
 
-function requireWebsitePermission(permission) {
+export function requireWebsitePermission(permission) {
   return async (req, res, next) => {
     const user = await sessionUser(req);
     if (!user) return res.status(401).json({ error: 'Masuk untuk membuka pengelolaan situs.' });
+    res.locals.websiteUser = user;
     if (user.role === 'super_admin') return next();
     if (user.role === 'support') {
       const { rows: [allowed] } = await pool.query(

@@ -11,7 +11,8 @@ export const employerRecruitment = Router();
 
 candidateApplications.get('/jobs/:slug/contact', async (req, res) => {
   const { rows: [contact] } = await pool.query(
-    `SELECT whatsapp, application_email AS email FROM jobs WHERE slug = $1 AND ${publicListing}`,
+    `SELECT whatsapp, application_email AS email, staff_job_postings.application_instructions AS instructions
+     FROM jobs LEFT JOIN staff_job_postings ON job_id = jobs.id WHERE jobs.slug = $1 AND ${publicListing}`,
     [req.params.slug]
   );
   if (!contact) return res.status(404).json({ error: 'Lowongan tidak ditemukan.' });
