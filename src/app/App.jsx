@@ -10,21 +10,14 @@ import Dashboard from '../features/dashboard/Dashboard.jsx';
 import CompanyDialog from '../features/employer/CompanyDialog.jsx';
 import ArticlePage from '../features/articles/ArticlePage.jsx';
 import LocationSearch from '../features/jobs/LocationSearch.jsx';
-import { jobPageHref, pageTitleParams } from '../shared/pageTitles.js';
+import { jobPageHref, pageTitleParams, readJobTaxonomy } from '../shared/pageTitles.js';
 import { requestJson } from '../shared/http.js';
 import ChatDialog from '../features/recruitment/ChatDialog.jsx';
 import AdvancedJobFilters, { initialAdvancedFilters } from '../features/jobs/AdvancedJobFilters.jsx';
 
 const initialFilters = {
-  q: '', location: '', locationKey: '', category: '', subcategory: '', type: '', sort: 'newest', ...initialAdvancedFilters
+  q: '', location: '', locationKey: '', type: '', sort: 'newest', ...initialAdvancedFilters
 };
-
-function readTaxonomy() {
-  const params = new URLSearchParams(window.location.search);
-  const category = params.get('kategori') ?? '';
-  const subcategory = params.get('subkategori') ?? '';
-  return { category, subcategory: category && /^[1-9]\d{0,9}$/.test(subcategory) ? subcategory : '' };
-}
 
 function readSaved() {
   try {
@@ -43,10 +36,13 @@ export default function App() {
   const articleRoute = window.location.pathname.match(/^\/artikel(?:\/([^/]+))?\/?$/);
   const articleCategoryRoute = window.location.pathname.match(/^\/artikel\/kategori\/([^/]+)\/?$/);
   const isArticlesPage = Boolean(articleRoute || articleCategoryRoute);
-  const [filters, setFilters] = useState(() => ({ ...initialFilters, ...readTaxonomy() }));
+  const [filters, setFilters] = useState(initialFilters);
+  const [taxonomy, setTaxonomy] = useState(readJobTaxonomy);
   const [query, setQuery] = useState('');
   const [location, setLocation] = useState('');
   const [locationKey, setLocationKey] = useState('');
+  const [searchSubmitted, setSearchSubmitted] = useState(false);
+  const [browseAll, setBrowseAll] = useState(() => window.location.hash === '#lowongan');
   const [jobs, setJobs] = useState([]);
   const [saved, setSaved] = useState(readSaved);
   const [view, setView] = useState(() => window.location.hash === '#tersimpan' ? 'saved' : 'all');
@@ -59,7 +55,7 @@ export default function App() {
   const [companyDialog, setCompanyDialog] = useState(null);
   const [dashboardOpen, setDashboardOpen] = useState(false);
   const [dashboardRevision, setDashboardRevision] = useState(0);
-  const [categories, setCategories] = useState([]);
+  const [categoryCatalog, setCategoryCatalog] = useState(null);
   const [user, setUser] = useState(null);
   const [checkingSession, setCheckingSession] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -67,6 +63,21 @@ export default function App() {
   const [retry, setRetry] = useState(0);
   const results = useRef(null);
   const scrollToResults = useRef(false);
+  const categories = categoryCatalog ?? [];
+  const activeCategory = taxonomy.categorySlug ? categories.find(item => item.slug === taxonomy.categorySlug) :
+    categories.find(item => item.name === taxonomy.categoryName);
+  const activeSubcategory = taxonomy.subcategorySlug ? activeCategory?.subcategories.find(item => item.slug === taxonomy.subcategorySlug) :
+    activeCategory?.subcategories.find(item => String(item.id) === taxonomy.subcategoryId);
+  const category = activeCategory?.name ?? '';
+  const subcategory = activeSubcategory ? String(activeSubcategory.id) : '';
+  const taxonomyUnresolved = Boolean(
+    ((taxonomy.categorySlug || taxonomy.categoryName) && !category) ||
+    ((taxonomy.subcategorySlug || taxonomy.subcategoryId) && !subcategory)
+  );
+  const taxonomyMissing = view === 'all' && taxonomyUnresolved && categoryCatalog !== null;
+  const advancedValues = Object.keys(initialAdvancedFilters).map(key => filters[key]);
+  const hasFilters = filters.q || filters.location || filters.locationKey || category || filters.type || advancedValues.some(Boolean);
+  const showFeatured = view === 'all' && !browseAll && !searchSubmitted && !hasFilters && !taxonomyUnresolved;
 
   useEffect(() => {
     if (dashboardOpen) {
@@ -81,8 +92,8 @@ export default function App() {
     const controller = new AbortController();
     fetch('/api/categories', { signal: controller.signal })
       .then(response => response.ok ? response.json() : [])
-      .then(setCategories)
-      .catch(() => {});
+      .then(setCategoryCatalog)
+      .catch(() => { if (!controller.signal.aborted) setCategoryCatalog([]); });
     return () => controller.abort();
   }, []);
 
@@ -99,9 +110,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (isArticlesPage || dashboardOpen) return;
+    if (isArticlesPage || dashboardOpen || (view === 'all' && taxonomyUnresolved)) return;
     const controller = new AbortController();
-    const params = new URLSearchParams(view === 'all' ? filters : { sort: filters.sort });
+    const params = new URLSearchParams(view === 'all' ? { ...filters, category, subcategory } : { sort: filters.sort });
+    if (showFeatured) params.set('featured', '1');
     setLoading(true);
     setError(false);
     fetch('/api/jobs?' + params, { signal: controller.signal })
@@ -109,12 +121,17 @@ export default function App() {
         if (!response.ok) throw new Error();
         return response.json();
       })
-      .then(data => { setJobs(data); setLoading(false); })
+      .then(data => {
+        if (!controller.signal.aborted) {
+          setJobs(data);
+          setLoading(false);
+        }
+      })
       .catch(() => {
         if (!controller.signal.aborted) { setError(true); setLoading(false); }
       });
     return () => controller.abort();
-  }, [filters, view, retry, isArticlesPage, dashboardOpen]);
+  }, [filters, view, retry, isArticlesPage, dashboardOpen, category, subcategory, taxonomyUnresolved, showFeatured]);
 
   useEffect(() => {
     if (['#lowongan', '#tersimpan'].includes(window.location.hash)) results.current?.scrollIntoView();
@@ -122,7 +139,7 @@ export default function App() {
 
   useEffect(() => {
     function onPopState() {
-      setFilters(previous => ({ ...previous, ...readTaxonomy() }));
+      setTaxonomy(readJobTaxonomy());
       setView(window.location.hash === '#tersimpan' ? 'saved' : 'all');
       setDashboardOpen(false);
     }
@@ -131,31 +148,32 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (isArticlesPage || dashboardOpen) return;
+    if (isArticlesPage || dashboardOpen || taxonomyUnresolved) return;
     const controller = new AbortController();
-    const params = pageTitleParams(filters.category, filters.subcategory);
+    const params = pageTitleParams(category, subcategory);
     requestJson('/api/page-titles?' + params, { signal: controller.signal })
       .then(({ title }) => { if (!controller.signal.aborted) document.title = title; })
       .catch(() => {});
     return () => controller.abort();
-  }, [filters.category, filters.subcategory, isArticlesPage, dashboardOpen]);
+  }, [category, subcategory, taxonomyUnresolved, isArticlesPage, dashboardOpen]);
 
   function updateFilters(values) {
     setFilters(previous => ({ ...previous, ...values }));
   }
 
-  function updateTaxonomyUrl(category = '', subcategory = '') {
+  function updateTaxonomyUrl(category, subcategory) {
     const href = jobPageHref(category, subcategory);
     if (window.location.pathname + window.location.search + window.location.hash !== href) {
       window.history.pushState(null, '', href);
+      setTaxonomy(readJobTaxonomy());
     }
   }
 
-  function selectTaxonomy(event, category, subcategory = '') {
+  function selectTaxonomy(event, category, subcategory) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     updateTaxonomyUrl(category, subcategory);
-    updateFilters({ category, subcategory });
+    goToResults('all');
   }
 
   function toggleSave(id) {
@@ -180,6 +198,11 @@ export default function App() {
     } else {
       results.current?.scrollIntoView({ behavior: 'smooth' });
     }
+  }
+
+  function browseJobs() {
+    setBrowseAll(true);
+    goToResults('all');
   }
 
   function openPost(companyId = null) {
@@ -216,6 +239,7 @@ export default function App() {
 
   function search(event) {
     event.preventDefault();
+    setSearchSubmitted(true);
     updateFilters({ q: query, location: locationKey ? '' : location, locationKey });
     goToResults('all');
   }
@@ -224,15 +248,13 @@ export default function App() {
     setQuery('');
     setLocation('');
     setLocationKey('');
+    setSearchSubmitted(false);
+    setBrowseAll(false);
     updateTaxonomyUrl();
     setFilters(initialFilters);
   }
 
   const visibleJobs = view === 'saved' ? jobs.filter(job => saved.includes(job.id)) : jobs;
-  const activeCategory = categories.find(category => category.name === filters.category);
-  const activeSubcategory = activeCategory?.subcategories.find(item => String(item.id) === filters.subcategory);
-  const advancedValues = Object.keys(initialAdvancedFilters).map(key => filters[key]);
-  const hasFilters = filters.q || filters.location || filters.locationKey || filters.category || filters.type || advancedValues.some(Boolean);
 
   return (
     <>
@@ -240,7 +262,7 @@ export default function App() {
         <div className="container header-inner">
           <a href="/" className="home" aria-label="LowonganKerja1, beranda"><Brand /></a>
           <nav aria-label="Navigasi utama">
-            <button className={!isArticlesPage && !dashboardOpen && view === 'all' ? 'current' : ''} onClick={() => goToResults('all')}>Jelajahi Lowongan</button>
+            <button className={!isArticlesPage && !dashboardOpen && view === 'all' ? 'current' : ''} onClick={browseJobs}>Jelajahi Lowongan</button>
             <a href="/artikel" aria-current={isArticlesPage && !dashboardOpen ? 'page' : undefined}>Artikel</a>
           </nav>
           <button className={'saved-button' + (view === 'saved' ? ' current' : '')} onClick={() => goToResults('saved')}>
@@ -285,43 +307,55 @@ export default function App() {
         <section className="container listing" ref={results} id="lowongan" aria-labelledby="listing-title">
           <div className="listing-heading">
             <div>
-              <h2 id="listing-title">{view === 'saved' ? 'Lowongan tersimpan' :
-                activeSubcategory?.name || activeCategory?.name || 'Jelajahi lowongan'}</h2>
-              <p aria-live="polite">{loading ? 'Memuat lowongan…' : error ? 'Lowongan belum bisa dimuat.' : visibleJobs.length + ' lowongan' + (view === 'saved' ? ' tersimpan' : ' ditemukan')}</p>
+              <h2 id="listing-title">{view === 'saved' ? 'Lowongan tersimpan' : taxonomyMissing ? 'Kategori lowongan tidak ditemukan' :
+                activeSubcategory?.name || activeCategory?.name || (showFeatured ? 'Lowongan kerja terbaru' : 'Jelajahi lowongan')}</h2>
+              {!taxonomyMissing && <p aria-live="polite">{loading ? 'Memuat lowongan…' : error ? 'Lowongan belum bisa dimuat.' :
+                visibleJobs.length + ' lowongan' + (view === 'saved' ? ' tersimpan' : showFeatured ? ' ditampilkan' : ' ditemukan')}</p>}
             </div>
-            <label className="select sort"><ArrowDown size={15} /><select aria-label="Urutkan lowongan" value={filters.sort} onChange={event => updateFilters({ sort: event.target.value })}><option value="newest">Terbaru</option><option value="oldest">Terlama</option></select><ChevronDown size={14} /></label>
+            {!showFeatured && !taxonomyMissing && <label className="select sort"><ArrowDown size={15} /><select aria-label="Urutkan lowongan" value={filters.sort} onChange={event => updateFilters({ sort: event.target.value })}><option value="newest">Terbaru</option><option value="oldest">Terlama</option></select><ChevronDown size={14} /></label>}
           </div>
-          {view === 'all' && (
+          {view === 'all' && !taxonomyMissing && (
             <div className="filter-bar">
-              <div className="categories" aria-label="Kategori lowongan">
-                {['', ...categories.map(category => category.name)].map(category => (
-                  <a key={category} href={jobPageHref(category)}
-                    className={filters.category === category ? 'selected' : ''}
-                    aria-current={filters.category === category && !filters.subcategory ? 'page' : undefined}
-                    onClick={event => selectTaxonomy(event, category)}>{category || 'Semua'}</a>
-                ))}
-              </div>
-              {activeCategory?.subcategories.length > 0 && (
-                <div className="categories subcategories" aria-label="Subkategori lowongan">
-                  {activeCategory.subcategories.map(item => (
-                    <a key={item.id} href={jobPageHref(activeCategory.name, item.id)}
-                      className={String(item.id) === filters.subcategory ? 'selected' : ''}
-                      aria-current={String(item.id) === filters.subcategory ? 'page' : undefined}
-                      onClick={event => selectTaxonomy(event, activeCategory.name, String(item.id))}>{item.name}</a>
-                  ))}
-                </div>
-              )}
               <label className="select"><select aria-label="Tipe pekerjaan" value={filters.type} onChange={event => updateFilters({ type: event.target.value })}><option value="">Semua tipe</option><option>Penuh waktu</option><option>Paruh waktu</option><option>Kontrak</option><option>Magang</option></select><ChevronDown size={14} /></label>
             </div>
           )}
-          {view === 'all' && <AdvancedJobFilters key={JSON.stringify(advancedValues)} filters={filters} onApply={updateFilters} />}
+          {view === 'all' && !taxonomyUnresolved && (searchSubmitted || hasFilters) && (
+            <AdvancedJobFilters key={JSON.stringify(advancedValues)} filters={filters} onApply={updateFilters} />
+          )}
           <div className="job-list" aria-busy={loading}>
-            {loading ? <div className="empty"><BriefcaseBusiness size={26} /><p>Memuat daftar lowongan…</p></div> :
+            {taxonomyMissing ? <div className="empty"><button onClick={clearSearch}>Lihat semua lowongan</button></div> :
+              loading ? <div className="empty"><BriefcaseBusiness size={26} /><p>Memuat daftar lowongan…</p></div> :
               error ? <div className="empty"><p>Pastikan server dan database berjalan.</p><button onClick={() => setRetry(previous => previous + 1)}>Coba lagi</button></div> :
               visibleJobs.length === 0 ? <div className="empty"><Search size={26} /><p>{view === 'saved' ? 'Belum ada lowongan tersimpan.' : 'Belum ada lowongan yang cocok.'}</p>{view === 'all' && hasFilters && <button onClick={clearSearch}>Atur ulang pencarian</button>}</div> :
                 visibleJobs.map(job => <JobCard job={job} key={job.id} saved={saved.includes(job.id)} onSave={() => toggleSave(job.id)} onOpen={() => setActiveJob(job)} />)}
           </div>
+          {showFeatured && !loading && !error && visibleJobs.length > 0 && (
+            <button className="secondary more-jobs" onClick={browseJobs}>Lihat semua lowongan <ArrowRight size={16} /></button>
+          )}
         </section>
+        {view === 'all' && categories.length > 0 && (
+          <section className="container category-directory" aria-labelledby="category-directory-title">
+            <h2 id="category-directory-title">Kategori Lowongan Kerja</h2>
+            <nav className="categories" aria-label="Kategori lowongan">
+              {[null, ...categories].map(item => (
+                <a key={item?.name ?? ''} href={jobPageHref(item)}
+                  className={!taxonomyMissing && (item?.name ?? '') === category ? 'selected' : ''}
+                  aria-current={!taxonomyMissing && (item?.name ?? '') === category && !subcategory ? 'page' : undefined}
+                  onClick={event => selectTaxonomy(event, item)}>{item?.name ?? 'Semua'}</a>
+              ))}
+            </nav>
+            {activeCategory?.subcategories.length > 0 && (
+              <nav className="categories subcategories" aria-label="Subkategori lowongan">
+                {activeCategory.subcategories.map(item => (
+                  <a key={item.id} href={jobPageHref(activeCategory, item)}
+                    className={String(item.id) === subcategory ? 'selected' : ''}
+                    aria-current={String(item.id) === subcategory ? 'page' : undefined}
+                    onClick={event => selectTaxonomy(event, activeCategory, item)}>{item.name}</a>
+                ))}
+              </nav>
+            )}
+          </section>
+        )}
       </main>}
       <footer className="footer"><div className="container footer-inner"><Brand /><span><Globe2 size={16} /> Bahasa Indonesia</span></div></footer>
       {activeJob && <JobDialog job={activeJob} user={user} onSignIn={() => setAccountOpen(true)}

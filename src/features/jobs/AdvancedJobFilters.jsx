@@ -6,7 +6,7 @@ export const initialAdvancedFilters = { gender: '', education: '', experience: '
 
 export default function AdvancedJobFilters({ filters, onApply }) {
   const active = Object.keys(initialAdvancedFilters).some(field => filters[field]);
-  const [open, setOpen] = useState(active);
+  const [open, setOpen] = useState(true);
   const catalog = useLocationList(open ? '/api/jobs/skills' : '', 'skills');
   const [selected, setSelected] = useState(filters.skills ? filters.skills.split(',') : []);
   const [query, setQuery] = useState('');

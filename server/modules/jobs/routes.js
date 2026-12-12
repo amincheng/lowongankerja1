@@ -36,14 +36,14 @@ jobs.get('/skills', async (_req, res) => {
 
 jobs.get('/', async (req, res) => {
   const { q = '', category = '', subcategory = '', location = '', locationKey = '', type = '', sort = '',
-    gender = '', education = '', experience = '', age = '', arrangement = '', skills = '' } = req.query;
+    gender = '', education = '', experience = '', age = '', arrangement = '', skills = '', featured = '' } = req.query;
   const place = readLocationKey(locationKey);
   const subcategoryId = subcategory === '' ? null : positiveId(subcategory);
   const educationLevel = numberFilter(education, 1, 6);
   const experienceMonths = numberFilter(experience, 0, 960);
   const candidateAge = numberFilter(age, 15, 100);
   const skillIds = skills === '' ? [] : typeof skills === 'string' && skills.length <= 330 ? skills.split(',').map(positiveId) : null;
-  if (!place || (subcategory !== '' && !subcategoryId) ||
+  if (!place || (subcategory !== '' && !subcategoryId) || !['', '1'].includes(featured) ||
       !['', 'male', 'female'].includes(gender) || !['', 'Di kantor', 'Hibrida', 'Remote'].includes(arrangement) ||
       [educationLevel, experienceMonths, candidateAge].some(Number.isNaN) ||
       !skillIds || skillIds.length > 30 || skillIds.includes(null) ||
@@ -61,7 +61,7 @@ jobs.get('/', async (req, res) => {
        UNION
        SELECT job_id FROM job_locations JOIN group_cities USING (country_code, province_code, city_code)
      )
-     SELECT jobs.id, slug, title, COALESCE(NULLIF(companies.name, ''), jobs.company) AS company,
+     SELECT jobs.id, jobs.slug, title, COALESCE(NULLIF(companies.name, ''), jobs.company) AS company,
        jobs.location, jobs.category, subcategories.name AS subcategory,
        employment_type, arrangement, salary, jobs.description, logo, color, posted_at, jobs.employer_id IS NULL AS demo,
        COALESCE(jobs.premium_until > now(), false) AS premium,
@@ -133,10 +133,13 @@ jobs.get('/', async (req, res) => {
          SELECT FROM unnest($18::integer[]) AS choice(skill_id)
          WHERE NOT EXISTS (SELECT FROM job_required_skills AS required WHERE required.job_id = jobs.id AND required.skill_id = choice.skill_id)
        )
-     ORDER BY premium DESC, CASE WHEN $5 = 'oldest' THEN posted_at END ASC, posted_at DESC, jobs.id DESC`,
+     ORDER BY premium DESC, CASE WHEN $19::boolean AND jobs.premium_until > now() THEN random() END,
+       CASE WHEN NOT $19 AND $5 = 'oldest' THEN posted_at END ASC, posted_at DESC, jobs.id DESC
+     LIMIT CASE WHEN $19 THEN 10 END`,
     [q.trim(), category, location.trim(), type, sort, ...place, subcategoryId, gender,
-      educationLevel, experienceMonths, candidateAge, arrangement, skillIds]
+      educationLevel, experienceMonths, candidateAge, arrangement, skillIds, featured === '1']
   );
+  if (featured) res.set('Cache-Control', 'no-store');
   res.json(rows);
 });
 

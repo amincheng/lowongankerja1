@@ -2,14 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowUpRight, BookOpen } from 'lucide-react';
 import { requestJson } from '../../shared/http.js';
 
-const dateFormat = new Intl.DateTimeFormat('id-ID', {
-  day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta'
-});
-
-function ArticleDate({ date }) {
-  return <time dateTime={date}>{dateFormat.format(new Date(date))}</time>;
-}
-
 function categoryPath(code) {
   return code ? '/artikel/kategori/' + encodeURIComponent(code) : '/artikel';
 }
@@ -20,7 +12,6 @@ function ArticleList({ articles }) {
       <article key={article.slug} className="article-card" lang={article.locale}>
         <div className="article-card-content">
           {article.category && <a className="article-category" href={categoryPath(article.categoryCode)}>{article.category}</a>}
-          <ArticleDate date={article.publishedAt} />
           <h2><a href={'/artikel/' + article.slug}>{article.title}</a></h2>
           <p>{article.excerpt}</p>
         </div>
@@ -126,7 +117,6 @@ export default function ArticlePage({ slug, categoryCode }) {
       <article lang={article.locale}>
         <header className="article-heading">
           {article.category && <a className="article-category" href={categoryPath(article.categoryCode)}>{article.category}</a>}
-          <ArticleDate date={article.publishedAt} />
           <h1>{article.title}</h1>
           <p>{article.excerpt}</p>
         </header>

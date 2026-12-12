@@ -4,7 +4,7 @@ import { sendPage } from '../../render-page.js';
 import { positiveId } from '../access/policy.js';
 import { requireSuperAdmin } from '../auth/routes.js';
 
-const homeTitle = 'LowonganKerja1 — Temukan pekerjaan impianmu';
+const homeTitle = 'Lowongan Kerja Terbaru & Terpercaya | LowonganKerja1';
 export const pageTitles = Router();
 export const pageTitleAdmin = Router();
 
@@ -56,12 +56,52 @@ pageTitleAdmin.put('/', requireSuperAdmin, async (req, res) => {
 });
 
 export async function renderJobPage(req, res) {
+  const friendly = req.params.category !== undefined;
+  const legacy = !friendly && (req.query.kategori !== undefined || req.query.subkategori !== undefined);
   let title = homeTitle;
   try {
-    const page = target(req.query);
-    title = (page && await readTitle(page))?.title ?? homeTitle;
+    if (friendly || legacy) {
+      const page = await findJobTaxonomy(req, legacy);
+      if (!page) return sendPage(res.status(404), 'Kategori lowongan tidak ditemukan | LowonganKerja1');
+      if (legacy || req.path.endsWith('/')) {
+        const path = '/lowongan/kategori/' + page.categorySlug + (page.subcategorySlug ? '/' + page.subcategorySlug : '');
+        const params = new URL(req.originalUrl, 'http://localhost').searchParams;
+        params.delete('kategori');
+        params.delete('subkategori');
+        return res.redirect(301, path + (params.size ? '?' + params : ''));
+      }
+      title = titleResult(page).title;
+    } else {
+      title = (await readTitle(target({})))?.title ?? homeTitle;
+    }
   } catch (error) {
     console.error('Judul halaman lowongan belum dapat dimuat.', error.code ?? '');
+    if (friendly || legacy) return sendPage(res.status(503), 'Kategori lowongan belum dapat dimuat | LowonganKerja1');
   }
   await sendPage(res, title);
+}
+
+async function findJobTaxonomy(req, legacy) {
+  let values;
+  if (legacy) {
+    const page = target(req.query);
+    if (!page?.values.length) return null;
+    values = [page.values[0], page.values[1] ?? null];
+  } else {
+    const { category, subcategory } = req.params;
+    const validSlug = value => value.length <= 160 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value);
+    if (!validSlug(category) || (subcategory !== undefined && !validSlug(subcategory))) return null;
+    values = [category, subcategory ?? null];
+  }
+  const { rows: [page] } = await pool.query(
+    `SELECT categories.slug AS "categorySlug", subcategories.slug AS "subcategorySlug",
+       COALESCE(subcategories.name, categories.name) AS name,
+       CASE WHEN subcategories.id IS NULL THEN categories.page_title ELSE subcategories.page_title END AS "customTitle"
+     FROM categories LEFT JOIN subcategories
+       ON subcategories.category = categories.name AND ${legacy ? 'subcategories.id = $2::integer' : 'subcategories.slug = $2'}
+     WHERE ${legacy ? 'categories.name' : 'categories.slug'} = $1 AND categories.slug IS NOT NULL
+       AND ($2 IS NULL OR subcategories.slug IS NOT NULL)`,
+    values
+  );
+  return page ?? null;
 }

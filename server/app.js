@@ -58,7 +58,7 @@ app.use('/api/articles', articles);
 app.use('/api/locations', locations);
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Endpoint tidak ditemukan.' }));
-app.get(['/', '/index.html'], renderJobPage);
+app.get(['/', '/index.html', '/lowongan/kategori/:category', '/lowongan/kategori/:category/:subcategory'], renderJobPage);
 app.get(['/media/logo', '/lowongankerja1-logo.png'], serveLogo);
 app.use(express.static(fileURLToPath(new URL('../dist/', import.meta.url))));
 app.get(['/artikel', '/artikel/:slug', '/artikel/kategori/:category'], renderArticlePage);

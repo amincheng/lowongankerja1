@@ -13,6 +13,7 @@ export default function PageTitleSettings({ categories }) {
   const [retry, setRetry] = useState(0);
   const params = pageTitleParams(category, subcategory).toString();
   const activeCategory = categories.find(item => item.name === category);
+  const activeSubcategory = activeCategory?.subcategories.find(item => String(item.id) === subcategory);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -88,7 +89,7 @@ export default function PageTitleSettings({ categories }) {
         <button className="primary" disabled={saving || !record || title === (record.customTitle ?? '')}>
           {saving ? 'Menyimpan…' : 'Simpan judul'}
         </button>
-        {record && <a className="secondary" href={jobPageHref(category, subcategory)} target="_blank" rel="noreferrer">Buka halaman</a>}
+        {record && <a className="secondary" href={jobPageHref(activeCategory, activeSubcategory)} target="_blank" rel="noreferrer">Buka halaman</a>}
         {!record && error && <button className="secondary" type="button" onClick={() => setRetry(value => value + 1)}>Coba lagi</button>}
       </div>
     </form>

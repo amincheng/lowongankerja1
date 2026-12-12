@@ -5,7 +5,14 @@ export function pageTitleParams(category, subcategory) {
   return params;
 }
 
-export function jobPageHref(category, subcategory = '') {
-  const params = pageTitleParams(category, subcategory).toString();
-  return params ? '/?' + params : '/';
+export function jobPageHref(category, subcategory) {
+  if (!category?.slug) return '/';
+  return '/lowongan/kategori/' + category.slug + (subcategory?.slug ? '/' + subcategory.slug : '');
+}
+
+export function readJobTaxonomy() {
+  const route = window.location.pathname.match(/^\/lowongan\/kategori\/([^/]+)(?:\/([^/]+))?\/?$/);
+  if (route) return { categorySlug: route[1], subcategorySlug: route[2] };
+  const params = new URLSearchParams(window.location.search);
+  return { categoryName: params.get('kategori'), subcategoryId: params.get('subkategori') };
 }
