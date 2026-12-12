@@ -90,7 +90,17 @@ previous_container=$(compose ps -q web)
 if [[ -n $previous_container ]]; then
   previous_image=$(docker inspect --format '{{.Image}}' "$previous_container")
 fi
-compose build web
+if [[ ${DEPLOY_PREBUILT_IMAGE:-} == 1 ]]; then
+  image="lowongankerja1-web:release-$release"
+  image_revision=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")
+  if [[ $image_revision != "$release" ]]; then
+    printf 'Versi image siap pakai tidak cocok dengan rilis.\n' >&2
+    exit 1
+  fi
+  docker image tag "$image" lowongankerja1-web:latest
+else
+  compose build web
+fi
 stage 'Cadangan PostgreSQL'
 install -d -m 0750 .database-backups
 backup_temp=$(mktemp .database-backups/.loker1.XXXXXXXX)
