@@ -6,7 +6,7 @@ const files = [
   'schema/core.sql', 'schema/profile.sql', 'schema/companies.sql', 'schema/access.sql',
   'schema/articles.sql', 'schema/locations.sql', 'schema/districts.sql', 'schema/page-titles.sql', 'schema/taxonomy-slugs.sql', 'schema/recruitment.sql',
   'schema/job-management.sql', 'schema/job-packages.sql', 'schema/work-history.sql', 'schema/storage.sql',
-  'schema/staff-posting.sql', 'schema/employer-profiles.sql', 'seeds/districts-id.sql'
+  'schema/staff-posting.sql', 'schema/employer-profiles.sql', 'seeds/districts-id.sql', 'schema/master-data.sql'
 ];
 const stages = files.map(file => [file, async client => {
   await client.query(await readFile(new URL('./database/' + file, import.meta.url), 'utf8'));

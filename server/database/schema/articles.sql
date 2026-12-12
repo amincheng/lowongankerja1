@@ -1,5 +1,7 @@
 BEGIN;
 
+CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY);
+
 CREATE TABLE IF NOT EXISTS articles (
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   code text NOT NULL UNIQUE,
@@ -37,6 +39,11 @@ CREATE TABLE IF NOT EXISTS article_category_translations (
 ALTER TABLE articles ADD COLUMN IF NOT EXISTS category_code text REFERENCES article_categories(code);
 CREATE INDEX IF NOT EXISTS articles_category_idx ON articles (category_code, id);
 
+DO $$
+BEGIN
+INSERT INTO schema_migrations (name) VALUES ('article_categories_seed_v1') ON CONFLICT DO NOTHING;
+IF NOT FOUND THEN RETURN; END IF;
+
 WITH taxonomy(code, sort_order, name) AS (VALUES
   ('perencanaan-karier', 10, 'Perencanaan & Transisi Karier'),
   ('pencarian-kerja', 20, 'Pencarian Kerja & Lamaran'),
@@ -62,6 +69,7 @@ WITH taxonomy(code, sort_order, name) AS (VALUES
 INSERT INTO article_category_translations (category_code, locale, name)
 SELECT code, 'id', name FROM taxonomy
 ON CONFLICT DO NOTHING;
+END $$;
 
 INSERT INTO articles (code)
 VALUES ('lamaran-kerja-dari-sudut-pandang-hrd')

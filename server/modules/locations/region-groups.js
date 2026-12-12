@@ -66,3 +66,10 @@ async function saveGroup(req, res) {
 
 regionGroups.post('/', saveGroup);
 regionGroups.put('/:id', saveGroup);
+regionGroups.delete('/:id', async (req, res) => {
+  const id = positiveId(req.params.id);
+  if (!id) return res.status(400).json({ error: 'Grup wilayah tidak valid.' });
+  const { rowCount } = await pool.query('DELETE FROM region_groups WHERE id = $1', [id]);
+  if (!rowCount) return res.status(404).json({ error: 'Grup wilayah tidak ditemukan.' });
+  res.json({ deleted: true });
+});

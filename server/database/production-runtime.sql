@@ -39,6 +39,7 @@ GRANT SELECT, INSERT, DELETE ON region_group_cities TO loker1_app;
 GRANT UPDATE (publication_status, publication_updated_at) ON jobs TO loker1_app;
 GRANT UPDATE (activation_pending) ON users TO loker1_app;
 GRANT SELECT, INSERT, UPDATE ON job_packages TO loker1_app;
+GRANT DELETE ON job_packages TO loker1_app;
 GRANT SELECT, INSERT ON company_job_credits, job_package_usage TO loker1_app;
 GRANT UPDATE (used, revoked_at) ON company_job_credits TO loker1_app;
 GRANT UPDATE (listing_expires_at, premium_until) ON jobs TO loker1_app;
@@ -51,6 +52,10 @@ GRANT UPDATE (temporary_hash, expires_at) ON employer_setups TO loker1_app;
 GRANT SELECT, INSERT ON staff_job_postings TO loker1_app;
 GRANT UPDATE (notified_at, test_sent_at) ON staff_job_postings TO loker1_app;
 GRANT UPDATE (password_hash) ON users TO loker1_app;
+GRANT INSERT, DELETE ON categories, subcategories TO loker1_app;
+GRANT UPDATE (name) ON categories, subcategories TO loker1_app;
+GRANT INSERT, UPDATE, DELETE ON skills, article_categories, article_category_translations, location_tag_types TO loker1_app;
+GRANT DELETE ON countries, provinces, cities, districts, location_tags, region_groups TO loker1_app;
 
 ALTER ROLE loker1_app IN DATABASE loker1 SET statement_timeout = '5s';
 ALTER ROLE loker1_app IN DATABASE loker1 SET lock_timeout = '2s';

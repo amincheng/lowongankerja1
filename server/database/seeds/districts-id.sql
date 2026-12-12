@@ -19,6 +19,11 @@
 -- OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 -- SOFTWARE.
 
+DO $$
+BEGIN
+INSERT INTO schema_migrations (name) VALUES ('districts_id_seed_v1') ON CONFLICT DO NOTHING;
+IF NOT FOUND THEN RETURN; END IF;
+
 INSERT INTO districts (country_code, province_code, city_code, code, name)
 VALUES
   ('ID', '11', '11.01', '11.01.01', 'Bakongan'),
@@ -7307,3 +7312,4 @@ VALUES
   ('ID', '96', '96.71', '96.71.09', 'Malaimsimsa'),
   ('ID', '96', '96.71', '96.71.10', 'Maladum Mes')
 ON CONFLICT (country_code, province_code, city_code, code) DO NOTHING;
+END $$;

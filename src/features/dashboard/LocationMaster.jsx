@@ -23,12 +23,12 @@ function useMasterList(url, key, revision) {
   return result?.url === url ? result : null;
 }
 
-function MasterPicker({ label, selection, data, onSelect, onAdd, onEdit, enabled }) {
+function MasterPicker({ label, selection, data, onSelect, onAdd, onEdit, onDelete, enabled, deleting }) {
   const items = data?.items ?? [];
   const selected = items.find(item => String(item.code ?? item.id) === selection);
   return <section className="master-location-picker">
     <label>{label}
-      <select aria-label={label} value={selection} disabled={!enabled || !items.length} onChange={event => onSelect(event.target.value)}>
+      <select aria-label={label} value={selection} disabled={deleting || !enabled || !items.length} onChange={event => onSelect(event.target.value)}>
         <option value="">Pilih {label.toLowerCase()}</option>
         {items.map(item => <option key={item.code ?? item.id} value={item.code ?? item.id}>
           {item.name}{item.typeName ? ' · ' + item.typeName : ''}{item.districtName ? ' · ' + item.districtName : ''}{item.active === false ? ' (nonaktif)' : ''}
@@ -37,8 +37,9 @@ function MasterPicker({ label, selection, data, onSelect, onAdd, onEdit, enabled
     </label>
     {data?.error && <p role="alert">{data.error}</p>}
     <div className="account-actions">
-      <button type="button" className="secondary" disabled={!enabled} onClick={onAdd}>Tambah {label.toLowerCase()}</button>
-      <button type="button" className="secondary" disabled={!selected} onClick={() => onEdit(selected)}>Edit {label.toLowerCase()}</button>
+      <button type="button" className="secondary" disabled={deleting || !enabled} onClick={onAdd}>Tambah {label.toLowerCase()}</button>
+      <button type="button" className="secondary" disabled={deleting || !selected} onClick={() => onEdit(selected)}>Edit</button>
+      <button type="button" className="secondary master-delete" disabled={deleting || !selected} onClick={() => onDelete(selected)}>Hapus</button>
     </div>
   </section>;
 }
@@ -114,6 +115,8 @@ function LocationCatalog() {
   const [tag, setTag] = useState('');
   const [editor, setEditor] = useState(null);
   const [notice, setNotice] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+  const [deleting, setDeleting] = useState(false);
   const [revision, setRevision] = useState(0);
 
   const countriesPath = '/countries';
@@ -142,11 +145,13 @@ function LocationCatalog() {
     setTag(kind === 'tag' ? value : '');
     setEditor(null);
     setNotice('');
+    setDeleteError('');
   }
 
   function begin(kind, label, path, item = null) {
     setEditor({ kind, label, path, item, initialDistrict: kind === 'tag' ? district : '' });
     setNotice('');
+    setDeleteError('');
   }
 
   function saved(kind, item) {
@@ -154,6 +159,23 @@ function LocationCatalog() {
     select(kind, String(item.code ?? item.id));
     setRevision(previous => previous + 1);
     setNotice(label + ' disimpan.');
+  }
+
+  async function remove(kind, label, path, item) {
+    if (!window.confirm('Hapus ' + item.name + '?')) return;
+    setDeleting(true);
+    setNotice('');
+    setDeleteError('');
+    try {
+      await requestJson(adminApi + path + '/' + encodeURIComponent(item.code ?? item.id), { method: 'DELETE' });
+      select(kind, '');
+      setRevision(previous => previous + 1);
+      setNotice(label + ' dihapus.');
+    } catch (error) {
+      setDeleteError(error.message);
+    } finally {
+      setDeleting(false);
+    }
   }
 
   return <>
@@ -165,24 +187,21 @@ function LocationCatalog() {
         ['district', 'Kecamatan', districtsPath, district, districts],
         ['tag', 'Tag lokasi', tagsPath, tag, tags]
       ].map(([kind, label, path, selection, data]) => <MasterPicker key={kind}
-        label={label} selection={selection} data={data} enabled={Boolean(path)}
+        label={label} selection={selection} data={data} enabled={Boolean(path)} deleting={deleting}
         onSelect={value => select(kind, value)} onAdd={() => begin(kind, label, path)}
-        onEdit={item => begin(kind, label, path, item)} />)}
+        onEdit={item => begin(kind, label, path, item)} onDelete={item => remove(kind, label, path, item)} />)}
     </div>
     {types?.error && <p role="alert">{types.error}</p>}
     {notice && <p className="success" role="status">{notice}</p>}
+    {deleteError && <p className="error" role="alert">{deleteError}</p>}
     {editor && <MasterEditor key={editor.kind + ':' + (editor.item?.code ?? editor.item?.id ?? 'new')}
       editor={editor} types={types?.items ?? []} districts={districts?.items ?? []} onSaved={saved} onClose={() => setEditor(null)} />}
   </>;
 }
 
 export default function LocationMaster() {
-  const [open, setOpen] = useState(false);
   return <section className="dashboard-panel">
-    <h2>Master lokasi</h2>
-    <details className="support-create" onToggle={event => setOpen(event.currentTarget.open)}>
-      <summary>Kelola negara, provinsi, kabupaten/kota, kecamatan, dan tag lokasi</summary>
-      {open && <LocationCatalog />}
-    </details>
+    <h2>Wilayah dan tag lokasi</h2>
+    <LocationCatalog />
   </section>;
 }

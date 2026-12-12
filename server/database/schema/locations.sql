@@ -44,6 +44,11 @@ CREATE TABLE IF NOT EXISTS cities (
   FOREIGN KEY (country_code, province_code) REFERENCES provinces(country_code, code)
 );
 
+DO $$
+BEGIN
+INSERT INTO schema_migrations (name) VALUES ('locations_seed_v1') ON CONFLICT DO NOTHING;
+IF NOT FOUND THEN RETURN; END IF;
+
 INSERT INTO countries (code, alpha3, name) VALUES ('ID', 'IDN', 'Indonesia')
 ON CONFLICT (code) DO NOTHING;
 
@@ -606,6 +611,7 @@ VALUES
   ('ID', '96', '96.05', 'Kabupaten Maybrat', 'regency'),
   ('ID', '96', '96.71', 'Kota Sorong', 'city')
 ON CONFLICT (country_code, province_code, code) DO NOTHING;
+END $$;
 
 CREATE TABLE IF NOT EXISTS company_locations (
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -644,6 +650,11 @@ CREATE TABLE IF NOT EXISTS location_tag_types (
   sort_order integer NOT NULL
 );
 
+DO $$
+BEGIN
+INSERT INTO schema_migrations (name) VALUES ('location_tag_types_seed_v1') ON CONFLICT DO NOTHING;
+IF NOT FOUND THEN RETURN; END IF;
+
 INSERT INTO location_tag_types (code, name, sort_order)
 VALUES
   ('area', 'Area / Kawasan', 10),
@@ -656,6 +667,7 @@ VALUES
   ('bandara', 'Bandara', 80),
   ('landmark', 'Landmark', 90)
 ON CONFLICT (code) DO NOTHING;
+END $$;
 
 CREATE TABLE IF NOT EXISTS location_tags (
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

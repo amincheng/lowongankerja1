@@ -24,6 +24,11 @@ CREATE TABLE IF NOT EXISTS job_seeker_skills (
   PRIMARY KEY (user_id, skill_id)
 );
 
+DO $$
+BEGIN
+INSERT INTO schema_migrations (name) VALUES ('skills_seed_v1') ON CONFLICT DO NOTHING;
+IF NOT FOUND THEN RETURN; END IF;
+
 INSERT INTO skills (skill_group, name)
 SELECT catalog.skill_group, skill.name
 FROM (VALUES
@@ -410,5 +415,6 @@ FROM (VALUES
 ) AS catalog(skill_group, names)
 CROSS JOIN LATERAL unnest(catalog.names) AS skill(name)
 ON CONFLICT (skill_group, name) DO NOTHING;
+END $$;
 
 COMMIT;

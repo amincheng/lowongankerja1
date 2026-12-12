@@ -16,11 +16,17 @@ CREATE TABLE IF NOT EXISTS job_packages (
   CHECK (premium_days IS NULL OR premium_days <= listing_days)
 );
 
+DO $$
+BEGIN
+INSERT INTO schema_migrations (name) VALUES ('job_packages_seed_v1') ON CONFLICT DO NOTHING;
+IF NOT FOUND THEN RETURN; END IF;
+
 INSERT INTO job_packages (code, name, kind, active, listing_days, premium_days)
 VALUES ('free', 'Listing Gratis', 'free', true, NULL, NULL),
        ('standard', 'Listing Berbayar', 'paid', false, 30, NULL),
        ('premium', 'Listing Premium', 'premium', false, 30, 14)
 ON CONFLICT DO NOTHING;
+END $$;
 
 CREATE TABLE IF NOT EXISTS company_job_credits (
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -70,6 +76,7 @@ DO $$
 BEGIN
   IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'loker1_app') THEN
     GRANT SELECT, INSERT, UPDATE ON job_packages TO loker1_app;
+    GRANT DELETE ON job_packages TO loker1_app;
     GRANT SELECT, INSERT ON company_job_credits, job_package_usage TO loker1_app;
     GRANT UPDATE (used, revoked_at) ON company_job_credits TO loker1_app;
     GRANT UPDATE (listing_expires_at, premium_until) ON jobs TO loker1_app;

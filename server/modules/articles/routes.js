@@ -3,6 +3,13 @@ import { pool } from '../../database/pool.js';
 import { sendPage } from '../../render-page.js';
 
 export const articles = Router();
+const pageSize = 12;
+const sentenceSegmenter = new Intl.Segmenter('id', { granularity: 'sentence' });
+
+function articlePreview(intro, excerpt) {
+  return Array.from(sentenceSegmenter.segment(intro?.trim() || excerpt), item => item.segment.trim())
+    .filter(Boolean).slice(0, 3).join(' ');
+}
 
 function validLocale(locale) {
   return typeof locale === 'string' && locale.length <= 30 && /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/.test(locale);
@@ -34,19 +41,40 @@ articles.get('/', async (req, res) => {
     return res.status(400).json({ error: 'Filter artikel tidak valid.' });
   }
 
+  const pageNumber = Number(page);
   const { rows } = await pool.query(
-    `SELECT content.locale, content.slug, content.title, content.excerpt, content.published_at AS "publishedAt",
-        articles.category_code AS "categoryCode", category_names.name AS category
-     FROM article_translations AS content JOIN articles ON articles.id = content.article_id
-     LEFT JOIN article_category_translations AS category_names
-       ON category_names.category_code = articles.category_code AND category_names.locale = content.locale
-     WHERE content.locale = $1 AND content.published_at <= now()
-       AND ($2 = '' OR articles.category_code = $2)
-       AND strpos(lower(concat_ws(' ', content.title, content.excerpt)), lower($3)) > 0
-     ORDER BY content.published_at DESC, content.article_id DESC LIMIT 13 OFFSET $4`,
-    [res.locals.articleLocale, category, q.trim(), (Number(page) - 1) * 12]
+    `WITH matching AS (
+       SELECT content.article_id AS "articleId", content.locale, content.slug, content.title, content.excerpt,
+         content.published_at AS "publishedAt", articles.category_code AS "categoryCode"
+       FROM article_translations AS content JOIN articles ON articles.id = content.article_id
+       WHERE content.locale = $1 AND content.published_at <= now()
+         AND ($2 = '' OR articles.category_code = $2)
+         AND strpos(lower(concat_ws(' ', content.title, content.excerpt)), lower($3)) > 0
+     )
+     SELECT totals.total, listing.*,
+       (SELECT string_agg(paragraph.text, ' ' ORDER BY paragraph.position)
+        FROM (
+          SELECT block->>'text' AS text, position
+          FROM jsonb_array_elements(details.body) WITH ORDINALITY AS blocks(block, position)
+          WHERE block->>'type' = 'paragraph' AND btrim(block->>'text') <> ''
+          ORDER BY position LIMIT 3
+        ) AS paragraph) AS intro
+     FROM (SELECT count(*)::integer AS total FROM matching) AS totals
+     LEFT JOIN LATERAL (
+       SELECT matching.*, category_names.name AS category
+       FROM matching LEFT JOIN article_category_translations AS category_names
+         ON category_names.category_code = matching."categoryCode" AND category_names.locale = matching.locale
+       ORDER BY matching."publishedAt" DESC, matching."articleId" DESC LIMIT $4 OFFSET $5
+     ) AS listing ON true
+     LEFT JOIN article_translations AS details ON details.article_id = listing."articleId" AND details.locale = listing.locale
+     ORDER BY listing."publishedAt" DESC, listing."articleId" DESC`,
+    [res.locals.articleLocale, category, q.trim(), pageSize, (pageNumber - 1) * pageSize]
   );
-  res.json({ articles: rows.slice(0, 12), hasNext: rows.length > 12 });
+  const totalPages = Math.ceil(rows[0].total / pageSize);
+  const entries = rows.flatMap(({ total, articleId, intro, ...article }) => articleId === null ? [] : [
+    { ...article, preview: articlePreview(intro, article.excerpt) }
+  ]);
+  res.json({ articles: entries, hasNext: pageNumber < totalPages, totalPages });
 });
 
 async function findPublishedArticle(slug, locale) {

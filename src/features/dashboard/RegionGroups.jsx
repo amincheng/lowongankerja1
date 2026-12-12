@@ -15,7 +15,7 @@ export default function RegionGroups() {
   const [saving, setSaving] = useState(false);
   const list = useLocationList(endpoint + '?revision=' + revision, 'groups');
   const cities = useLocationList(region.provinceCode ?
-    '/api/locations/countries/' + region.countryCode + '/provinces/' + region.provinceCode + '/cities' : '', null);
+    '/api/locations/countries/' + region.countryCode + '/provinces/' + region.provinceCode + '/cities' : '', 'cities');
 
   function select(id) {
     setGroup(list?.items?.find(item => String(item.id) === id) ?? emptyGroup);
@@ -52,6 +52,23 @@ export default function RegionGroups() {
     setRegion(previous => ({ ...previous, cityCode: '' }));
   }
 
+  async function remove() {
+    if (!group.id || !window.confirm('Hapus grup wilayah ' + group.name + '?')) return;
+    setSaving(true);
+    setError('');
+    setMessage('');
+    try {
+      await requestJson(endpoint + '/' + group.id, { method: 'DELETE' });
+      select('');
+      setMessage('Grup wilayah dihapus.');
+      setRevision(value => value + 1);
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return <section className="dashboard-panel">
     <h2>Grup wilayah pencarian</h2>
     <form className="application" onSubmit={save}>
@@ -79,7 +96,10 @@ export default function RegionGroups() {
       </fieldset>
       {message && <p role="status">{message}</p>}
       {(error || list?.error) && <p className="error" role="alert">{error || list.error}</p>}
-      <button className="primary" disabled={saving || (group.active && !group.cities.length)}>Simpan grup</button>
+      <div className="account-actions">
+        <button className="primary" disabled={saving || (group.active && !group.cities.length)}>Simpan grup</button>
+        {group.id && <button className="secondary master-delete" type="button" onClick={remove} disabled={saving}>Hapus grup</button>}
+      </div>
     </form>
   </section>;
 }

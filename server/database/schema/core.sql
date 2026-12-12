@@ -1,5 +1,7 @@
 BEGIN;
 
+CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY);
+
 CREATE TABLE IF NOT EXISTS users (
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   email text NOT NULL UNIQUE CHECK (email = lower(email)),
@@ -65,6 +67,8 @@ CREATE TABLE IF NOT EXISTS applications (
 DO $$
 BEGIN
 IF current_setting('lowongankerja1.skip_demo_jobs', true) IS DISTINCT FROM 'on' THEN
+INSERT INTO schema_migrations (name) VALUES ('demo_jobs_seed_v1') ON CONFLICT DO NOTHING;
+IF NOT FOUND THEN RETURN; END IF;
 INSERT INTO jobs
   (slug, title, company, location, category, employment_type, arrangement, salary, description, logo, color, posted_at)
 VALUES
@@ -95,6 +99,11 @@ CREATE TABLE IF NOT EXISTS subcategories (
   UNIQUE (category, name),
   UNIQUE (category, id)
 );
+
+DO $$
+BEGIN
+INSERT INTO schema_migrations (name) VALUES ('job_taxonomy_seed_v1') ON CONFLICT DO NOTHING;
+IF NOT FOUND THEN RETURN; END IF;
 
 INSERT INTO categories (name)
 VALUES ('Teknologi'), ('Desain'), ('Pemasaran'), ('Keuangan'), ('Sumber Daya Manusia'),
@@ -311,6 +320,7 @@ SELECT categories.name, 'Umum'
 FROM categories
 WHERE NOT EXISTS (SELECT 1 FROM subcategories WHERE subcategories.category = categories.name)
 ON CONFLICT (category, name) DO NOTHING;
+END $$;
 
 ALTER TABLE jobs
   ADD COLUMN IF NOT EXISTS employer_id integer REFERENCES users(id),

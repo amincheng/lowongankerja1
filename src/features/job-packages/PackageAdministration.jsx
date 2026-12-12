@@ -46,7 +46,9 @@ export default function PackageAdministration() {
     setBusy(true);
     setFeedback(null);
     try {
-      const result = await requestJson(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const result = await requestJson(url, method === 'DELETE' ? { method } : {
+        method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+      });
       setRevision(value => value + 1);
       setFeedback({ message });
       return result;
@@ -84,6 +86,14 @@ export default function PackageAdministration() {
     }
   }
 
+  async function removePackage() {
+    if (!window.confirm('Hapus paket ' + selected.name + '?')) return;
+    if (await save(root + '/catalog/' + selected.code, 'DELETE', null, 'Paket dihapus.')) {
+      setSelectedPackage('');
+      setKind('paid');
+    }
+  }
+
   return <section className="dashboard-panel">
     <h2>Master paket dan kuota iklan</h2>
     <label className="select" aria-label="Pilih paket">
@@ -110,7 +120,11 @@ export default function PackageAdministration() {
       </div>
       <label className="recruitment-checkbox"><input name="active" type="checkbox" defaultChecked={draft.active} /> Tawarkan paket ini</label>
       {kind === 'free' && <p>Kolom kuota dan masa tayang yang kosong berarti tanpa batas. Perubahan masa tayang berlaku untuk pemakaian berikutnya.</p>}
-      <button className="primary" disabled={busy}>Simpan paket</button>
+      <div className="account-actions">
+        <button className="primary" disabled={busy}>Simpan paket</button>
+        {selected && selected.kind !== 'free' && <button type="button" className="secondary master-delete" disabled={busy}
+          onClick={removePackage}>Hapus paket</button>}
+      </div>
     </form>
 
     <h3>Kuota per perusahaan</h3>

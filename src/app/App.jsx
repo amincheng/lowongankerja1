@@ -58,6 +58,7 @@ export default function App() {
   const [dashboardOpen, setDashboardOpen] = useState(false);
   const [dashboardRevision, setDashboardRevision] = useState(0);
   const [categoryCatalog, setCategoryCatalog] = useState(null);
+  const [categoryRevision, setCategoryRevision] = useState(0);
   const [user, setUser] = useState(null);
   const [checkingSession, setCheckingSession] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -94,10 +95,10 @@ export default function App() {
     const controller = new AbortController();
     fetch('/api/categories', { signal: controller.signal })
       .then(response => response.ok ? response.json() : [])
-      .then(setCategoryCatalog)
+      .then(data => { if (!controller.signal.aborted) setCategoryCatalog(data); })
       .catch(() => { if (!controller.signal.aborted) setCategoryCatalog([]); });
     return () => controller.abort();
-  }, []);
+  }, [categoryRevision]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -276,6 +277,7 @@ export default function App() {
         </div>
       </header>
       {dashboardOpen && user ? <Dashboard user={user} categories={categories} revision={dashboardRevision} savedCount={saved.length}
+        onCatalogChanged={() => setCategoryRevision(previous => previous + 1)}
         onBrowse={() => goToResults('all')} onSaved={() => goToResults('saved')} onProfile={openProfile}
         onCompany={openCompany} onPost={openPost} onChat={openChat} /> : isArticlesPage ?
           <ArticlePage slug={articleRoute?.[1]} categoryCode={articleCategoryRoute?.[1]} /> : jobDetailRoute ?

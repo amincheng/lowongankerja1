@@ -13,12 +13,34 @@ function ArticleList({ articles }) {
         <div className="article-card-content">
           {article.category && <a className="article-category" href={categoryPath(article.categoryCode)}>{article.category}</a>}
           <h2><a href={'/artikel/' + article.slug}>{article.title}</a></h2>
-          <p>{article.excerpt}</p>
+          <p>{article.preview ?? article.excerpt}</p>
         </div>
         <ArrowUpRight className="article-card-arrow" aria-hidden="true" size={24} />
       </article>
     )) : <p>Belum ada artikel yang cocok dengan pilihan ini.</p>}
   </div>;
+}
+
+function ArticlePagination({ page, totalPages, pageUrl }) {
+  if (!totalPages || (totalPages === 1 && page === 1)) return null;
+  const current = Math.min(page, totalPages);
+  const start = totalPages <= 7 ? 2 : Math.max(2, Math.min(current - 2, totalPages - 5));
+  const end = Math.min(totalPages - 1, start + 4);
+  const middle = Array.from({ length: Math.max(0, end - start + 1) }, (_, index) => start + index);
+  const pages = [
+    1, ...(start > 2 ? ['before'] : []), ...middle,
+    ...(end < totalPages - 1 ? ['after'] : []), ...(totalPages > 1 ? [totalPages] : [])
+  ];
+
+  return <nav className="article-pagination" aria-label="Halaman artikel">
+    {page > 1 && <a className="secondary" rel="prev" href={pageUrl(Math.min(page - 1, totalPages))}>Sebelumnya</a>}
+    {pages.map(value => typeof value !== 'number'
+      ? <span key={value} aria-hidden="true">…</span>
+      : value === page
+        ? <span className="secondary article-page-number" aria-current="page" aria-label={'Halaman ' + value} key={value}>{value}</span>
+        : <a className="secondary article-page-number" href={pageUrl(value)} aria-label={'Halaman ' + value} key={value}>{value}</a>)}
+    {page < totalPages && <a className="secondary" rel="next" href={pageUrl(page + 1)}>Berikutnya</a>}
+  </nav>;
 }
 
 export default function ArticlePage({ slug, categoryCode }) {
@@ -56,8 +78,9 @@ export default function ArticlePage({ slug, categoryCode }) {
   function pageUrl(value) {
     const params = new URLSearchParams(filters);
     params.delete('category');
-    params.set('page', String(value));
-    return categoryPath(category) + '?' + params;
+    if (value === 1) params.delete('page');
+    else params.set('page', String(value));
+    return categoryPath(category) + (params.size ? '?' + params : '');
   }
 
   useEffect(() => {
@@ -103,10 +126,7 @@ export default function ArticlePage({ slug, categoryCode }) {
           <button className="primary">Cari artikel</button>
         </form>
         {data ? <ArticleList articles={data.articles} /> : loadingOrError}
-        {data && (page > 1 || data.hasNext) && <nav className="article-pagination" aria-label="Halaman artikel">
-          {page > 1 && <a className="secondary" href={pageUrl(page - 1)}>Sebelumnya</a>}
-          {data.hasNext && <a className="secondary" href={pageUrl(page + 1)}>Berikutnya</a>}
-        </nav>}
+        {data && <ArticlePagination page={page} totalPages={data.totalPages} pageUrl={pageUrl} />}
       </div>
     </main>;
   }

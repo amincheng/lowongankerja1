@@ -14,6 +14,7 @@ import PackageAdministration from '../job-packages/PackageAdministration.jsx';
 import { CompanyCredits } from '../job-packages/EmployerCredits.jsx';
 import StorageSettings from '../storage/StorageSettings.jsx';
 import StaffPosting from './StaffPosting.jsx';
+import MasterCatalog from './MasterCatalog.jsx';
 import { ApplicationHistory, CandidateDirectory, HiringInbox } from '../recruitment/RecruitmentDashboard.jsx';
 
 const dateFormat = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
@@ -57,10 +58,8 @@ function RecentCompanies({ companies }) {
   </section>;
 }
 
-function AdminOverview({ data, categories, onUpdated, onChat }) {
-  const { totals, accounts, companies } = data;
-  const [accountsRevision, setAccountsRevision] = useState(0);
-  const refreshAccounts = () => setAccountsRevision(value => value + 1);
+function AdminOverview({ data }) {
+  const { totals, accounts } = data;
   const counts = new Map(accounts.map(account => [account.role, account.count]));
   return <>
     <Metrics items={[
@@ -71,18 +70,64 @@ function AdminOverview({ data, categories, onUpdated, onChat }) {
       <h2>Akun berdasarkan peran</h2>
       <Metrics items={Object.entries(roleLabels).map(([role, label]) => [label, counts.get(role) ?? 0])} />
     </section>
-    <PageTitleSettings categories={categories} />
-    <PendingAccounts accountsRevision={accountsRevision} onUpdated={refreshAccounts} />
-    <AdminAccounts onChat={onChat} accountsRevision={accountsRevision} onAccountUpdated={refreshAccounts} />
-    <PublicationManagement website onUpdated={onUpdated} />
-    <PackageAdministration />
-    <StorageSettings />
-    <MaintenanceHistory />
-    <AdminAccess onUpdated={onUpdated} />
-    <LocationMaster />
-    <RegionGroups />
-    <RecentCompanies companies={companies} />
   </>;
+}
+
+const adminMenu = [
+  ['Operasional', [
+    ['overview', 'Ringkasan'], ['postings', 'Posting lowongan'], ['moderation', 'Moderasi lowongan'],
+    ['accounts', 'Akun pengguna'], ['team', 'Tim support dan izin'], ['companies', 'Profil pemberi kerja']
+  ]],
+  ['Master data', [
+    ['categories', 'Kategori lowongan'], ['subcategories', 'Subkategori lowongan'], ['skills', 'Master skill'],
+    ['article-categories', 'Kategori artikel'], ['locations', 'Wilayah dan tag lokasi'], ['tag-types', 'Jenis tag lokasi'],
+    ['region-groups', 'Grup wilayah pencarian'], ['packages', 'Paket iklan dan kuota']
+  ]],
+  ['Pengaturan', [
+    ['page-titles', 'Judul halaman'], ['storage', 'Penyimpanan R2'], ['history', 'Riwayat deploy dan database']
+  ]]
+];
+
+function SuperAdminSections({ data, categories, onUpdated, onCatalogChanged, onChat }) {
+  const [active, setActive] = useState('overview');
+  const [accountsRevision, setAccountsRevision] = useState(0);
+  const refreshAccounts = () => setAccountsRevision(value => value + 1);
+
+  function content() {
+    switch (active) {
+      case 'overview': return <AdminOverview data={data} />;
+      case 'postings': return <StaffPosting categories={categories} />;
+      case 'moderation': return <PublicationManagement website onUpdated={onUpdated} />;
+      case 'accounts': return <>
+        <PendingAccounts accountsRevision={accountsRevision} onUpdated={refreshAccounts} />
+        <AdminAccounts onChat={onChat} accountsRevision={accountsRevision} onAccountUpdated={refreshAccounts} />
+      </>;
+      case 'team': return <AdminAccess onUpdated={onUpdated} />;
+      case 'companies': return <RecentCompanies companies={data.companies} />;
+      case 'locations': return <LocationMaster />;
+      case 'region-groups': return <RegionGroups />;
+      case 'packages': return <PackageAdministration />;
+      case 'page-titles': return <PageTitleSettings categories={categories} />;
+      case 'storage': return <StorageSettings />;
+      case 'history': return <MaintenanceHistory />;
+      default: return <MasterCatalog key={active} kind={active} categories={categories} onCatalogChanged={() => {
+        onCatalogChanged();
+        onUpdated();
+      }} />;
+    }
+  }
+
+  return <div className="admin-dashboard-layout">
+    <nav className="admin-dashboard-nav" aria-label="Menu Super Admin">
+      {adminMenu.map(([group, entries]) => <div key={group} className="admin-menu-group">
+        <p>{group}</p>
+        <ul>{entries.map(([key, label]) => <li key={key}>
+          <button type="button" aria-current={key === active ? 'page' : undefined} onClick={() => setActive(key)}>{label}</button>
+        </li>)}</ul>
+      </div>)}
+    </nav>
+    <div className="admin-dashboard-content">{content()}</div>
+  </div>;
 }
 
 function SupportOverview({ data }) {
@@ -163,7 +208,7 @@ function SeekerOverview({ data, savedCount, onProfile, onSaved, onBrowse, onChat
   </>;
 }
 
-export default function Dashboard({ user, categories, revision, savedCount, onBrowse, onSaved, onProfile, onCompany, onPost, onChat }) {
+export default function Dashboard({ user, categories, revision, savedCount, onBrowse, onSaved, onProfile, onCompany, onPost, onChat, onCatalogChanged }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -188,9 +233,10 @@ export default function Dashboard({ user, categories, revision, savedCount, onBr
       </div>
       {error && <div className="dashboard-panel"><p role="alert">{error}</p><button className="secondary" onClick={() => setRetry(value => value + 1)}>Coba lagi</button></div>}
       {!data && !error && <p role="status">Memuat dashboard…</p>}
-      {(data?.role === 'super_admin' || (data?.role === 'support' && data.permissions.includes('post_employer_jobs'))) &&
+      {data?.role === 'support' && data.permissions.includes('post_employer_jobs') &&
         <StaffPosting categories={categories} />}
-      {data?.role === 'super_admin' && <AdminOverview data={data} categories={categories} onChat={onChat} onUpdated={() => setRetry(value => value + 1)} />}
+      {data?.role === 'super_admin' && <SuperAdminSections data={data} categories={categories} onChat={onChat}
+        onUpdated={() => setRetry(value => value + 1)} onCatalogChanged={onCatalogChanged} />}
       {data?.role === 'support' && <SupportOverview data={data} />}
       {data?.role === 'employer' && <EmployerOverview data={data} revision={revision} onCompany={onCompany} onPost={onPost} onChat={onChat} />}
       {data?.role === 'job_seeker' && <SeekerOverview data={data} savedCount={savedCount} onProfile={onProfile} onSaved={onSaved} onBrowse={onBrowse} onChat={onChat} />}

@@ -53,6 +53,19 @@ async function writePackage(req, res) {
 
 packageAdmin.post('/catalog', writePackage);
 packageAdmin.put('/catalog/:code', writePackage);
+packageAdmin.delete('/catalog/:code', async (req, res) => {
+  const { code } = req.params;
+  if (!packageCode(code)) return res.status(400).json({ error: 'Kode paket tidak valid.' });
+  if (code === 'free') return res.status(409).json({ error: 'Paket gratis bawaan hanya bisa dinonaktifkan.' });
+  try {
+    const { rowCount } = await pool.query('DELETE FROM job_packages WHERE code = $1', [code]);
+    if (!rowCount) return res.status(404).json({ error: 'Paket tidak ditemukan.' });
+    res.json({ deleted: true });
+  } catch (error) {
+    if (error.code === '23503') return res.status(409).json({ error: 'Paket tercatat dalam kuota atau riwayat iklan. Nonaktifkan paket untuk berhenti menawarkannya.' });
+    throw error;
+  }
+});
 
 packageAdmin.get('/companies', async (req, res) => {
   const { q = '', before = '' } = req.query;
