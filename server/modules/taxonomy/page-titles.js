@@ -1,11 +1,10 @@
 import { Router } from 'express';
-import { readFile } from 'node:fs/promises';
 import { pool } from '../../database/pool.js';
+import { sendPage } from '../../render-page.js';
 import { positiveId } from '../access/policy.js';
 import { requireSuperAdmin } from '../auth/routes.js';
 
 const homeTitle = 'LowonganKerja1 — Temukan pekerjaan impianmu';
-const indexPage = new URL('../../../dist/index.html', import.meta.url);
 export const pageTitles = Router();
 export const pageTitleAdmin = Router();
 
@@ -57,7 +56,6 @@ pageTitleAdmin.put('/', requireSuperAdmin, async (req, res) => {
 });
 
 export async function renderJobPage(req, res) {
-  const html = await readFile(indexPage, 'utf8');
   let title = homeTitle;
   try {
     const page = target(req.query);
@@ -65,7 +63,5 @@ export async function renderJobPage(req, res) {
   } catch (error) {
     console.error('Judul halaman lowongan belum dapat dimuat.', error.code ?? '');
   }
-  const escaped = title.replace(/[&<>]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[character]);
-  res.type('html').set('Cache-Control', 'no-cache')
-    .send(html.replace(/<title>[^<]*<\/title>/i, () => '<title>' + escaped + '</title>'));
+  await sendPage(res, title);
 }

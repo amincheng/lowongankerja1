@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import { sessionUser } from '../auth/routes.js';
 import { pool } from '../../database/pool.js';
+import { validDate, validEducation, validGender } from '../recruitment/rules.js';
+import { workHistory } from './work-history.js';
+import { candidateCv } from '../storage/candidate-cv.js';
 
 export const profile = Router();
 
@@ -15,6 +18,9 @@ profile.use(async (req, res, next) => {
   next();
 });
 
+profile.use('/work-history', workHistory);
+profile.use('/cv', candidateCv);
+
 profile.get('/catalog', async (_req, res) => {
   const { rows } = await pool.query(
     'SELECT id, skill_group AS "group", name FROM skills ORDER BY skill_group, name'
@@ -24,7 +30,8 @@ profile.get('/catalog', async (_req, res) => {
 
 profile.get('/', async (_req, res) => {
   const { rows: [data] } = await pool.query(
-    `SELECT full_name AS "fullName", phone, location, headline, summary,
+    `SELECT full_name AS "fullName", phone, location, headline, summary, gender, birthday::text, education, discoverable,
+       experience_months AS "experienceMonths", share_work_history AS "shareWorkHistory", true AS "hasProfile",
        COALESCE((
          SELECT json_agg(json_build_object(
            'skillId', skill_id, 'level', level, 'experienceMonths', experience_months
@@ -35,7 +42,11 @@ profile.get('/', async (_req, res) => {
      FROM job_seeker_profiles WHERE user_id = $1`,
     [res.locals.userId]
   );
-  res.json(data ?? { fullName: '', phone: '', location: '', headline: '', summary: '', skills: [] });
+  res.json(data ?? {
+    fullName: '', phone: '', location: '', headline: '', summary: '', skills: [],
+    gender: null, birthday: null, education: null, discoverable: false, experienceMonths: null,
+    shareWorkHistory: false, hasProfile: false
+  });
 });
 
 profile.put('/', async (req, res) => {
@@ -46,7 +57,15 @@ profile.put('/', async (req, res) => {
     return res.status(400).json({ error: 'Isi nama lengkap dan periksa panjang data diri.' });
   }
 
-  const { skills } = data;
+  const { skills, gender, birthday, education, discoverable, experienceMonths, shareWorkHistory } = data;
+  if ((gender != null && !validGender(gender)) ||
+      (birthday != null && (!validDate(birthday) || birthday < '1900-01-01' || birthday > new Date().toISOString().slice(0, 10))) ||
+      (education != null && !validEducation(education)) ||
+      (experienceMonths != null && (!Number.isInteger(experienceMonths) || experienceMonths < 0 || experienceMonths > 960)) ||
+      (discoverable !== undefined && typeof discoverable !== 'boolean') ||
+      (shareWorkHistory !== undefined && typeof shareWorkHistory !== 'boolean')) {
+    return res.status(400).json({ error: 'Periksa jenis kelamin, tanggal lahir, pendidikan, dan visibilitas profil.' });
+  }
   if (!Array.isArray(skills) || skills.length > 100 || skills.some(skill =>
     !skill || !Number.isInteger(skill.skillId) || skill.skillId < 1 || skill.skillId > 2147483647 ||
     !levels.includes(skill.level) ||
@@ -71,12 +90,20 @@ profile.put('/', async (req, res) => {
     }
 
     await client.query(
-      `INSERT INTO job_seeker_profiles (user_id, full_name, phone, location, headline, summary)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO job_seeker_profiles (user_id, full_name, phone, location, headline, summary, gender, birthday, education, discoverable, experience_months, share_work_history)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, COALESCE($10, false), $14, COALESCE($16, false))
        ON CONFLICT (user_id) DO UPDATE SET
          full_name = EXCLUDED.full_name, phone = EXCLUDED.phone, location = EXCLUDED.location,
-         headline = EXCLUDED.headline, summary = EXCLUDED.summary`,
-      [userId, ...fields.map(([field]) => data[field].trim())]
+         headline = EXCLUDED.headline, summary = EXCLUDED.summary,
+         gender = CASE WHEN $11::boolean THEN EXCLUDED.gender ELSE job_seeker_profiles.gender END,
+         birthday = CASE WHEN $12::boolean THEN EXCLUDED.birthday ELSE job_seeker_profiles.birthday END,
+         education = CASE WHEN $13::boolean THEN EXCLUDED.education ELSE job_seeker_profiles.education END,
+         discoverable = COALESCE($10, job_seeker_profiles.discoverable),
+         experience_months = CASE WHEN $15::boolean THEN EXCLUDED.experience_months ELSE job_seeker_profiles.experience_months END,
+         share_work_history = COALESCE($16, job_seeker_profiles.share_work_history)`,
+      [userId, ...fields.map(([field]) => data[field].trim()), gender ?? null, birthday ?? null, education ?? null,
+        discoverable ?? null, gender !== undefined, birthday !== undefined, education !== undefined,
+        experienceMonths ?? null, experienceMonths !== undefined, shareWorkHistory ?? null]
     );
     await client.query('DELETE FROM job_seeker_skills WHERE user_id = $1', [userId]);
     await client.query(

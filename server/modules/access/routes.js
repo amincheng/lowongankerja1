@@ -96,3 +96,56 @@ access.put('/memberships/:companyId/:userId', async (req, res) => {
   if (!updated) return res.status(404).json({ error: 'Keanggotaan tidak ditemukan.' });
   res.json(updated);
 });
+
+access.get('/users', async (req, res) => {
+  const { q = '', role = '', before = '' } = req.query;
+  const cursor = before ? positiveId(before) : null;
+  if (typeof q !== 'string' || q.length > 120 || q.includes('\0') ||
+      !['', 'super_admin', 'job_seeker', 'employer', 'support'].includes(role) || (before && !cursor)) {
+    return res.status(400).json({ error: 'Filter akun tidak valid.' });
+  }
+  const { rows } = await pool.query(
+    `SELECT id, email, role, active, activation_pending AS "activationPending", id = $4 AS "isSelf" FROM users
+     WHERE strpos(email, lower($1)) > 0 AND ($2 = '' OR role = $2) AND ($3::integer IS NULL OR id < $3)
+     ORDER BY id DESC LIMIT 26`,
+    [q.trim(), role, cursor, res.locals.adminId]
+  );
+  res.json({ users: rows.slice(0, 25), next: rows.length > 25 ? rows[24].id : null });
+});
+
+access.put('/users/:userId/status', async (req, res) => {
+  const userId = positiveId(req.params.userId);
+  const { active } = req.body ?? {};
+  if (!userId || typeof active !== 'boolean') return res.status(400).json({ error: 'Status akun tidak valid.' });
+  if (userId === res.locals.adminId && !active) {
+    return res.status(409).json({ error: 'Minta Super Admin lain untuk menonaktifkan akun Anda.' });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(138214, 3)');
+    const { rows: [admin] } = await client.query(
+      "SELECT id FROM users WHERE id = $1 AND role = 'super_admin' AND active", [res.locals.adminId]
+    );
+    if (!admin) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'Akses Super Admin tidak aktif.' });
+    }
+    const { rows: [user] } = await client.query(
+      'UPDATE users SET active = $2, activation_pending = false WHERE id = $1 RETURNING id, active', [userId, active]
+    );
+    if (!user) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Akun tidak ditemukan.' });
+    }
+    if (!active) await client.query('DELETE FROM sessions WHERE user_id = $1', [userId]);
+    await client.query('COMMIT');
+    res.json({ user });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+});

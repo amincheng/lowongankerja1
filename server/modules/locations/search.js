@@ -35,6 +35,11 @@ export async function searchLocations(req, res) {
          (location_tags.country_code, location_tags.province_code, location_tags.city_code, location_tags.district_code)
        WHERE location_tags.active
        UNION ALL
+       SELECT 'group:' || groups.id, groups.name, 'Grup wilayah', '', 1
+       FROM region_groups AS groups WHERE groups.active AND EXISTS (
+         SELECT FROM region_group_cities WHERE region_group_id = groups.id
+       )
+       UNION ALL
        SELECT 'remote', 'Remote', 'Cara kerja', '', 0
      )
      SELECT key, name, kind, context

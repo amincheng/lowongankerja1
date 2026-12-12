@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Plus, Trash2, UserRound, X } from 'lucide-react';
+import { educationLabels, genderLabels, SelectOptions } from '../recruitment/fields.jsx';
+import WorkHistory from './WorkHistory.jsx';
+import CandidateCvUpload from '../storage/CandidateCvUpload.jsx';
 
 const levels = [
   ['beginner', 'Pemula'], ['intermediate', 'Menengah'], ['advanced', 'Mahir'], ['expert', 'Ahli']
@@ -54,9 +57,9 @@ export default function ProfileDialog({ onClose }) {
   }
 
   function changeField(event) {
-    const { name, value } = event.target;
+    const { name, value, checked, type } = event.target;
     setStatus('');
-    setProfile(previous => ({ ...previous, [name]: value }));
+    setProfile(previous => ({ ...previous, [name]: type === 'checkbox' ? checked : value }));
   }
 
   function changeSkill(skillId, values) {
@@ -97,9 +100,12 @@ export default function ProfileDialog({ onClose }) {
       const response = await fetch('/api/auth/profile', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...profile, skills })
+        body: JSON.stringify({ ...profile, skills, birthday: profile.birthday || null, gender: profile.gender || null,
+          education: Number(profile.education) || null, experienceMonths: profile.experienceMonths == null ||
+            profile.experienceMonths === '' ? null : Number(profile.experienceMonths) })
       });
       setStatus((await readJson(response)).message);
+      setProfile(previous => ({ ...previous, hasProfile: true }));
     } catch (error) {
       setError(error instanceof TypeError ? 'Koneksi gagal. Coba simpan lagi.' : error.message);
     } finally {
@@ -126,6 +132,24 @@ export default function ProfileDialog({ onClose }) {
             </div>
             <label>Judul profesional<input name="headline" maxLength={140} value={profile.headline} onChange={changeField} /></label>
             <label>Ringkasan profil<textarea name="summary" rows={3} maxLength={1500} value={profile.summary} onChange={changeField} /></label>
+            <div className="form-columns">
+              <label>Jenis kelamin<select name="gender" value={profile.gender ?? ''} onChange={changeField}>
+                <SelectOptions labels={genderLabels} empty="Pilih (opsional)" />
+              </select></label>
+              <label>Tanggal lahir<input name="birthday" type="date" min="1900-01-01"
+                value={profile.birthday ?? ''} onChange={changeField} /></label>
+              <label>Pendidikan terakhir<select name="education" value={profile.education ?? ''} onChange={changeField}>
+                <SelectOptions labels={educationLabels} empty="Pilih (opsional)" />
+              </select></label>
+              <label>Total pengalaman kerja (bulan)<input name="experienceMonths" type="number" min={0} max={960}
+                value={profile.experienceMonths ?? ''} onChange={changeField} /></label>
+            </div>
+            <label className="recruitment-checkbox"><input name="discoverable" type="checkbox"
+              checked={profile.discoverable ?? false} onChange={changeField} /> Tampilkan profil profesional saya kepada perekrut yang berwenang</label>
+            <p>Jika dipilih, perekrut dapat menemukan nama, domisili, ringkasan, dan skill Anda, lalu mengirim chat.</p>
+            <label className="recruitment-checkbox"><input name="shareWorkHistory" type="checkbox"
+              checked={profile.shareWorkHistory ?? false} onChange={changeField} />
+              Bagikan riwayat kerja, pendidikan, dan total pengalaman kepada perekrut yang menemukan profil saya</label>
           </fieldset>
           <fieldset className="profile-fields" disabled={saving}>
             <legend>Skill dan pengalaman</legend>
@@ -165,6 +189,8 @@ export default function ProfileDialog({ onClose }) {
           <button className="primary" type="submit" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan profil'}</button>
         </form>
       )}
+      {profile && (profile.hasProfile ? <WorkHistory /> : <p>Simpan data diri untuk mulai menambahkan riwayat kerja.</p>)}
+      {profile?.hasProfile && <CandidateCvUpload />}
     </dialog>
   );
 }

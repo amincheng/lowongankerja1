@@ -12,8 +12,12 @@ import ArticlePage from '../features/articles/ArticlePage.jsx';
 import LocationSearch from '../features/jobs/LocationSearch.jsx';
 import { jobPageHref, pageTitleParams } from '../shared/pageTitles.js';
 import { requestJson } from '../shared/http.js';
+import ChatDialog from '../features/recruitment/ChatDialog.jsx';
+import AdvancedJobFilters, { initialAdvancedFilters } from '../features/jobs/AdvancedJobFilters.jsx';
 
-const initialFilters = { q: '', location: '', locationKey: '', category: '', subcategory: '', type: '', sort: 'newest' };
+const initialFilters = {
+  q: '', location: '', locationKey: '', category: '', subcategory: '', type: '', sort: 'newest', ...initialAdvancedFilters
+};
 
 function readTaxonomy() {
   const params = new URLSearchParams(window.location.search);
@@ -32,12 +36,13 @@ function readSaved() {
 }
 
 function Brand() {
-  return <img className="brand" src="/lowongankerja1-logo.png" alt="LowonganKerja1" width="920" height="143" />;
+  return <img className="brand" src="/media/logo" alt="LowonganKerja1" width="920" height="143" />;
 }
 
 export default function App() {
   const articleRoute = window.location.pathname.match(/^\/artikel(?:\/([^/]+))?\/?$/);
-  const isArticlesPage = Boolean(articleRoute);
+  const articleCategoryRoute = window.location.pathname.match(/^\/artikel\/kategori\/([^/]+)\/?$/);
+  const isArticlesPage = Boolean(articleRoute || articleCategoryRoute);
   const [filters, setFilters] = useState(() => ({ ...initialFilters, ...readTaxonomy() }));
   const [query, setQuery] = useState('');
   const [location, setLocation] = useState('');
@@ -46,6 +51,7 @@ export default function App() {
   const [saved, setSaved] = useState(readSaved);
   const [view, setView] = useState(() => window.location.hash === '#tersimpan' ? 'saved' : 'all');
   const [activeJob, setActiveJob] = useState(null);
+  const [chatDialog, setChatDialog] = useState(null);
   const [accountOpen, setAccountOpen] = useState(false);
   const [postOpen, setPostOpen] = useState(false);
   const [postCompanyId, setPostCompanyId] = useState(null);
@@ -93,7 +99,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (isArticlesPage) return;
+    if (isArticlesPage || dashboardOpen) return;
     const controller = new AbortController();
     const params = new URLSearchParams(view === 'all' ? filters : { sort: filters.sort });
     setLoading(true);
@@ -108,7 +114,7 @@ export default function App() {
         if (!controller.signal.aborted) { setError(true); setLoading(false); }
       });
     return () => controller.abort();
-  }, [filters, view, retry, isArticlesPage]);
+  }, [filters, view, retry, isArticlesPage, dashboardOpen]);
 
   useEffect(() => {
     if (['#lowongan', '#tersimpan'].includes(window.location.hash)) results.current?.scrollIntoView();
@@ -198,7 +204,14 @@ export default function App() {
 
   function updateUser(value) {
     setUser(value);
-    if (value === null) setDashboardOpen(false);
+    if (value === null) {
+      setDashboardOpen(false);
+      setChatDialog(null);
+    }
+  }
+
+  function openChat(threadId = null) {
+    setChatDialog({ threadId });
   }
 
   function search(event) {
@@ -218,7 +231,8 @@ export default function App() {
   const visibleJobs = view === 'saved' ? jobs.filter(job => saved.includes(job.id)) : jobs;
   const activeCategory = categories.find(category => category.name === filters.category);
   const activeSubcategory = activeCategory?.subcategories.find(item => String(item.id) === filters.subcategory);
-  const hasFilters = filters.q || filters.location || filters.locationKey || filters.category || filters.type;
+  const advancedValues = Object.keys(initialAdvancedFilters).map(key => filters[key]);
+  const hasFilters = filters.q || filters.location || filters.locationKey || filters.category || filters.type || advancedValues.some(Boolean);
 
   return (
     <>
@@ -239,7 +253,8 @@ export default function App() {
       </header>
       {dashboardOpen && user ? <Dashboard user={user} categories={categories} revision={dashboardRevision} savedCount={saved.length}
         onBrowse={() => goToResults('all')} onSaved={() => goToResults('saved')} onProfile={openProfile}
-        onCompany={openCompany} onPost={openPost} /> : isArticlesPage ? <ArticlePage slug={articleRoute[1]} /> : <main>
+        onCompany={openCompany} onPost={openPost} onChat={openChat} /> : isArticlesPage ?
+          <ArticlePage slug={articleRoute?.[1]} categoryCode={articleCategoryRoute?.[1]} /> : <main>
         <section className="hero">
           <div className="hero-pattern" aria-hidden="true" />
           <div className="container hero-inner">
@@ -299,6 +314,7 @@ export default function App() {
               <label className="select"><select aria-label="Tipe pekerjaan" value={filters.type} onChange={event => updateFilters({ type: event.target.value })}><option value="">Semua tipe</option><option>Penuh waktu</option><option>Paruh waktu</option><option>Kontrak</option><option>Magang</option></select><ChevronDown size={14} /></label>
             </div>
           )}
+          {view === 'all' && <AdvancedJobFilters key={JSON.stringify(advancedValues)} filters={filters} onApply={updateFilters} />}
           <div className="job-list" aria-busy={loading}>
             {loading ? <div className="empty"><BriefcaseBusiness size={26} /><p>Memuat daftar lowongan…</p></div> :
               error ? <div className="empty"><p>Pastikan server dan database berjalan.</p><button onClick={() => setRetry(previous => previous + 1)}>Coba lagi</button></div> :
@@ -308,7 +324,8 @@ export default function App() {
         </section>
       </main>}
       <footer className="footer"><div className="container footer-inner"><Brand /><span><Globe2 size={16} /> Bahasa Indonesia</span></div></footer>
-      {activeJob && <JobDialog job={activeJob} onClose={() => setActiveJob(null)} />}
+      {activeJob && <JobDialog job={activeJob} user={user} onSignIn={() => setAccountOpen(true)}
+        onChat={openChat} onClose={() => setActiveJob(null)} />}
       {accountOpen && <AccountDialog user={user} onUserChange={updateUser} onClose={() => setAccountOpen(false)}
         onAddJob={() => openPost()} onOpenProfile={openProfile} onDashboard={() => {
         setAccountOpen(false);
@@ -319,6 +336,8 @@ export default function App() {
         if (dashboardOpen) refreshDashboard();
       }} />}
       {companyDialog && <CompanyDialog companyId={companyDialog.id} onClose={() => setCompanyDialog(null)} onSaved={refreshDashboard} />}
+      {chatDialog && user && <ChatDialog initialThread={chatDialog.threadId}
+        admin={user.role === 'super_admin'} onClose={() => setChatDialog(null)} />}
       {postOpen && <JobPostDialog categories={categories} initialCompanyId={postCompanyId} returnToDashboard={dashboardOpen}
         onManageCompany={openCompany}
         onClose={() => setPostOpen(false)} onPublished={() => {

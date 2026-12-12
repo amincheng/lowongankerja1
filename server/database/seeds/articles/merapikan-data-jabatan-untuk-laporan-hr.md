@@ -1,0 +1,27 @@
+Ketika satu organisasi menggabungkan data dari beberapa lokasi, jabatan yang serupa kadang tercatat dengan nama berbeda. Sebuah posisi dapat ditulis “Staf Pembelian” di satu file dan “Purchasing Staff” di file lain. Sebaliknya, satu nama yang persis sama bisa menutupi dua lingkup tugas yang berbeda. Tim HR dapat merapikan data jabatan dengan mendokumentasikan hubungan antara nama sumber, jabatan baku, dan unit pemilik. Pemetaan ini membantu laporan dibaca dengan cara yang konsisten serta memberi jejak untuk menjelaskan perubahan dari satu periode ke periode berikutnya.
+
+## Tetapkan pertanyaan yang akan dijawab oleh laporan
+
+Mulai dari kebutuhan pembaca. Laporan untuk menentukan jumlah karyawan per fungsi memerlukan pengelompokan yang berbeda dari laporan untuk meninjau perubahan peran di satu lokasi. Tuliskan tingkat rincian yang diperlukan, seperti keluarga jabatan, nama baku, dan unit. Jika manajemen hanya membutuhkan jumlah per keluarga jabatan, data rinci tetap bisa disimpan bagi petugas yang bertanggung jawab merawatnya. Tetapkan juga kapan angka dianggap berlaku. Laporan yang menggambarkan keadaan akhir bulan membutuhkan catatan tanggal yang cukup untuk membedakan penempatan aktif dan perubahan yang berlaku sesudahnya.
+
+Kumpulkan contoh dari sistem yang menjadi sumber dan tandai bagian yang belum jelas. Catat jumlah variasi nama, kode yang sudah tersedia, dan data mana yang berasal dari input bebas. Gunakan salinan dengan akses terbatas dan ambil bidang yang diperlukan untuk pemetaan. Untuk memahami apakah dua jabatan sepadan, tim sering cukup melihat nama, unit, dan contoh tanggung jawab. Tim dapat meminta klarifikasi kepada pengelola jabatan dengan menyertakan konteks yang relevan.
+
+## Buat daftar jabatan baku dan simpan asal datanya
+
+Pilih kode stabil bagi setiap jabatan dalam katalog. Simpan nama yang ditampilkan pada laporan serta definisi pendek yang menjelaskan lingkupnya. Sebagai contoh, kode untuk staf pembelian dapat merujuk pada tugas memproses permintaan dan membantu pencatatan pemasok. Unit yang memiliki staf dengan nama serupa bisa mengonfirmasi apakah tanggung jawabnya tercakup dalam definisi itu. Gunakan tanggal mulai berlaku ketika suatu nama atau definisi diperbarui. Catatan waktu memudahkan tim memahami posisi mana yang dikelompokkan bersama selama periode sebelumnya.
+
+Buat tabel pemetaan yang menyimpan nama sumber, sistem asal, unit bila diperlukan, kode tujuan, dan alasan keputusan. Jika istilah “Admin Operasional” digunakan secara berbeda di gudang dan di pusat layanan, masukkan dua baris pemetaan yang membedakan unit. Sebuah entri yang belum punya informasi cukup dapat ditandai untuk pemeriksaan. Tetapkan siapa yang akan meninjau entri tersebut dan dari mana keterangan tambahan diperoleh. Sambil menunggu, masukkan jumlah entri yang belum terpetakan dalam laporan kerja supaya kekosongan terlihat.
+
+## Uji dampak keputusan pada laporan
+
+Jalankan perbandingan untuk satu periode. Periksa apakah setiap catatan pegawai yang masuk pada laporan memiliki satu hasil pemetaan yang sesuai. Jika jumlah orang bertambah setelah penggabungan, cari kemungkinan satu baris sumber cocok dengan dua aturan berbeda. Jika jumlah berkurang, periksa data yang belum cocok dan lihat apakah barisnya terlewat dari hasil. Gunakan satu lokasi sebagai contoh dan bandingkan angka pada laporan dengan daftar sumber yang diizinkan. Simpan contoh beberapa baris agar petugas lain bisa mengulang pemeriksaan.
+
+Perhatikan terutama peran yang berubah nama atau pindah fungsi. Misalnya, satu tim “Dukungan Penjualan” dipindah ke fungsi layanan pelanggan mulai pertengahan bulan. Pembaca laporan mungkin melihat penurunan pada satu fungsi dan kenaikan pada fungsi lain. Tambahkan keterangan periode serta alasan pengelompokan supaya perubahan bisa dipahami. Bila laporan lama diterbitkan berdasarkan pemetaan sebelumnya, simpan catatan versinya. Dengan begitu, petugas dapat menjelaskan sumber selisih saat dua laporan dibandingkan.
+
+## Jadwalkan pemeliharaan katalog
+
+Tentukan siapa yang menyetujui nama baru dan siapa yang memperbarui pemetaan. Saat HR menerima permintaan perekrutan, periksa apakah perannya sudah terdaftar. Jika peran baru memang dibutuhkan, pengelola dapat mengumpulkan nama, definisi, unit, dan tanggal efektif dalam satu pengajuan. Pada peninjauan rutin, lihat nama sumber baru yang belum punya padanan. Selesaikan kasus berdasarkan dampak, misalnya mendahulukan nama dengan jumlah catatan paling banyak atau yang segera dipakai pada laporan manajemen.
+
+Untuk percobaan pertama, ambil satu keluarga jabatan dari dua lokasi dan minta masing-masing pemilik memeriksa pemetaan. Tandai asumsi, hitung jumlah catatan, dan uji satu perubahan nama pada versi latihan. Tanyakan apakah angka laporan dapat dijelaskan dari tabel pemetaan dan apakah petugas lain dapat mengulangi pemeriksaannya. Jika masih memerlukan percakapan tanpa catatan, tambahkan definisi atau syarat pemetaan di bagian yang belum jelas. Ulangi untuk keluarga jabatan lain setelah alur bekerja. Katalog kemudian dapat dipakai sebagai rujukan saat tim menambah lokasi atau mengubah susunan tanggung jawab.
+
+Simpan daftar pertanyaan yang berulang sepanjang pemeliharaan. Jika beberapa unit sering meminta perbedaan antara nama kontrak internal dan nama di laporan, buat penjelasan singkat dengan satu contoh yang berlaku. Bagian ini membantu petugas baru membaca keputusan sebelumnya dan memberi jawaban yang sama ketika mereka menghadapi variasi nama dari sumber tambahan.

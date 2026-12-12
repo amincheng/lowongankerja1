@@ -4,13 +4,18 @@ import { auth } from './modules/auth/routes.js';
 import { profile } from './modules/job-seekers/routes.js';
 import { employers } from './modules/employers/routes.js';
 import { jobs } from './modules/jobs/routes.js';
+import { websiteManagement } from './modules/jobs/publication.js';
 import { taxonomy } from './modules/taxonomy/routes.js';
 import { pageTitleAdmin, pageTitles, renderJobPage } from './modules/taxonomy/page-titles.js';
 import { dashboard } from './modules/dashboard/routes.js';
 import { access } from './modules/access/routes.js';
-import { articles } from './modules/articles/routes.js';
+import { articles, renderArticlePage } from './modules/articles/routes.js';
 import { locations } from './modules/locations/routes.js';
 import { locationAdmin } from './modules/locations/admin.js';
+import { chatAdmin, recruitment } from './modules/recruitment/chat.js';
+import { candidateApplications } from './modules/recruitment/applications.js';
+import { packageAdmin } from './modules/job-packages/routes.js';
+import { serveLogo, storageAdmin } from './modules/storage/media.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -33,7 +38,19 @@ auth.use('/employer', employers);
 auth.use('/dashboard', dashboard);
 auth.use('/admin/access', access);
 auth.use('/admin/locations', locationAdmin);
+auth.use('/management', websiteManagement);
 auth.use('/admin/page-titles', pageTitleAdmin);
+auth.use('/admin/chat', chatAdmin);
+auth.use('/admin/job-packages', packageAdmin);
+auth.use('/admin/storage', storageAdmin);
+auth.use('/recruitment', recruitment);
+recruitment.use((_req, res, next) => {
+  if (res.locals.recruitmentUser.role !== 'job_seeker') {
+    return res.status(403).json({ error: 'Fitur ini tersedia untuk pencari kerja.' });
+  }
+  next();
+});
+recruitment.use(candidateApplications);
 app.use('/api/categories', taxonomy);
 app.use('/api/page-titles', pageTitles);
 app.use('/api/jobs', jobs);
@@ -42,12 +59,12 @@ app.use('/api/locations', locations);
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Endpoint tidak ditemukan.' }));
 app.get(['/', '/index.html'], renderJobPage);
+app.get(['/media/logo', '/lowongankerja1-logo.png'], serveLogo);
 app.use(express.static(fileURLToPath(new URL('../dist/', import.meta.url))));
-app.get(['/artikel', '/artikel/:slug'], (_req, res) => {
-  res.sendFile(fileURLToPath(new URL('../dist/index.html', import.meta.url)));
-});
+app.get(['/artikel', '/artikel/:slug', '/artikel/kategori/:category'], renderArticlePage);
 
-app.use((error, _req, res, _next) => {
+app.use((error, _req, res, next) => {
+  if (res.headersSent) return next(error);
   if (error.status >= 400 && error.status < 500) {
     return res.status(error.status).json({ error: 'Permintaan tidak valid.' });
   }

@@ -9,13 +9,16 @@ export const membershipLabels = {
 export const companyPermissions = [
   ['publish_jobs', 'Terbitkan lowongan'],
   ['view_applications', 'Lihat jumlah lamaran'],
+  ['manage_recruitment', 'Lihat kandidat dan kelola chat rekrutmen'],
   ['edit_company', 'Edit profil perusahaan']
 ];
 
 export const supportPermissions = [
   ['view_operations', 'Lihat operasi lowongan dan lamaran'],
   ['view_companies', 'Lihat ringkasan profil perusahaan'],
-  ['view_memberships', 'Lihat ringkasan status keanggotaan']
+  ['view_memberships', 'Lihat ringkasan status keanggotaan'],
+  ['manage_job_publication', 'Moderasi tayang lowongan'],
+  ['activate_users', 'Aktifkan akun pendaftar']
 ];
 
 export function canUseCompany(company, permission) {

@@ -354,6 +354,126 @@ const articles = [
     category: 'employer-branding',
     title: 'Menulis Cerita Karyawan yang Berguna untuk Halaman Karier',
     excerpt: 'Pilih pengalaman kerja yang konkret, jaga persetujuan narasumber, dan beri konteks yang bisa dipakai pelamar.'
+  },
+  {
+    slug: 'mencatat-lamaran-dengan-spreadsheet',
+    category: 'pencarian-kerja',
+    title: 'Mengelola Pencarian Kerja dengan Catatan Lamaran yang Rapi',
+    excerpt: 'Susun catatan posisi, kontak, tenggat, dan tindak lanjut agar kamu tahu apa yang harus dilakukan setiap minggu.'
+  },
+  {
+    slug: 'memeriksa-kronologi-pengalaman-di-cv',
+    category: 'cv-portofolio',
+    title: 'Merapikan Kronologi Pengalaman Kerja di CV',
+    excerpt: 'Periksa tanggal, jabatan, proyek bersamaan, dan perpindahan internal agar pembaca mudah mengikuti perjalanan kariermu.'
+  },
+  {
+    slug: 'menghadapi-diskusi-kelompok-seleksi-kerja',
+    category: 'wawancara-seleksi',
+    title: 'Cara Berkontribusi dalam Diskusi Kelompok Saat Seleksi Kerja',
+    excerpt: 'Baca instruksi, libatkan peserta lain, dan bantu kelompok mencapai keputusan dalam waktu yang tersedia.'
+  },
+  {
+    slug: 'latihan-rekonsiliasi-data-di-spreadsheet',
+    category: 'pengembangan-skill',
+    title: 'Belajar Rekonsiliasi Data dengan Latihan Spreadsheet',
+    excerpt: 'Cocokkan dua daftar, cari selisih, dan buat catatan pemeriksaan menggunakan contoh transaksi fiktif.'
+  },
+  {
+    slug: 'membandingkan-dua-tawaran-kerja-tertulis',
+    category: 'kompensasi-benefit',
+    title: 'Membandingkan Dua Tawaran Kerja Sebelum Memberi Jawaban',
+    excerpt: 'Susun perbandingan gaji, benefit, jadwal, dan ruang belajar berdasarkan informasi tertulis serta prioritas pribadimu.'
+  },
+  {
+    slug: 'memperbaiki-data-karyawan-di-hr',
+    category: 'operasional-hr',
+    title: 'Menangani Permintaan Koreksi Data Karyawan di HR',
+    excerpt: 'Kelola perubahan data pribadi dan pekerjaan dengan pemeriksaan sumber, pencatatan, dan konfirmasi kepada pemohon.'
+  },
+  {
+    slug: 'menyiapkan-permintaan-rekrutmen',
+    category: 'rekrutmen',
+    title: 'Menyusun Permintaan Rekrutmen Sebelum Lowongan Dibuka',
+    excerpt: 'Bantu tim menjelaskan kebutuhan posisi, waktu perekrutan, dan siapa yang menyetujui pembukaan lowongan.'
+  },
+  {
+    slug: 'membandingkan-penilaian-kinerja-antar-manajer',
+    category: 'kinerja-talent',
+    title: 'Menyelaraskan Penilaian Kinerja Antar Manajer',
+    excerpt: 'Periksa contoh kerja, samakan penerapan standar, dan dokumentasikan alasan penilaian dengan jelas.'
+  },
+  {
+    slug: 'memimpin-rekan-kerja-setelah-promosi',
+    category: 'kepemimpinan-budaya',
+    title: 'Memimpin Mantan Rekan Setim Setelah Promosi',
+    excerpt: 'Bicarakan perubahan peran, jelaskan dasar pembagian pekerjaan, dan atur percakapan awal dengan anggota tim.'
+  },
+  {
+    slug: 'merapikan-data-jabatan-untuk-laporan-hr',
+    category: 'teknologi-hr',
+    title: 'Merapikan Data Jabatan untuk Laporan HR',
+    excerpt: 'Satukan penamaan peran, simpan riwayat perubahan, dan periksa hasil pemetaan sebelum menggunakan laporan.'
+  },
+  {
+    slug: 'menilai-kesiapan-relokasi-kerja',
+    category: 'perencanaan-karier',
+    title: 'Menilai Kesiapan Relokasi untuk Pekerjaan di Kota Lain',
+    excerpt: 'Periksa lokasi penempatan, rencana pindah, dan kebutuhan rumah tangga sebelum memutuskan bekerja di kota lain.'
+  },
+  {
+    slug: 'meminta-bantuan-saat-pekerjaan-pertama',
+    category: 'awal-karier',
+    title: 'Cara Meminta Bantuan saat Menjalani Pekerjaan Pertama',
+    excerpt: 'Kenali kapan tugas perlu dibicarakan, siapkan contoh, dan ajukan pertanyaan yang mudah ditanggapi rekan kerja.'
+  },
+  {
+    slug: 'menata-ruang-fokus-di-kantor-terbuka',
+    category: 'kehidupan-kerja',
+    title: 'Menata Waktu Fokus di Kantor Terbuka',
+    excerpt: 'Kenali pekerjaan yang perlu perhatian penuh dan atur waktu, ruang, serta cara rekan menghubungimu.'
+  },
+  {
+    slug: 'menyiapkan-stand-perusahaan-di-bursa-kerja',
+    category: 'employer-branding',
+    title: 'Menyiapkan Stan Perusahaan yang Informatif di Bursa Kerja',
+    excerpt: 'Bantu pengunjung memahami peran, berbicara dengan perwakilan tim, dan mengambil langkah berikutnya setelah acara.'
+  },
+  {
+    slug: 'mengelola-perubahan-jadwal-bergilir',
+    category: 'operasional-hr',
+    title: 'Mengelola Perubahan Jadwal Kerja Bergilir',
+    excerpt: 'Susun alur perubahan giliran kerja yang memperjelas waktu, cakupan petugas, dan konfirmasi dari tim terkait.'
+  },
+  {
+    slug: 'membaca-grafik-untuk-keputusan-kerja',
+    category: 'pengembangan-skill',
+    title: 'Membaca Grafik untuk Mengambil Keputusan di Tempat Kerja',
+    excerpt: 'Periksa sumbu, perbandingan, dan cakupan data sebelum menyimpulkan apa yang perlu dilakukan dari sebuah grafik.'
+  },
+  {
+    slug: 'menjelaskan-keputusan-dalam-presentasi-seleksi',
+    category: 'wawancara-seleksi',
+    title: 'Menjelaskan Keputusan dalam Presentasi Seleksi Kerja',
+    excerpt: 'Susun presentasi yang memperlihatkan pilihan, alasan, asumsi, dan cara menjawab pertanyaan dari penilai.'
+  },
+  {
+    slug: 'memeriksa-dashboard-absensi-sebelum-dibagikan',
+    category: 'teknologi-hr',
+    title: 'Memeriksa Dashboard Absensi Sebelum Dibagikan ke Manajer',
+    excerpt: 'Periksa kelengkapan, definisi status, serta tingkat rincian dashboard absensi sesuai kebutuhan pembaca.'
+  },
+  {
+    slug: 'menata-program-rujukan-karyawan',
+    category: 'rekrutmen',
+    title: 'Menata Program Rujukan Kandidat dari Karyawan',
+    excerpt: 'Sediakan jalur rujukan yang jelas, hormati privasi kandidat, dan gunakan standar penilaian yang konsisten.'
+  },
+  {
+    slug: 'menyiapkan-pengganti-untuk-peran-kritis',
+    category: 'kinerja-talent',
+    title: 'Menyiapkan Pengganti untuk Peran Kritis dalam Tim',
+    excerpt: 'Petakan keputusan dan tanggung jawab penting, siapkan kesempatan latihan, dan uji kesiapan pengganti melalui skenario.'
   }
 ];
 

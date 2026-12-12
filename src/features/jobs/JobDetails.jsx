@@ -1,5 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, ArrowUpRight, BarChart3, Bookmark, BriefcaseBusiness, Check, Clock3, Code2, MapPin, Megaphone, Shapes, Users, Wallet, X } from 'lucide-react';
+import { requestJson } from '../../shared/http.js';
+import { educationLabels, genderLabels } from '../recruitment/fields.jsx';
+import { useLocationList } from '../../shared/LocationRegion.jsx';
+import { cvEndpoint } from '../storage/CandidateCvUpload.jsx';
 
 const logos = { shapes: Shapes, code: Code2, megaphone: Megaphone, chart: BarChart3, wallet: Wallet, users: Users };
 
@@ -22,7 +26,7 @@ export function JobCard({ job, saved, onSave, onOpen }) {
       <div className="job-content">
         <h3><button onClick={onOpen}>{job.title}</button></h3>
         <p className="company-name">{job.company}<span className="dot" /><MapPin size={14} />{job.location}</p>
-        <div className="tags"><span>{job.employment_type}</span><span>{job.arrangement}</span></div>
+        <div className="tags">{job.premium && <span className="premium-badge">Premium</span>}<span>{job.employment_type}</span><span>{job.arrangement}</span></div>
       </div>
       <div className="job-side">
         <div className="job-meta"><strong>{job.salary}</strong><span><Clock3 size={13} />{relativeDate(job.posted_at)}</span></div>
@@ -34,12 +38,27 @@ export function JobCard({ job, saved, onSave, onOpen }) {
   );
 }
 
-export function JobDialog({ job, onClose }) {
+export function JobDialog({ job, user, onClose, onSignIn, onChat }) {
   const dialog = useRef(null);
   const [applying, setApplying] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [contact, setContact] = useState(null);
+  const [contactPending, setContactPending] = useState(false);
+  const seeker = user?.role === 'job_seeker';
+  const cv = useLocationList(seeker && applying ? cvEndpoint : '', null);
+  const options = job.applicationOptions ?? { system: true };
+  const requirements = job.requirements ?? { skills: [] };
+  const criteria = [
+    requirements.gender && genderLabels[requirements.gender],
+    requirements.minAge && requirements.maxAge ? 'Usia ' + requirements.minAge + '–' + requirements.maxAge + ' tahun' :
+      requirements.minAge ? 'Usia minimum ' + requirements.minAge + ' tahun' :
+        requirements.maxAge && 'Usia maksimum ' + requirements.maxAge + ' tahun',
+    requirements.education && 'Minimum ' + educationLabels[requirements.education],
+    requirements.experience != null && 'Pengalaman minimum ' + requirements.experience + ' bulan',
+    requirements.skills.length > 0 && 'Skill wajib ' + requirements.skills.join(', ')
+  ].filter(Boolean);
 
   useEffect(() => {
     dialog.current.showModal();
@@ -50,18 +69,37 @@ export function JobDialog({ job, onClose }) {
     setSending(true);
     setError('');
     try {
-      const response = await fetch('/api/jobs/' + encodeURIComponent(job.slug) + '/applications', {
+      const form = Object.fromEntries(new FormData(event.currentTarget));
+      const data = await requestJson('/api/auth/recruitment/jobs/' + encodeURIComponent(job.slug) + '/applications', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(Object.fromEntries(new FormData(event.currentTarget)))
+        body: JSON.stringify({ ...form, workLocationId: Number(form.workLocationId) || null, attachCv: form.attachCv === 'on' })
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error);
       setSuccess(data.message);
     } catch (error) {
       setError(error instanceof TypeError ? 'Koneksi gagal. Coba kirim lagi.' : error.message);
     } finally {
       setSending(false);
+    }
+  }
+
+  async function openContact(chat) {
+    setContactPending(true);
+    setError('');
+    try {
+      if (chat) {
+        const { id } = await requestJson('/api/auth/recruitment/chat', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jobSlug: job.slug })
+        });
+        dialog.current?.close();
+        onChat(id);
+      } else {
+        setContact(await requestJson('/api/auth/recruitment/jobs/' + encodeURIComponent(job.slug) + '/contact'));
+      }
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setContactPending(false);
     }
   }
 
@@ -73,9 +111,15 @@ export function JobDialog({ job, onClose }) {
       </div>
       <h2 id="dialog-title">{job.title}</h2>
       <p className="company-name">{job.company}<span className="dot" /><MapPin size={14} />{job.location}</p>
-      <div className="tags"><span>{job.employment_type}</span><span>{job.arrangement}</span><span>{job.salary}</span></div>
+      <div className="tags">{job.premium && <span className="premium-badge">Premium</span>}
+        <span>{job.employment_type}</span><span>{job.arrangement}</span><span>{job.salary}</span>
+      </div>
       <p className="company-name">{[job.category, job.subcategory].filter(Boolean).join(' / ')}</p>
       <p className="description">{job.description}</p>
+      {criteria.length > 0 && <section className="job-company-profile">
+        <h3>Persyaratan kandidat</h3>
+        <ul>{criteria.map(criterion => <li key={criterion}>{criterion}</li>)}</ul>
+      </section>}
       {job.workLocations?.length > 0 && (
         <section className="job-company-profile">
           <h3>Lokasi kerja</h3>
@@ -112,19 +156,43 @@ export function JobDialog({ job, onClose }) {
           {job.company_profile.website && <a className="dashboard-link" href={job.company_profile.website} target="_blank" rel="noreferrer">Situs perusahaan</a>}
         </section>
       )}
-      {success ? <p className="success" role="status"><Check size={18} />{success}</p> :
-        applying ? (
+      {!user && <button className="primary" onClick={onSignIn}>Masuk atau daftar untuk melamar</button>}
+      {user && !seeker && <p>Masuk sebagai pencari kerja untuk melamar.</p>}
+      {seeker && <>
+        <div className="account-actions">
+          {options.system && !applying && !success &&
+            <button className="primary" onClick={() => setApplying(true)}>Lamar lewat LowonganKerja1 <ArrowUpRight size={17} /></button>}
+          {options.chat && <button className="secondary" disabled={contactPending} onClick={() => openContact(true)}>Chat pemberi kerja</button>}
+          {(options.whatsapp || options.email) && !contact &&
+            <button className="secondary" disabled={contactPending} onClick={() => openContact(false)}>Lihat kontak lamaran</button>}
+          {contact?.whatsapp && <a className="secondary" href={'https://wa.me/' + contact.whatsapp} target="_blank" rel="noreferrer">WhatsApp</a>}
+          {contact?.email && <a className="secondary" href={'mailto:' + encodeURIComponent(contact.email).replace('%40', '@')}>Kirim email lamaran</a>}
+        </div>
+        {success ? <p className="success" role="status"><Check size={18} />{success}</p> : applying && (
           <form className="application" onSubmit={submit}>
             <h3>{job.demo ? 'Kirim lamaran demo' : 'Kirim lamaran'}</h3>
             {job.demo && <p>Gunakan data contoh. Lamaran disimpan di database situs dan tidak dikirim ke perusahaan.</p>}
+            {!job.demo && <p>Jenis kelamin, umur, pendidikan, pengalaman, dan skill dari profil akan disertakan untuk penyaringan.</p>}
             <label>Nama lengkap<input name="name" maxLength={120} required /></label>
-            <label>Email<input name="email" type="email" maxLength={254} required /></label>
+            <label>Email akun<input value={user.email} type="email" readOnly /></label>
+            {cv?.items?.enabled && cv.items.document && <label className="recruitment-checkbox">
+              <input type="checkbox" name="attachCv" /> Lampirkan {cv.items.document.filename}
+            </label>}
+            {job.workLocations?.length > 0 && <label>Lokasi penempatan yang diminati
+              <select name="workLocationId">
+                <option value="">Semua lokasi</option>
+                {job.workLocations.map(place => <option key={place.id} value={place.id}>
+                  {[place.district, place.city, place.province].filter(Boolean).join(', ')}
+                </option>)}
+              </select>
+            </label>}
             <label>Tautan portofolio (opsional)<input name="portfolio" type="url" maxLength={500} placeholder="https://…" /></label>
             <label>Pesan lamaran<textarea name="message" rows={3} maxLength={3000} required /></label>
-            {error && <p className="error" role="alert">{error}</p>}
             <button className="primary" disabled={sending}>{sending ? 'Mengirim…' : 'Kirim lamaran'}<ArrowRight size={17} /></button>
           </form>
-        ) : <button className="primary" onClick={() => setApplying(true)}>Lamar sekarang <ArrowUpRight size={17} /></button>}
+        )}
+      </>}
+      {error && <p className="error" role="alert">{error}</p>}
     </dialog>
   );
 }

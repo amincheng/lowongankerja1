@@ -1,0 +1,27 @@
+Dashboard absensi menyediakan ringkasan yang biasa dipakai untuk melihat pencatatan kehadiran dan menindaklanjuti kejadian yang belum jelas. Angka pada tampilan dapat berubah ketika jadwal diperbarui atau petugas menyelesaikan koreksi. Sebelum dashboard dibagikan, tim HR perlu memastikan setiap status memiliki arti yang dipahami, data cukup lengkap, dan pembaca hanya melihat rincian yang diperlukan untuk pekerjaannya. Pemeriksaan dapat dimulai dari satu tim dan satu periode. Tujuan awalnya ialah memastikan seseorang dapat menjelaskan bagaimana sebuah angka dibuat dan siapa yang bisa membantu jika ada pertanyaan.
+
+## Tetapkan tanggal dan status yang dipakai
+
+Tulis apakah laporan menampilkan tanggal kerja, tanggal pencatatan, atau tanggal persetujuan koreksi. Informasi ini penting pada giliran yang melampaui tengah malam. Tim dapat memakai tanggal awal giliran jika itu definisi yang dipakai pada jadwal, lalu menuliskannya di keterangan. Beri penanda kapan data terakhir diperbarui dan kapan periode dianggap lengkap. Jika dashboard dibuka sebelum akhir pekan, pembaca dapat melihat tanggal mana yang masih menunggu pencatatan.
+
+Definisikan setiap status yang akan terlihat. Status “belum tercatat” dapat berarti data belum masuk dari satu alat, permintaan koreksi sedang diproses, atau giliran memang belum selesai. Tentukan informasi mana yang dibutuhkan pemilik proses untuk menindaklanjuti dan status mana yang cocok ditampilkan kepada manajer. Gunakan contoh fiktif untuk menguji tafsir. Misalnya, seorang petugas bekerja pada giliran yang berubah saat siang, sedangkan aplikasi masih memuat jadwal awal. Uji apakah status pada dashboard menunjukkan informasi yang perlu diperiksa sebelum kasus dianggap selesai.
+
+## Bandingkan ringkasan dengan kejadian pada sumber
+
+Pilih contoh dari beberapa unit dan jenis jadwal untuk pemeriksaan manual. Ambil beberapa kasus yang sudah tercatat dengan benar, koreksi yang selesai, dan kasus yang menunggu data. Cocokkan angka di tampilan dengan jadwal dan pencatatan yang berwenang. Perhatikan apakah pergantian unit menyebabkan satu orang muncul dua kali pada periode yang sama. Jika angka memakai pembagi seperti jumlah giliran yang dijadwalkan, hitung satu baris secara manual untuk memahami bagaimana persentase yang tampil dibuat.
+
+Uji cara dashboard menampilkan data yang belum tersedia. Layar bisa menampilkan nol pada satu lokasi karena berkas sumber belum dimuat. Beri tanda yang membedakan data yang sudah tersedia dari kondisi yang masih menunggu. Jika proses penarikan data bisa gagal, catat siapa yang bertanggung jawab memperbaikinya dan bagaimana pembaca mendapat kabar. Buat contoh pemeriksaan setelah pemuatan ulang, misalnya membandingkan jumlah giliran yang masuk dengan catatan jadwal. Bila perbedaannya perlu ditelusuri, simpan rincian kasus pada akses yang tepat.
+
+## Sesuaikan tingkat rincian dengan keputusan pembaca
+
+Tanyakan tindakan apa yang perlu dilakukan oleh manajer. Jika ia hanya memerlukan rekap giliran untuk mengalokasikan petugas, tampilan dapat menunjukkan jumlah per lokasi atau periode. Jika ia bertanggung jawab memeriksa satu kasus, beri akses melalui jalur yang disepakati untuk melihat informasi yang relevan. Hindari membagikan alasan pribadi sebagai kolom rekap umum. Tinjau pula laporan kecil dengan hanya beberapa orang karena rincian tertentu bisa mudah dihubungkan dengan orang yang dikenal pembaca.
+
+Gunakan akun uji dengan peran yang berbeda untuk memeriksa tampilan. Coba apakah seorang manajer hanya melihat tim yang menjadi tanggung jawabnya. Uji juga ekspor atau unduhan jika fitur tersedia, sebab setiap salinan dapat memiliki cakupan kolom dan penggunaan yang berbeda dari dashboard. Bila laporan akan dibagikan ke pihak lain, tentukan siapa yang meninjau tampilan tersebut dan apa yang perlu dihapus dari salinan. Tambahkan petunjuk tentang saluran koreksi untuk pembaca yang menemukan data keliru.
+
+## Latih pembaca menggunakan skenario sederhana
+
+Minta manajer mencoba memeriksa satu lokasi dengan data fiktif. Beri skenario bahwa beberapa giliran belum punya catatan lengkap dan satu petugas berpindah tim pada pertengahan periode. Tanyakan apa yang perlu dicek dari dashboard dan siapa yang akan ia hubungi. Lihat apakah ia dapat membedakan hasil ringkasan dan tindakan yang perlu dilakukan. Jika semua status dianggap sudah final, perbaiki judul dan catatan periode. Ulangi percobaan setelah perubahan agar istilah yang tampil dipahami sebagaimana direncanakan.
+
+Sebelum perluasan akses, catat hasil pemeriksaan bersama daftar masalah yang masih terbuka. Tentukan tanggal untuk meninjau definisi saat pola kerja atau sumber data berubah. Gunakan temuan dari permintaan koreksi untuk mencari bagian yang perlu diperjelas, seperti status tunggu atau tanggal pembaruan. Tim dapat menaruh satu halaman panduan yang menjelaskan cakupan laporan, sumber angka, dan jalur pertanyaan. Saat ada manajer baru, panduan itu membantu mereka memahami bagaimana membaca angka dan mengambil tindakan yang sesuai. Pilih contoh yang cukup sederhana untuk dicek ulang setiap kali laporan mengalami perubahan.
+
+Siapkan pula pemeriksaan setelah satu perubahan konfigurasi. Jika definisi periode berganti, bandingkan satu bulan lama dengan satu bulan baru dan catat apakah perubahan berlaku sejak tanggal tertentu. Beri kabar kepada pembaca bila arti angka berubah. Dengan begitu, angka dari dua versi laporan dapat dijelaskan sebelum dimasukkan dalam pembahasan yang sama.

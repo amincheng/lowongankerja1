@@ -51,7 +51,7 @@ export async function supportOverview(userId) {
       'SELECT status, count(*)::integer AS count FROM company_memberships GROUP BY status'
     ).then(result => result.rows) : null
   ]);
-  return { operations, companies, memberships };
+  return { operations, companies, memberships, permissions };
 }
 
 export async function employerOverview(userId) {

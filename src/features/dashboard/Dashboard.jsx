@@ -7,6 +7,13 @@ import AdminAccess from './AdminAccess.jsx';
 import LocationMaster from './LocationMaster.jsx';
 import MaintenanceHistory from './MaintenanceHistory.jsx';
 import PageTitleSettings from './PageTitleSettings.jsx';
+import AdminAccounts from '../recruitment/AdminAccounts.jsx';
+import RegionGroups from './RegionGroups.jsx';
+import { PendingAccounts, PublicationManagement } from './PublicationManagement.jsx';
+import PackageAdministration from '../job-packages/PackageAdministration.jsx';
+import { CompanyCredits } from '../job-packages/EmployerCredits.jsx';
+import StorageSettings from '../storage/StorageSettings.jsx';
+import { ApplicationHistory, CandidateDirectory, HiringInbox } from '../recruitment/RecruitmentDashboard.jsx';
 
 const dateFormat = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
 
@@ -49,8 +56,10 @@ function RecentCompanies({ companies }) {
   </section>;
 }
 
-function AdminOverview({ data, categories, onUpdated }) {
+function AdminOverview({ data, categories, onUpdated, onChat }) {
   const { totals, accounts, companies } = data;
+  const [accountsRevision, setAccountsRevision] = useState(0);
+  const refreshAccounts = () => setAccountsRevision(value => value + 1);
   const counts = new Map(accounts.map(account => [account.role, account.count]));
   return <>
     <Metrics items={[
@@ -62,15 +71,21 @@ function AdminOverview({ data, categories, onUpdated }) {
       <Metrics items={Object.entries(roleLabels).map(([role, label]) => [label, counts.get(role) ?? 0])} />
     </section>
     <PageTitleSettings categories={categories} />
+    <PendingAccounts accountsRevision={accountsRevision} onUpdated={refreshAccounts} />
+    <AdminAccounts onChat={onChat} accountsRevision={accountsRevision} onAccountUpdated={refreshAccounts} />
+    <PublicationManagement website onUpdated={onUpdated} />
+    <PackageAdministration />
+    <StorageSettings />
     <MaintenanceHistory />
     <AdminAccess onUpdated={onUpdated} />
     <LocationMaster />
+    <RegionGroups />
     <RecentCompanies companies={companies} />
   </>;
 }
 
 function SupportOverview({ data }) {
-  const { operations, companies, memberships } = data;
+  const { operations, companies, memberships, permissions = [] } = data;
   const membershipCounts = new Map(memberships?.map(item => [item.status, item.count]));
   return <>
     {operations && <>
@@ -82,16 +97,20 @@ function SupportOverview({ data }) {
       <h2>Ringkasan keanggotaan</h2>
       <Metrics items={Object.entries(membershipLabels).map(([status, label]) => [label, membershipCounts.get(status) ?? 0])} />
     </section>}
-    {!operations && !companies && !memberships && <p>Super Admin belum memberikan izin untuk akun ini.</p>}
+    {permissions.includes('activate_users') && <PendingAccounts />}
+    {permissions.includes('manage_job_publication') && <PublicationManagement website />}
+    {!permissions.length && <p>Super Admin belum memberikan izin untuk akun ini.</p>}
   </>;
 }
 
-function EmployerOverview({ data, onCompany, onPost }) {
+function EmployerOverview({ data, revision, onCompany, onPost, onChat }) {
   const { companies, totals, jobs } = data;
+  const [packageRevision, setPackageRevision] = useState(0);
   return <>
     <div className="dashboard-actions">
       <button className="primary" onClick={() => onPost()}><Plus size={18} /> Pasang lowongan</button>
       <button className="secondary" onClick={() => onCompany()}><Building2 size={18} /> Tambah perusahaan</button>
+      <button className="secondary" onClick={() => onChat()}>Chat rekrutmen</button>
     </div>
     <Metrics items={[
       ['Perusahaan saya', companies.length], ['Lowongan tim', totals.jobs],
@@ -118,25 +137,32 @@ function EmployerOverview({ data, onCompany, onPost }) {
       </ul> : <p>Tambahkan perusahaan sendiri atau minta pemilik perusahaan menambahkan akunmu ke tim.</p>}
     </section>
     <JobSummary jobs={jobs} showApplications={totals.applications !== null} heading="Lowongan tim" empty="Belum ada lowongan untuk perusahaan yang dapat kamu akses." />
+    <CompanyCredits companies={companies} revision={revision + '-' + packageRevision} />
+    {companies.some(company => canUseCompany(company, 'publish_jobs')) &&
+      <PublicationManagement revisionKey={revision} onCreditUpdated={() => setPackageRevision(value => value + 1)} />}
+    {companies.some(company => canUseCompany(company, 'manage_recruitment')) && <HiringInbox />}
+    <CandidateDirectory companies={companies} onChat={onChat} />
   </>;
 }
 
-function SeekerOverview({ data, savedCount, onProfile, onSaved, onBrowse }) {
+function SeekerOverview({ data, savedCount, onProfile, onSaved, onBrowse, onChat }) {
   return <>
     <div className="dashboard-actions">
       <button className="primary" onClick={onProfile}><UserRound size={18} /> Data diri &amp; skill</button>
       <button className="secondary" onClick={onBrowse}><BriefcaseBusiness size={18} /> Jelajahi lowongan</button>
       <button className="secondary" onClick={onSaved}><Bookmark size={18} /> Lowongan tersimpan</button>
+      <button className="secondary" onClick={() => onChat()}>Chat rekrutmen</button>
     </div>
     <Metrics items={[[ 'Skill di profil', data.skills ], [ 'Tersimpan di browser', savedCount ]]} />
     <section className="dashboard-panel">
       <h2>Profil pencari kerja</h2>
       <p>{data.fullName || 'Isi data diri dan skill untuk melengkapi profilmu.'}</p>
     </section>
+    <ApplicationHistory />
   </>;
 }
 
-export default function Dashboard({ user, categories, revision, savedCount, onBrowse, onSaved, onProfile, onCompany, onPost }) {
+export default function Dashboard({ user, categories, revision, savedCount, onBrowse, onSaved, onProfile, onCompany, onPost, onChat }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -161,10 +187,10 @@ export default function Dashboard({ user, categories, revision, savedCount, onBr
       </div>
       {error && <div className="dashboard-panel"><p role="alert">{error}</p><button className="secondary" onClick={() => setRetry(value => value + 1)}>Coba lagi</button></div>}
       {!data && !error && <p role="status">Memuat dashboard…</p>}
-      {data?.role === 'super_admin' && <AdminOverview data={data} categories={categories} onUpdated={() => setRetry(value => value + 1)} />}
+      {data?.role === 'super_admin' && <AdminOverview data={data} categories={categories} onChat={onChat} onUpdated={() => setRetry(value => value + 1)} />}
       {data?.role === 'support' && <SupportOverview data={data} />}
-      {data?.role === 'employer' && <EmployerOverview data={data} onCompany={onCompany} onPost={onPost} />}
-      {data?.role === 'job_seeker' && <SeekerOverview data={data} savedCount={savedCount} onProfile={onProfile} onSaved={onSaved} onBrowse={onBrowse} />}
+      {data?.role === 'employer' && <EmployerOverview data={data} revision={revision} onCompany={onCompany} onPost={onPost} onChat={onChat} />}
+      {data?.role === 'job_seeker' && <SeekerOverview data={data} savedCount={savedCount} onProfile={onProfile} onSaved={onSaved} onBrowse={onBrowse} onChat={onChat} />}
     </main>
   );
 }

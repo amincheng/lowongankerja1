@@ -1,0 +1,67 @@
+import React, { useState } from 'react';
+
+export const genderLabels = { male: 'Laki-laki', female: 'Perempuan' };
+export const educationLabels = {
+  1: 'SMP atau sederajat', 2: 'SMA/SMK atau sederajat', 3: 'Diploma', 4: 'Sarjana/D4', 5: 'Magister', 6: 'Doktor'
+};
+
+export function SelectOptions({ labels, empty }) {
+  return <>
+    <option value="">{empty}</option>
+    {Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+  </>;
+}
+
+export function RecruitmentFields({ catalog, skillIds, onSkillsChange }) {
+  const [whatsapp, setWhatsapp] = useState(false);
+  const [email, setEmail] = useState(false);
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState('');
+  const choices = catalog.filter(skill => !skillIds.includes(skill.id) &&
+    (skill.name + ' ' + skill.group).toLowerCase().includes(query.trim().toLowerCase()));
+
+  return <>
+    <fieldset className="profile-fields">
+      <legend>Cara melamar dan menghubungi</legend>
+      <label className="recruitment-checkbox"><input type="checkbox" name="systemApply" defaultChecked /> Lamar lewat LowonganKerja1</label>
+      <label className="recruitment-checkbox"><input type="checkbox" name="chatEnabled" /> Izinkan chat lewat LowonganKerja1</label>
+      <label className="recruitment-checkbox"><input type="checkbox" checked={whatsapp} onChange={event => setWhatsapp(event.target.checked)} /> Izinkan WhatsApp</label>
+      {whatsapp && <label>Nomor WhatsApp (contoh 6281234567890)
+        <input name="whatsapp" type="tel" pattern="[1-9][0-9]{7,14}" maxLength={15} required />
+      </label>}
+      <label className="recruitment-checkbox"><input type="checkbox" checked={email} onChange={event => setEmail(event.target.checked)} /> Terima lamaran melalui email</label>
+      {email && <label>Email tujuan<input name="applicationEmail" type="email" maxLength={254} required /></label>}
+    </fieldset>
+    <fieldset className="profile-fields">
+      <legend>Persyaratan kandidat (opsional)</legend>
+      <div className="form-columns">
+        <label>Jenis kelamin<select name="gender"><SelectOptions labels={genderLabels} empty="Semua" /></select></label>
+        <label>Pendidikan minimum<select name="education"><SelectOptions labels={educationLabels} empty="Semua" /></select></label>
+        <label>Usia minimum<input name="minAge" type="number" min={15} max={100} /></label>
+        <label>Usia maksimum<input name="maxAge" type="number" min={15} max={100} /></label>
+        <label>Pengalaman kerja minimum (bulan)<input name="experience" type="number" min={0} max={960} /></label>
+      </div>
+      <label>Cari skill wajib<input type="search" value={query} onChange={event => {
+        setQuery(event.target.value);
+        setSelected('');
+      }} /></label>
+      <div className="skill-picker">
+        <select aria-label="Pilih skill wajib" value={selected} onChange={event => setSelected(event.target.value)}>
+          <option value="">Pilih dari master skill</option>
+          {choices.map(skill => <option key={skill.id} value={skill.id}>{skill.name} · {skill.group}</option>)}
+        </select>
+        <button className="secondary" type="button" disabled={!selected || skillIds.length >= 30} onClick={() => {
+          onSkillsChange([...skillIds, Number(selected)]);
+          setSelected('');
+          setQuery('');
+        }}>Tambah</button>
+      </div>
+      {skillIds.length > 0 && <div className="account-actions">
+        {catalog.filter(skill => skillIds.includes(skill.id)).map(skill => (
+          <button className="secondary" key={skill.id} type="button" aria-label={'Hapus skill ' + skill.name}
+            onClick={() => onSkillsChange(skillIds.filter(id => id !== skill.id))}>{skill.name} ×</button>
+        ))}
+      </div>}
+    </fieldset>
+  </>;
+}

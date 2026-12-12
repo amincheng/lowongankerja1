@@ -4,8 +4,8 @@ import { seedArticles } from './database/seeds/articles.js';
 
 const files = [
   'schema/core.sql', 'schema/profile.sql', 'schema/companies.sql', 'schema/access.sql',
-  'schema/articles.sql', 'schema/locations.sql', 'schema/districts.sql', 'schema/page-titles.sql',
-  'seeds/districts-id.sql'
+  'schema/articles.sql', 'schema/locations.sql', 'schema/districts.sql', 'schema/page-titles.sql', 'schema/recruitment.sql',
+  'schema/job-management.sql', 'schema/job-packages.sql', 'schema/work-history.sql', 'schema/storage.sql', 'seeds/districts-id.sql'
 ];
 const stages = files.map(file => [file, async client => {
   await client.query(await readFile(new URL('./database/' + file, import.meta.url), 'utf8'));

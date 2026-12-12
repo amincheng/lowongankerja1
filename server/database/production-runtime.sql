@@ -30,6 +30,22 @@ GRANT INSERT, UPDATE ON
 GRANT INSERT, DELETE ON job_seeker_skills TO loker1_app;
 GRANT DELETE ON company_memberships, sessions TO loker1_app;
 GRANT UPDATE (page_title) ON home_page_settings, categories, subcategories TO loker1_app;
+GRANT UPDATE (active) ON users TO loker1_app;
+GRANT SELECT, INSERT ON job_required_skills, recruitment_conversations, recruitment_messages TO loker1_app;
+GRANT SELECT, INSERT ON recruitment_chat_deletions TO loker1_app;
+GRANT DELETE ON recruitment_messages TO loker1_app;
+GRANT SELECT, INSERT, UPDATE ON region_groups TO loker1_app;
+GRANT SELECT, INSERT, DELETE ON region_group_cities TO loker1_app;
+GRANT UPDATE (publication_status, publication_updated_at) ON jobs TO loker1_app;
+GRANT UPDATE (activation_pending) ON users TO loker1_app;
+GRANT SELECT, INSERT, UPDATE ON job_packages TO loker1_app;
+GRANT SELECT, INSERT ON company_job_credits, job_package_usage TO loker1_app;
+GRANT UPDATE (used, revoked_at) ON company_job_credits TO loker1_app;
+GRANT UPDATE (listing_expires_at, premium_until) ON jobs TO loker1_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON job_seeker_work_history TO loker1_app;
+GRANT SELECT ON job_seeker_work_experience TO loker1_app;
+GRANT SELECT, INSERT ON candidate_cv_files TO loker1_app;
+GRANT UPDATE (is_current) ON candidate_cv_files TO loker1_app;
 
 ALTER ROLE loker1_app IN DATABASE loker1 SET statement_timeout = '5s';
 ALTER ROLE loker1_app IN DATABASE loker1 SET lock_timeout = '2s';

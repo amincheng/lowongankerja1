@@ -1,0 +1,27 @@
+Grafik dalam laporan sering berakhir dengan ajakan untuk melakukan sesuatu. Tim mungkin diminta menambah petugas karena permintaan terlihat naik, atau mengubah sasaran karena salah satu lokasi tampak tertinggal. Untuk memakai grafik sebagai dasar keputusan, periksa dulu apa yang dihitung, periode yang dipakai, dan apakah perbandingan sesuai dengan pertanyaan tim. Latihan dapat dimulai dari grafik sederhana tentang pekerjaan sehari-hari. Tujuannya adalah menjelaskan temuan secara tepat dan menunjukkan informasi apa yang masih perlu diperiksa sebelum tindakan dipilih.
+
+## Baca ukuran, periode, dan cakupan sebelum melihat pola
+
+Periksa judul, label sumbu, dan satuan. Grafik bertuliskan “permintaan layanan” bisa memakai jumlah tiket, jumlah pelanggan, atau jumlah panggilan. Satu pelanggan mungkin membuat beberapa tiket untuk masalah yang berbeda. Ketahui juga apakah waktu dihitung berdasarkan tanggal masuk atau tanggal selesai. Sebuah grafik yang memperlihatkan banyak kasus selesai pada Jumat dapat mencerminkan pekerjaan yang diterima sejak awal pekan. Gunakan satu kalimat untuk menjelaskan siapa dan apa yang dicatat sebelum kamu membicarakan puncak atau penurunan.
+
+Cari keterangan tentang bagian data yang masuk. Bila sebuah layanan punya kanal pesan, telepon, dan kunjungan langsung, grafik dari aplikasi pesan akan menggambarkan satu bagian saja. Periksa apakah cakupan berubah di tengah periode. Laporan bisa mulai memasukkan dua lokasi baru sesudah awal bulan. Tambahkan informasi tersebut ke diskusi sebelum menafsirkan nilai yang lebih besar. Jika tidak memahami definisi yang muncul pada grafik, tanyakan kepada pemilik laporan dan cocokkan salah satu nilai dengan tabel sumber yang boleh diakses.
+
+## Uji apakah perbandingan memakai dasar yang setara
+
+Perhatikan skala sumbu dan jarak antartitik waktu. Perubahan dari sembilan puluh menjadi seratus bisa terlihat besar saat sumbu vertikal dimulai pada angka delapan puluh. Bacalah angka yang tertera dan uraikan besar perubahan dengan satuan yang dipakai. Jika grafik mempunyai dua sumbu dengan skala berbeda, tulis data mana yang dibaca pada sumbu kiri dan kanan. Periksa apakah tujuan perbandingan dapat lebih mudah dijawab dengan dua grafik terpisah atau satu tabel ringkas.
+
+Jika membandingkan lokasi, pikirkan apa yang perlu menjadi pembagi. Misalnya, satu bagian menangani lebih banyak tiket karena melayani lebih banyak orang. Lihat jumlah dan ukuran yang mewakili cakupan, seperti tiket per seratus pengguna, jika datanya tersedia dan sesuai. Untuk pekerjaan yang berbeda durasinya, pertimbangkan ukuran yang menggambarkan waktu dan volume secara terpisah. Sebut kekurangan data secara jelas jika ukuran yang dibutuhkan belum dapat dihitung dari laporan tersebut.
+
+## Jelaskan apa yang terlihat dan siapkan pertanyaan lanjutan
+
+Gunakan rincian yang dapat ditunjukkan langsung. Kamu bisa mengatakan, “Tiket naik pada dua Senin terakhir dan sebagian besar tambahan berasal dari pertanyaan tentang pengiriman.” Setelah itu, catat kemungkinan yang perlu diperiksa. Misalnya, apakah jadwal pengiriman berubah, apakah kanal baru mulai dipakai, atau apakah tiket dengan isi sama dicatat dua kali. Ajukan pertanyaan kepada orang yang memahami pekerjaan. Informasi dari jadwal atau catatan proses dapat membantu menguji penjelasan yang belum diketahui dari grafik.
+
+Cari satu contoh yang tidak mengikuti pola umum. Apabila tiket biasanya naik Senin tetapi satu Senin jauh lebih tenang, periksa apakah ada perubahan jam layanan atau data yang belum lengkap. Catat hal yang masih terbuka agar komentar pada grafik tidak lebih pasti daripada informasinya. Ketika pembaca lain meminta kesimpulan singkat, sebut bagian yang terlihat, kemungkinan yang sedang diperiksa, dan kapan pemeriksaan itu dapat diselesaikan. Ketiganya memberi pembaca bahan untuk memutuskan apakah perlu bertindak sekarang.
+
+## Pilih tindakan yang bisa diuji dari pekerjaan nyata
+
+Untuk latihan, buat data fiktif mengenai jumlah pertanyaan layanan setiap hari selama empat pekan. Masukkan satu hari tanpa pencatatan dan satu pekan ketika sebuah lokasi baru mulai masuk laporan. Gambar grafik garis, beri label, lalu minta teman menyebut kesimpulannya. Lihat apakah mereka memahami hari yang kosong dan perubahan cakupan. Tambahkan keterangan yang diperlukan dan ulangi latihan. Cobalah juga memakai tabel di samping grafik untuk menunjukkan angka penting yang ingin dibandingkan.
+
+Setelah terbiasa, gunakan tiga pertanyaan ketika membaca laporan kerja. Tanyakan apa yang dihitung, apakah periode atau kelompok setara, dan informasi apa yang perlu dikonfirmasi sebelum memilih tindakan. Bila masalah sudah cukup jelas, pilih perubahan kecil dengan waktu pemeriksaan yang disepakati. Tim layanan dapat menguji pesan penjelasan di satu kanal, lalu membandingkan pertanyaan terkait pada hari sejenis setelah perubahan. Catat juga kemungkinan penjelasan lain, seperti jam pengiriman yang berubah. Hasil pengamatan itu bisa menjadi bahan untuk keputusan lanjutan tentang pekerjaan yang sedang berjalan.
+
+Apabila kamu yang menyiapkan grafik, tambahkan kalimat yang menyatakan bagaimana pembaca dapat menemukan definisi ukuran dan sumber datanya. Beri tanda pada tanggal pengumpulan terakhir sehingga orang bisa melihat apakah periode masih berjalan. Saat mempresentasikan grafik, minta seorang rekan mengulang temuan yang ia pahami. Gunakan jawabannya untuk mengetahui apakah label serta catatan sudah cukup membantu orang mengambil keputusan.

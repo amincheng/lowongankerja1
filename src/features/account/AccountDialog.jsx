@@ -7,7 +7,7 @@ export default function AccountDialog({ user, onUserChange, onClose, onAddJob, o
   const dialog = useRef(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const [registering, setRegistering] = useState(false);
+  const [registering, setRegistering] = useState('');
   const [registeredEmail, setRegisteredEmail] = useState('');
 
   useEffect(() => {
@@ -43,7 +43,7 @@ export default function AccountDialog({ user, onUserChange, onClose, onAddJob, o
     }
   }
 
-  async function registerEmployer(event) {
+  async function register(event) {
     event.preventDefault();
     setError('');
     const { email, password, confirmPassword } = Object.fromEntries(new FormData(event.currentTarget));
@@ -54,13 +54,13 @@ export default function AccountDialog({ user, onUserChange, onClose, onAddJob, o
 
     setPending(true);
     try {
-      const data = await requestJson('/api/auth/register-employer', {
+      const data = await requestJson('/api/auth/register-' + registering, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password })
       });
       setRegisteredEmail(data.email);
-      setRegistering(false);
+      setRegistering('');
     } catch (error) {
       setError(error.message);
     } finally {
@@ -82,17 +82,19 @@ export default function AccountDialog({ user, onUserChange, onClose, onAddJob, o
         </button>
       </div>
 
-      <h2 id="account-title">{user ? 'Akun saya' : registering ? 'Daftar sebagai pemberi kerja' : 'Masuk ke LowonganKerja1'}</h2>
+      <h2 id="account-title">{user ? 'Akun saya' : registering ?
+        'Daftar sebagai ' + (registering === 'job-seeker' ? 'pencari kerja' : 'pemberi kerja') : 'Masuk ke LowonganKerja1'}</h2>
       {registering ? (
-        <form key="registration" className="application account-form" onSubmit={registerEmployer}>
-          <p>Profil perusahaan bisa dilengkapi setelah akun dibuat.</p>
+        <form key="registration" className="application account-form" onSubmit={register}>
+          <p>{registering === 'job-seeker' ? 'Setelah membuat akun, masuk untuk melamar dan mengisi profil.' :
+            'Profil perusahaan bisa dilengkapi setelah akun dibuat.'}</p>
           <label>Email<input name="email" type="email" autoComplete="username" maxLength={254} required disabled={pending} /></label>
           <label>Kata sandi (minimal 12 karakter)<input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={256} required disabled={pending} /></label>
           <label>Konfirmasi kata sandi<input name="confirmPassword" type="password" autoComplete="new-password" minLength={12} maxLength={256} required disabled={pending} /></label>
           {error && <p className="error" role="alert">{error}</p>}
           <div className="account-actions">
             <button className="primary" disabled={pending}>{pending ? 'Membuat akun…' : 'Buat akun'}</button>
-            <button className="secondary" type="button" disabled={pending} onClick={() => showRegistration(false)}>Kembali ke masuk</button>
+            <button className="secondary" type="button" disabled={pending} onClick={() => showRegistration('')}>Kembali ke masuk</button>
           </div>
         </form>
       ) : <form key="session" className="application account-form" onSubmit={changeSession}>
@@ -103,7 +105,7 @@ export default function AccountDialog({ user, onUserChange, onClose, onAddJob, o
           </div>
         ) : (
           <>
-            {registeredEmail && <p className="success" role="status">Akun pemberi kerja sudah dibuat. Silakan masuk.</p>}
+            {registeredEmail && <p className="success" role="status">Akun sudah dibuat dan menunggu aktivasi oleh pengelola situs.</p>}
             <label>Email<input name="email" type="email" autoComplete="username" maxLength={254} defaultValue={registeredEmail} required /></label>
             <label>Kata sandi<input name="password" type="password" autoComplete="current-password" maxLength={256} required /></label>
           </>
@@ -119,7 +121,8 @@ export default function AccountDialog({ user, onUserChange, onClose, onAddJob, o
         ) : (
           <div className="account-actions">
             <button className="primary" disabled={pending}>{pending ? 'Masuk…' : 'Masuk'} <LogIn size={17} /></button>
-            <button className="secondary" type="button" disabled={pending} onClick={() => showRegistration(true)}>Daftar sebagai pemberi kerja</button>
+            <button className="secondary" type="button" disabled={pending} onClick={() => showRegistration('job-seeker')}>Daftar sebagai pencari kerja</button>
+            <button className="secondary" type="button" disabled={pending} onClick={() => showRegistration('employer')}>Daftar sebagai pemberi kerja</button>
           </div>
         )}
       </form>}

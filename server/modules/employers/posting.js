@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { pool } from '../../database/pool.js';
 import { isDistrictCode, regionCodes } from '../locations/tags.js';
+import { recruitmentOptions } from '../recruitment/rules.js';
+import { findUsage, readAvailableCredit, readChoice, recordUsage, validRequestKey, withCompanyCredits } from '../job-packages/credits.js';
 
 const validId = id => Number.isInteger(id) && id > 0 && id <= 2147483647;
 const validText = (text, limit) => typeof text === 'string' && text.length <= limit && !text.includes('\0');
@@ -33,6 +34,11 @@ const insertPosting = `WITH allowed_company AS (
     AND company_memberships.status = 'active'
     AND (company_memberships.role = 'owner' OR 'publish_jobs' = ANY(company_memberships.permissions))
   FOR SHARE OF company_memberships, companies
+), settings AS (
+  SELECT * FROM jsonb_to_record($11::jsonb) AS choice(
+    "systemApply" boolean, "chatEnabled" boolean, whatsapp text, "applicationEmail" text,
+    gender text, "minAge" smallint, "maxAge" smallint, education smallint, experience smallint
+  )
 ), requested AS (
   SELECT * FROM jsonb_to_recordset($4::jsonb) AS places(
     country_code text, province_code text, city_code text, district_code text, address text, tag_ids integer[]
@@ -59,15 +65,23 @@ const insertPosting = `WITH allowed_company AS (
   SELECT
     (SELECT count(*) FROM valid_places) = (SELECT count(*) FROM requested) AS valid_places,
     (SELECT count(*) FROM gathered_tags) = (SELECT sum(cardinality(tag_ids)) FROM requested) AS valid_tags,
+    (SELECT count(*) FROM skills WHERE id = ANY($12::integer[])) = cardinality($12) AS valid_skills,
     (SELECT string_agg(DISTINCT display, ' · ' ORDER BY display) FROM valid_places) AS location
 ), published AS (
   INSERT INTO jobs (slug, title, company, location, category, subcategory_id, employment_type,
-    arrangement, salary, description, logo, color, employer_id, company_id)
+    arrangement, salary, description, logo, color, employer_id, company_id,
+    system_apply, chat_enabled, whatsapp, application_email, required_gender, min_age, max_age, min_education, min_experience_months,
+    listing_expires_at, premium_until)
   SELECT $1, $3, allowed_company.name, checks.location, category, subcategories.id, $5,
-    $6, $7, $8, 'briefcase', 'green', $9, allowed_company.id
-  FROM subcategories CROSS JOIN allowed_company CROSS JOIN checks
-  WHERE subcategories.id = $10 AND checks.valid_places AND checks.valid_tags
-  RETURNING id, slug, title, company_id
+    $6, $7, $8, 'briefcase', 'green', $9, allowed_company.id,
+    "systemApply", "chatEnabled", whatsapp, "applicationEmail", gender, "minAge", "maxAge", education, experience,
+    now() + make_interval(days => $13), now() + make_interval(days => $14)
+  FROM subcategories CROSS JOIN allowed_company CROSS JOIN checks CROSS JOIN settings
+  WHERE subcategories.id = $10 AND checks.valid_places AND checks.valid_tags AND checks.valid_skills
+  RETURNING id, slug, title, company_id, listing_expires_at, premium_until
+), skills_saved AS (
+  INSERT INTO job_required_skills (job_id, skill_id)
+  SELECT published.id, skill_id FROM published CROSS JOIN unnest($12::integer[]) AS selected(skill_id)
 ), places_saved AS (
   INSERT INTO job_work_locations (job_id, country_code, province_code, city_code, district_code, address)
   SELECT published.id, country_code, province_code, city_code, district_code, address
@@ -88,29 +102,51 @@ const insertPosting = `WITH allowed_company AS (
   JOIN published ON published.id = places_saved.job_id
 )
 SELECT EXISTS (SELECT 1 FROM allowed_company) AS allowed, valid_places AS "validLocations", valid_tags AS "validTags",
-  (SELECT json_build_object('id', id, 'slug', slug, 'title', title) FROM published) AS job
+  valid_skills AS "validSkills",
+  (SELECT json_build_object('id', id, 'slug', slug, 'title', title, 'listingExpiresAt', listing_expires_at,
+    'premiumUntil', premium_until) FROM published) AS job
 FROM checks`;
 
 export async function publishJob(req, res) {
-  const { title, companyId, locations, employmentType, arrangement, salary, description, subcategoryId } = req.body ?? {};
+  const { title, companyId, locations, employmentType, arrangement, salary, description, subcategoryId,
+    packageChoice = 'default', requestKey = null } = req.body ?? {};
+  const choice = readChoice(packageChoice);
   const fields = [[title, 120], [salary, 80], [description, 3000]];
   if (fields.some(([value, limit]) => !validText(value, limit) || !value.trim()) ||
       !['Penuh waktu', 'Paruh waktu', 'Kontrak', 'Magang'].includes(employmentType) ||
       !['Di kantor', 'Hibrida', 'Remote'].includes(arrangement) ||
-      !validId(companyId) || !validId(subcategoryId)) {
+      !validId(companyId) || !validId(subcategoryId) || !choice || !validRequestKey(requestKey)) {
     return res.status(400).json({ error: 'Periksa kembali semua kolom lowongan.' });
   }
 
   const prepared = prepareLocations(locations);
   if (!prepared) return res.status(400).json({ error: 'Isi provinsi dan kabupaten/kota untuk setiap lokasi yang berbeda.' });
+  const settings = recruitmentOptions(req.body.recruitment);
+  if (!settings) return res.status(400).json({ error: 'Periksa pilihan melamar, kontak, dan persyaratan lowongan.' });
 
-  const { rows: [result] } = await pool.query(insertPosting, [
-    randomUUID(), companyId, title.trim(), JSON.stringify(prepared), employmentType, arrangement,
-    salary.trim(), description.trim(), res.locals.employerId, subcategoryId
-  ]);
-  if (!result.allowed) return res.status(403).json({ error: 'Izin menerbitkan lowongan untuk perusahaan ini belum aktif.' });
-  if (!result.validLocations) return res.status(400).json({ error: 'Provinsi, kabupaten/kota, atau kecamatan tidak cocok.' });
-  if (!result.validTags) return res.status(400).json({ error: 'Gunakan tag master yang aktif dan sesuai dengan wilayah iklan.' });
-  if (!result.job) return res.status(400).json({ error: 'Subkategori tidak ditemukan.' });
-  res.status(201).json({ job: result.job });
+  const userId = res.locals.employerId;
+  const result = await withCompanyCredits(companyId, userId, async client => {
+    const prior = await findUsage(client, companyId, requestKey);
+    if (prior) return prior.operation === 'publish' ? { prior } : { unavailable: true };
+    const credit = await readAvailableCredit(client, companyId, choice);
+    if (!credit) return { unavailable: true };
+    const { rows: [posting] } = await client.query(insertPosting, [
+      randomUUID(), companyId, title.trim(), JSON.stringify(prepared), employmentType, arrangement,
+      salary.trim(), description.trim(), userId, subcategoryId, JSON.stringify(settings), settings.skillIds,
+      credit.listingDays, credit.premiumDays
+    ]);
+    if (posting.job) await recordUsage(client, companyId, posting.job.id, userId, credit, 'publish', requestKey);
+    return { posting };
+  });
+  if (!result.allowed || result.posting?.allowed === false) {
+    return res.status(403).json({ error: 'Izin menerbitkan lowongan untuk perusahaan ini belum aktif.' });
+  }
+  if (result.unavailable) return res.status(409).json({ error: 'Kuota paket tidak tersedia. Periksa paket perusahaan.' });
+  if (result.prior) return res.json({ job: result.prior });
+  const posting = result.posting;
+  if (!posting.validLocations) return res.status(400).json({ error: 'Provinsi, kabupaten/kota, atau kecamatan tidak cocok.' });
+  if (!posting.validTags) return res.status(400).json({ error: 'Gunakan tag master yang aktif dan sesuai dengan wilayah iklan.' });
+  if (!posting.validSkills) return res.status(400).json({ error: 'Pilih skill dari katalog yang tersedia.' });
+  if (!posting.job) return res.status(400).json({ error: 'Subkategori tidak ditemukan.' });
+  res.status(201).json({ job: posting.job });
 }

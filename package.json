@@ -12,6 +12,7 @@
     "db:demo-accounts": "node --env-file-if-exists=.env server/demo-accounts.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1189.0",
     "express": "^5.1.0",
     "lucide-react": "^0.468.0",
     "pg": "^8.16.0",

@@ -16,7 +16,9 @@ export function useLocationList(url, key) {
     if (!url) return;
     const controller = new AbortController();
     requestJson(url, { signal: controller.signal })
-      .then(data => setResult({ url, items: data[key] }))
+      .then(data => {
+        if (!controller.signal.aborted) setResult({ url, items: key ? data[key] : data });
+      })
       .catch(error => {
         if (!controller.signal.aborted) setResult({ url, error: error.message });
       });
@@ -25,21 +27,21 @@ export function useLocationList(url, key) {
   return result?.url === url ? result : null;
 }
 
-export default function LocationRegion({ region, onChange, disabled }) {
+export default function LocationRegion({ region, onChange, disabled, showDistrict = true, required = true }) {
   const { countryCode, provinceCode, cityCode, districtCode } = region;
   const provincePath = countryCode && countriesPath + '/' + countryCode + '/provinces';
   const cityListPath = provinceCode && provincePath + '/' + provinceCode + '/cities';
-  const districtsPath = cityPath(region);
+  const districtsPath = showDistrict && cityPath(region);
   const countries = useLocationList(countriesPath, 'countries');
   const provinces = useLocationList(provincePath, 'provinces');
   const cities = useLocationList(cityListPath, 'cities');
   const districts = useLocationList(districtsPath && districtsPath + '/districts', 'districts');
 
-  function select(label, value, data, setter, required = true) {
+  function select(label, value, data, setter, coreField = true) {
     return <label>{label}
       <select aria-label={label} value={value || ''} disabled={disabled || !data?.items?.length}
-        required={required} onChange={event => setter(event.target.value)}>
-        <option value="">{required ? 'Pilih ' + label.toLowerCase() : 'Tanpa kecamatan'}</option>
+        required={required && coreField} onChange={event => setter(event.target.value)}>
+        <option value="">{coreField ? 'Pilih ' + label.toLowerCase() : 'Tanpa kecamatan'}</option>
         {data?.items?.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
       </select>
     </label>;
@@ -52,7 +54,7 @@ export default function LocationRegion({ region, onChange, disabled }) {
       {select('Provinsi', provinceCode, provinces, code => onChange({ provinceCode: code, cityCode: '', districtCode: '' }))}
       {select('Kabupaten/Kota', cityCode, cities, code => onChange({ cityCode: code, districtCode: '' }))}
     </div>
-    {select('Kecamatan (opsional)', districtCode, districts, code => onChange({ districtCode: code }), false)}
+    {showDistrict && select('Kecamatan (opsional)', districtCode, districts, code => onChange({ districtCode: code }), false)}
     {error && <p className="error" role="alert">{error}</p>}
   </>;
 }

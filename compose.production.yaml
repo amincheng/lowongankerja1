@@ -28,6 +28,11 @@ services:
       PGDATABASE: loker1
       PGUSER: loker1_app
       PGPASSWORD: ${DB_RUNTIME_PASSWORD:?DB_RUNTIME_PASSWORD wajib diisi}
+      R2_ENDPOINT: ${R2_ENDPOINT:-}
+      R2_MEDIA_BUCKET: ${R2_MEDIA_BUCKET:-}
+      R2_DOCUMENTS_BUCKET: ${R2_DOCUMENTS_BUCKET:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
     depends_on:
       db:
         condition: service_healthy

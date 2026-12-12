@@ -3,10 +3,14 @@ import { BriefcaseBusiness, Check, Plus, X } from 'lucide-react';
 import { requestJson } from '../../shared/http.js';
 import { canUseCompany } from '../../shared/permissions.jsx';
 import JobLocationField, { emptyWorkLocation, prefillJobLocations } from './JobLocationField.jsx';
+import { RecruitmentFields } from '../recruitment/fields.jsx';
+import { useLocationList } from '../../shared/LocationRegion.jsx';
+import { creditLabel, employerPackagesPath } from '../job-packages/EmployerCredits.jsx';
 
 export default function JobPostDialog({ categories, initialCompanyId, onClose, onPublished, returnToDashboard, onManageCompany }) {
   const dialog = useRef(null);
   const locationKeys = useRef(0);
+  const requestKey = useRef(null);
   const [category, setCategory] = useState('');
   const [subcategory, setSubcategory] = useState('');
   const [error, setError] = useState('');
@@ -16,6 +20,15 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
   const [companyId, setCompanyId] = useState('');
   const [locations, setLocations] = useState(null);
   const [locationError, setLocationError] = useState('');
+  const [skillIds, setSkillIds] = useState([]);
+  const [skillCatalog, setSkillCatalog] = useState([]);
+  const [packageChoice, setPackageChoice] = useState('');
+  const [packageRevision, setPackageRevision] = useState(0);
+  const packageData = useLocationList(companyId ?
+    employerPackagesPath + '/companies/' + companyId + '?revision=' + packageRevision : '', null);
+  const options = packageData?.items?.options ?? [];
+  const availableChoice = options.some(item => item.key === packageChoice) ? packageChoice :
+    (!packageChoice && options.some(item => item.key === 'default') ? 'default' : '');
   const subcategories = categories.find(item => item.name === category)?.subcategories ?? [];
 
   useEffect(() => {
@@ -32,6 +45,9 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
       .catch(error => {
         if (!controller.signal.aborted) setError(error.message);
       });
+    requestJson('/api/auth/employer/recruitment/skills', { signal: controller.signal })
+      .then(data => setSkillCatalog(data.skills))
+      .catch(error => { if (!controller.signal.aborted) setError(error.message); });
     return () => controller.abort();
   }, [initialCompanyId]);
 
@@ -62,6 +78,8 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
   async function publish(event) {
     event.preventDefault();
     const fields = Object.fromEntries(new FormData(event.currentTarget));
+    if (!availableChoice || !locations?.length) return;
+    requestKey.current ??= globalThis.crypto?.randomUUID?.() ?? null;
     setPending(true);
     setError('');
 
@@ -71,12 +89,19 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...fields, companyId: Number(companyId), locations: locations.map(({ key, ...location }) => location),
-          subcategoryId: Number(subcategory)
+          subcategoryId: Number(subcategory), packageChoice: availableChoice, requestKey: requestKey.current,
+          recruitment: {
+            systemApply: fields.systemApply === 'on', chatEnabled: fields.chatEnabled === 'on',
+            whatsapp: fields.whatsapp?.trim() ?? '', applicationEmail: fields.applicationEmail?.trim() ?? '',
+            gender: fields.gender || null, minAge: Number(fields.minAge) || null, maxAge: Number(fields.maxAge) || null,
+            education: Number(fields.education) || null, experience: fields.experience === '' ? null : Number(fields.experience), skillIds
+          }
         })
       });
       const data = await response.json();
       if (!response.ok) {
         setError(data.error || 'Lowongan gagal diterbitkan.');
+        if (response.status === 409) setPackageRevision(value => value + 1);
         return;
       }
       setPublished(data.job);
@@ -112,6 +137,7 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
               setCompanyId(event.target.value);
               setLocations(null);
               setLocationError('');
+              setPackageChoice('');
             }} required>
               <option value="">Pilih perusahaan</option>
               {companies.map(company => <option key={company.id} value={company.id}>
@@ -119,6 +145,14 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
               </option>)}
             </select>
           </label>
+          {companyId && <label>Paket iklan
+            <select value={availableChoice} disabled={pending || !options.length} required onChange={event => setPackageChoice(event.target.value)}>
+              <option value="">Pilih paket perusahaan</option>
+              {options.map(item => <option key={item.key} value={item.key}>{creditLabel(item)}</option>)}
+            </select>
+          </label>}
+          {companyId && packageData?.items && !options.length && <p>Belum ada kuota iklan untuk perusahaan ini.</p>}
+          {companyId && packageData?.error && <p role="alert">{packageData.error}</p>}
           <div className="form-columns">
             <label><span id="post-category-label">Kategori</span>
               <select aria-labelledby="post-category-label" value={category} onChange={event => { setCategory(event.target.value); setSubcategory(''); }} required>
@@ -137,11 +171,11 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
             {!companyId ? <p>Pilih perusahaan untuk menampilkan lokasinya.</p> : locationError ? <p role="alert">{locationError}</p> :
               !locations ? <p role="status">Memuat lokasi perusahaan…</p> : (
                 <>
-                  <p>Isian awal mengikuti lokasi perusahaan. Sesuaikan wilayah dan pilih beberapa tag master jika diperlukan.</p>
+                  <p>Tambahkan satu atau beberapa kota penempatan. Isian awal mengikuti lokasi perusahaan.</p>
                   {locations.map((location, index) => <JobLocationField key={location.key} index={index} location={location}
                     disabled={pending} onChange={values => changeLocation(location.key, values)}
                     onRemove={locations.length > 1 ? () => setLocations(previous => previous.filter(item => item.key !== location.key)) : null} />)}
-                  <button type="button" className="secondary" onClick={addLocation} disabled={pending}><Plus size={16} /> Tambah lokasi kerja</button>
+                  <button type="button" className="secondary" onClick={addLocation} disabled={pending}><Plus size={16} /> Tambah kota penempatan</button>
                 </>
               )}
           </section>
@@ -159,9 +193,10 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
           </div>
           <label>Kisaran gaji<input name="salary" placeholder="Rp5–8 juta per bulan" maxLength={80} required /></label>
           <label>Deskripsi pekerjaan<textarea name="description" rows={4} maxLength={3000} required /></label>
+          <RecruitmentFields catalog={skillCatalog} skillIds={skillIds} onSkillsChange={setSkillIds} />
           {error && <p className="error" role="alert">{error}</p>}
           {categories.length === 0 && <p role="status">Kategori belum tersedia. Muat ulang halaman untuk mencoba lagi.</p>}
-          <button className="primary" disabled={pending || categories.length === 0 || !locations?.length ||
+          <button className="primary" disabled={pending || !availableChoice || categories.length === 0 || !locations?.length ||
             locations.some(location => !location.countryCode || !location.provinceCode || !location.cityCode)}>
             {pending ? 'Menerbitkan…' : 'Terbitkan lowongan'}
           </button>

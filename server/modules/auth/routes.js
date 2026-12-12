@@ -64,7 +64,7 @@ export async function sessionUser(req) {
 
   const { rows: [user] } = await pool.query(
     `SELECT users.id, users.email, users.role FROM sessions JOIN users ON users.id = sessions.user_id
-     WHERE sessions.token_hash = $1 AND sessions.expires_at > now()`,
+     WHERE sessions.token_hash = $1 AND sessions.expires_at > now() AND users.active`,
     [tokenHash]
   );
   return user ?? null;
@@ -74,6 +74,7 @@ export async function requireSuperAdmin(req, res, next) {
   const user = await sessionUser(req);
   if (!user) return res.status(401).json({ error: 'Masuk untuk membuka pengaturan admin.' });
   if (user.role !== 'super_admin') return res.status(403).json({ error: 'Pengaturan ini hanya tersedia untuk Super Admin.' });
+  res.locals.adminId = user.id;
   next();
 }
 
@@ -84,7 +85,7 @@ auth.use((_req, res, next) => {
   next();
 });
 
-auth.post('/register-employer', async (req, res) => {
+auth.post(['/register-employer', '/register-job-seeker'], async (req, res) => {
   const { email, password } = req.body ?? {};
   if (typeof email !== 'string' || email.length > 254 || email.includes('\0') ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
@@ -99,10 +100,11 @@ auth.post('/register-employer', async (req, res) => {
   }
   attempt.count++;
 
+  const role = req.path.toLowerCase().startsWith('/register-employer') ? 'employer' : 'job_seeker';
   const { rows: [user] } = await pool.query(
-    `INSERT INTO users (email, password_hash, role) VALUES ($1, $2, 'employer')
+    `INSERT INTO users (email, password_hash, role, active, activation_pending) VALUES ($1, $2, $3, false, true)
      ON CONFLICT (email) DO NOTHING RETURNING email`,
-    [email.trim().toLowerCase(), await hashPassword(password)]
+    [email.trim().toLowerCase(), await hashPassword(password), role]
   );
   if (!user) return res.status(409).json({ error: 'Email sudah terdaftar. Silakan masuk dengan akun tersebut.' });
   res.status(201).json({ email: user.email });
@@ -123,21 +125,25 @@ auth.post('/login', async (req, res) => {
   attempt.count++;
 
   const { rows: [user] } = await pool.query(
-    'SELECT id, email, role, password_hash FROM users WHERE email = $1',
+    'SELECT id, email, role, password_hash, active, activation_pending FROM users WHERE email = $1',
     [email.trim().toLowerCase()]
   );
   const valid = await verifyPassword(password, user?.password_hash ?? invalidPasswordHash);
   if (!user || !valid) return res.status(401).json({ error: 'Email atau kata sandi salah.' });
   attempt.count--;
+  if (user.activation_pending) return res.status(403).json({ error: 'Akun masih menunggu aktivasi oleh pengelola situs.' });
+  if (!user.active) return res.status(403).json({ error: 'Akun ini dinonaktifkan. Hubungi pengelola situs.' });
 
   const token = randomBytes(32).toString('hex');
-  await pool.query(
+  const { rowCount } = await pool.query(
     `WITH removed AS (
       DELETE FROM sessions WHERE expires_at <= now() OR token_hash = $4
     )
-    INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)`,
+    INSERT INTO sessions (token_hash, user_id, expires_at)
+    SELECT $1, id, $3 FROM users WHERE id = $2 AND active FOR SHARE`,
     [digest(token), user.id, new Date(Date.now() + sessionDuration), readSession(req)]
   );
+  if (!rowCount) return res.status(403).json({ error: 'Akun ini dinonaktifkan. Hubungi pengelola situs.' });
   res.cookie(sessionCookie, token, { ...cookieOptions, maxAge: sessionDuration });
   res.json({ user: { email: user.email, role: user.role } });
 });

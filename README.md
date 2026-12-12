@@ -44,7 +44,19 @@ Di dashboard Super Admin, panel **Master lokasi** dapat menambah dan memperbarui
 
 Saat memilih **Pasang lowongan**, lokasi dan tag aktif dari profil perusahaan menjadi isian awal. Wilayah bisa disesuaikan dan satu iklan bisa memuat beberapa lokasi serta beberapa tag master. Provinsi dan kabupaten/kota wajib untuk tiap lokasi. Kecamatan dan tag opsional. Tabel `job_work_locations` dan `job_work_location_tags` menyimpan wilayah dan salinan data tag saat iklan terbit. Lowongan lama dengan lokasi teks atau data `job_locations` tetap bisa dibaca.
 
-Pemberi kerja baru bisa memilih **Masuk → Daftar sebagai pemberi kerja**. Pendaftaran meminta email, kata sandi minimal 12 karakter, dan konfirmasi kata sandi. Untuk menerbitkan lowongan, akun harus menjadi pemilik atau anggota perusahaan yang dipilih. Pendaftaran saat ini belum memverifikasi kepemilikan email.
+Pemberi kerja baru bisa memilih **Masuk → Daftar sebagai pemberi kerja**. Pendaftaran meminta email, kata sandi minimal 12 karakter, dan konfirmasi kata sandi. Pendaftar pemberi kerja dan pencari kerja masuk ke **Akun menunggu aktivasi**. Super Admin atau User Support dengan izin aktivasi dapat mengaktifkan akun. Untuk menerbitkan lowongan, akun harus menjadi pemilik atau anggota perusahaan yang dipilih. Pendaftaran saat ini belum memverifikasi kepemilikan email.
+
+Pencari kerja perlu membuat akun dan masuk sebelum melamar atau membuka kontak lamaran. Saat membuat lowongan, pemberi kerja bisa mengaktifkan formulir situs, chat, WhatsApp, dan email tujuan secara terpisah. WhatsApp dan email membuka aplikasi pengguna. Lamaran yang dikirim lewat formulir situs muncul di **Lamaran saya**. Pemberi kerja dapat menentukan jenis kelamin, rentang usia, pendidikan minimum, skill wajib, dan beberapa lokasi penempatan. Filter **Hanya kandidat yang memenuhi persyaratan lowongan** menggunakan data profil pada saat lamaran dikirim. Lamaran dengan profil yang belum lengkap tetap masuk dan bisa ditinjau.
+
+Kepala tim dan anggota dengan izin **Lihat kandidat dan kelola chat rekrutmen** dapat membuka detail lamaran, menanggapi chat, dan mencari profil yang diizinkan untuk ditemukan perekrut. Izin **Lihat jumlah lamaran** tetap hanya menampilkan jumlah. Pengaturan visibilitas profil tersedia di **Data diri & skill** dan awalnya nonaktif.
+
+Setelah menyimpan data diri, pencari kerja bisa menambahkan atau mengubah entri **Riwayat kerja**, termasuk perusahaan, jabatan, bulan mulai dan selesai, posisi yang masih berjalan, dan tanggung jawab. Bulan kerja yang bertumpang tindih dihitung sekali. Jika belum ada riwayat, sistem menggunakan total pengalaman yang diisi manual. Visibilitas riwayat, pendidikan, dan total pengalaman memiliki persetujuan terpisah dari visibilitas profil umum. Perekrut dapat menggunakan domisili, pendidikan, pengalaman, skill, kata kunci riwayat yang dibagikan, atau persyaratan lowongan dari perusahaan yang dipilih.
+
+Di **Dashboard Super Admin → Akun pengguna dan moderasi chat**, Super Admin bisa mengaktifkan dan menonaktifkan akun semua peran serta melihat percakapan. Menonaktifkan akun mengakhiri semua sesinya. Penghapusan chat memakai batas akhir hari WIB dan mencatat jumlah pesan yang dihapus. Jika memilih pengguna tertentu, penghapusan mencakup percakapan yang mereka mulai, balas, atau ikuti sebagai pencari kerja.
+
+Grup wilayah awal mencakup Jabodetabek, Bandung Raya, serta Surabaya dan Sekitarnya. Super Admin bisa mengubah nama, anggota kota/kabupaten, dan visibilitasnya melalui **Grup wilayah pencarian**. Filter lanjutan di hasil pencarian menyaring lowongan menurut kualifikasi pencari kerja dan skill yang dipilih.
+
+Pemberi kerja yang berizin dapat mengatur status di **Kelola status lowongan**. Lowongan yang dinonaktifkan oleh perusahaan dapat ditayangkan kembali oleh perusahaan. Jika pengelola yang menonaktifkannya, perusahaan harus mengirim permintaan aktivasi. Super Admin atau User Support dengan izin moderasi dapat menyetujui atau menolak permintaan di **Moderasi lowongan**.
 
 Jalankan kembali `npm run db:init` pada database lama untuk membuat tabel baru, mengisi subkategori, dan memindahkan profil serta relasi lowongan lama ke master perusahaan. Profil dan lowongan lama dengan nama perusahaan yang berbeda dipisahkan per akun pemberi kerja karena nama saja belum cukup untuk menentukan kepemilikan bersama.
 
@@ -58,6 +70,32 @@ npm start
 ```
 
 Express menyajikan frontend dan API di http://localhost:3001 dengan pengaturan bawaan.
+
+## Menyiapkan Cloudflare R2
+
+Di **Cloudflare → R2 Object Storage → Manage R2 API tokens**, buat kredensial **Object Read & Write** khusus `lowongankerja1-media` dan `lowongankerja1-documents`. Simpan konfigurasi berikut di `.env` privat pada VPS. Ketiga bucket dapat tetap privat. Custom Domains bersifat opsional karena situs menyajikan file melalui Express. [Panduan kredensial S3 R2](https://developers.cloudflare.com/r2/get-started/s3/)
+
+```dotenv
+R2_ENDPOINT=https://<ACCOUNT_ID>.r2.cloudflarestorage.com
+R2_MEDIA_BUCKET=lowongankerja1-media
+R2_DOCUMENTS_BUCKET=lowongankerja1-documents
+R2_ACCESS_KEY_ID=
+R2_SECRET_ACCESS_KEY=
+```
+
+Setelah migrasi database dan deploy, buka **Dashboard Super Admin → Penyimpanan Cloudflare R2** untuk mengecek koneksi dan menyalin logo bawaan atau mengunggah logo baru. Jika R2 belum dikonfigurasi, situs memakai logo bawaan. Pencari kerja dapat mengunggah CV PDF hingga 8 MB dari profil dan memilih versi CV yang aktif saat mengirim lamaran. Pemberi kerja dapat mengunduh lampiran dari lamaran perusahaan yang berhak ia kelola. Mengganti atau melepas CV dari profil tetap mempertahankan dokumen yang sudah dilampirkan pada lamaran lama.
+
+### Cadangan PostgreSQL ke R2
+
+Siapkan `age` dan AWS CLI di VPS. Jalankan `aws configure --profile lowongankerja1-backup` memakai kredensial **Object Read & Write** khusus bucket `lowongankerja1-backups` dan region `auto`. Simpan kunci privat `age` di luar VPS untuk pemulihan. Jalankan dari direktori proyek produksi dengan endpoint S3 dan public recipient milik sistem cadangan.
+
+```sh
+export R2_BACKUP_ENDPOINT='https://<ACCOUNT_ID>.r2.cloudflarestorage.com'
+export R2_BACKUP_AGE_RECIPIENT='<PUBLIC_RECIPIENT_AGE>'
+bash scripts/backup-r2.sh
+```
+
+Skrip memeriksa arsip dump, mengenkripsinya, dan memeriksa ukuran objek setelah unggah. Jika unggah gagal, skrip menampilkan lokasi salinan terenkripsi di VPS. Uji pemulihan dengan mengunduh objek, mendekripsi menggunakan `age -d -i` dan kunci privat, lalu jalankan `pg_restore` ke database terpisah. Jalankan skrip sesuai jadwal yang dipilih setelah uji pemulihan. [Siklus hidup objek R2](https://developers.cloudflare.com/r2/buckets/object-lifecycles/)
 
 ## PostgreSQL produksi
 
@@ -99,7 +137,7 @@ Jalankan skrip SQL yang telah diperiksa. Untuk beberapa perintah yang harus berh
 
 ## Struktur proyek
 
-- Menu **Artikel** tersedia di `/artikel` dengan 16 kategori, pencarian judul dan ringkasan, serta 12 artikel per halaman. Tabel `articles` menyimpan identitas dan kategori utama. Tabel `article_translations` menyimpan judul, slug, ringkasan, isi, dan tanggal terbit per bahasa. Nama kategori disimpan per bahasa di `article_category_translations`. API menerima parameter `lang` untuk memilih terjemahan yang sudah terbit. Artikel tambahan diimpor dari `server/database/seeds/articles/` saat inisialisasi.
+- Menu **Artikel** tersedia di `/artikel` dengan 16 kategori, pencarian judul dan ringkasan, serta 12 artikel per halaman. Halaman kategori memakai URL `/artikel/kategori/<kode>`. Tabel `articles` menyimpan identitas dan kategori utama. Tabel `article_translations` menyimpan judul, slug, ringkasan, isi, dan tanggal terbit per bahasa. Nama kategori disimpan per bahasa di `article_category_translations`. API menerima parameter `lang` untuk memilih terjemahan yang sudah terbit. Artikel tambahan diimpor dari `server/database/seeds/articles/` saat inisialisasi.
 - `server/app.js` merakit middleware dan rute Express. `server/index.js` menjalankan server.
 - `server/modules/` memisahkan autentikasi, lowongan, taksonomi, profil pencari kerja, pemberi kerja, perusahaan, dashboard, dan pengaturan akses.
 - `server/database/` menyimpan koneksi PostgreSQL dan skema yang dijalankan oleh `npm run db:init`.

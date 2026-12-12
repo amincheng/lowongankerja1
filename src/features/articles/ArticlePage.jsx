@@ -10,12 +10,16 @@ function ArticleDate({ date }) {
   return <time dateTime={date}>{dateFormat.format(new Date(date))}</time>;
 }
 
+function categoryPath(code) {
+  return code ? '/artikel/kategori/' + encodeURIComponent(code) : '/artikel';
+}
+
 function ArticleList({ articles }) {
   return <div className="article-list">
     {articles.length ? articles.map(article => (
       <article key={article.slug} className="article-card" lang={article.locale}>
         <div className="article-card-content">
-          {article.category && <a className="article-category" href={'/artikel?category=' + article.categoryCode}>{article.category}</a>}
+          {article.category && <a className="article-category" href={categoryPath(article.categoryCode)}>{article.category}</a>}
           <ArticleDate date={article.publishedAt} />
           <h2><a href={'/artikel/' + article.slug}>{article.title}</a></h2>
           <p>{article.excerpt}</p>
@@ -26,7 +30,7 @@ function ArticleList({ articles }) {
   </div>;
 }
 
-export default function ArticlePage({ slug }) {
+export default function ArticlePage({ slug, categoryCode }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -34,37 +38,43 @@ export default function ArticlePage({ slug }) {
   const article = data?.article;
   const [filters] = useState(() => new URLSearchParams(window.location.search));
   const search = filters.get('q') ?? '';
-  const category = filters.get('category') ?? '';
+  const category = categoryCode ?? filters.get('category') ?? '';
+  const categoryName = categories.find(item => item.code === category)?.name;
   const page = Number(filters.get('page') ?? '1');
 
   useEffect(() => {
     const controller = new AbortController();
     setError('');
-    const endpoint = '/api/articles' + (slug ? '/' + encodeURIComponent(slug) : '?' + filters);
+    const params = new URLSearchParams(filters);
+    if (category) params.set('category', category);
+    const endpoint = '/api/articles' + (slug ? '/' + encodeURIComponent(slug) : '') + '?' + params;
     requestJson(endpoint, { signal: controller.signal })
       .then(setData)
       .catch(error => {
         if (!controller.signal.aborted) setError(error.message);
       });
     if (!slug) {
-      requestJson('/api/articles/categories', { signal: controller.signal })
+      const lang = filters.get('lang');
+      requestJson('/api/articles/categories' + (lang ? '?' + new URLSearchParams({ lang }) : ''), { signal: controller.signal })
         .then(data => setCategories(data.categories))
         .catch(() => {});
     }
     return () => controller.abort();
-  }, [slug, retry, filters]);
+  }, [slug, retry, filters, category]);
 
   function pageUrl(value) {
     const params = new URLSearchParams(filters);
+    params.delete('category');
     params.set('page', String(value));
-    return '/artikel?' + params;
+    return categoryPath(category) + '?' + params;
   }
 
   useEffect(() => {
+    if ((slug && !article) || (category && !slug && !categoryName)) return;
     const previous = document.title;
-    document.title = (article?.title ?? 'Artikel Dunia Kerja & HRD') + ' | LowonganKerja1';
+    document.title = (article?.title ?? (categoryName ? 'Artikel tentang ' + categoryName : 'Artikel Dunia Kerja & HRD')) + ' | LowonganKerja1';
     return () => { document.title = previous; };
-  }, [article]);
+  }, [article, slug, category, categoryName]);
 
   const loadingOrError = error ? (
     <div className="article-feedback">
@@ -78,12 +88,20 @@ export default function ArticlePage({ slug }) {
       <section className="article-hero">
         <div className="container article-hero-inner">
           <BookOpen size={31} aria-hidden="true" />
-          <h1>Artikel Dunia Kerja &amp; HRD</h1>
+          <h1>{categoryName ? 'Artikel tentang ' + categoryName : 'Artikel Dunia Kerja & HRD'}</h1>
           <p>Panduan untuk pencari kerja dan tim rekrutmen.</p>
         </div>
       </section>
       <div className="container">
-        <form action="/artikel" className="article-filters application">
+        <form action="/artikel" className="article-filters application" onSubmit={event => {
+          event.preventDefault();
+          const params = new URLSearchParams(new FormData(event.currentTarget));
+          const path = categoryPath(params.get('category'));
+          params.delete('category');
+          if (!params.get('q')) params.delete('q');
+          if (filters.has('lang')) params.set('lang', filters.get('lang'));
+          window.location.assign(path + (params.size ? '?' + params : ''));
+        }}>
           <label>Cari artikel<input type="search" name="q" maxLength={120} defaultValue={search} /></label>
           <label><span id="article-category-label">Kategori artikel</span>
             <select name="category" aria-labelledby="article-category-label" defaultValue={category} key={categories.length}>
@@ -107,7 +125,7 @@ export default function ArticlePage({ slug }) {
     {article ? (
       <article lang={article.locale}>
         <header className="article-heading">
-          {article.category && <a className="article-category" href={'/artikel?category=' + article.categoryCode}>{article.category}</a>}
+          {article.category && <a className="article-category" href={categoryPath(article.categoryCode)}>{article.category}</a>}
           <ArticleDate date={article.publishedAt} />
           <h1>{article.title}</h1>
           <p>{article.excerpt}</p>

@@ -2,10 +2,12 @@ import { Router } from 'express';
 import { pool } from '../../database/pool.js';
 import { positiveId } from '../access/policy.js';
 import { requireSuperAdmin } from '../auth/routes.js';
+import { regionGroups } from './region-groups.js';
 import { isDistrictCode, listTags, regionCodes } from './tags.js';
 
 export const locationAdmin = Router();
 locationAdmin.use(requireSuperAdmin);
+locationAdmin.use('/groups', regionGroups);
 
 const validName = name => typeof name === 'string' && name.trim() && name.length <= 120 && !name.includes('\0');
 const validCode = (code, pattern) => typeof code === 'string' && pattern.test(code);
