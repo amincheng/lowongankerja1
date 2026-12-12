@@ -14,6 +14,19 @@ function relativeDate(value) {
   return Math.floor(hours / 24) + ' hari lalu';
 }
 
+function JobContent({ blocks, text }) {
+  if (!blocks?.length) return <p className="description">{text}</p>;
+  return <div className="job-content-blocks">
+    {blocks.map(({ type, lines }, index) => {
+      if (type === 'paragraph') return <React.Fragment key={index}>
+        {lines.map((line, lineIndex) => <p key={lineIndex}>{line}</p>)}
+      </React.Fragment>;
+      const List = type === 'numbered' ? 'ol' : 'ul';
+      return <List key={index}>{lines.map((line, lineIndex) => <li key={lineIndex}>{line}</li>)}</List>;
+    })}
+  </div>;
+}
+
 function CompanyLogo({ job }) {
   const Icon = logos[job.logo] || BriefcaseBusiness;
   const [unavailable, setUnavailable] = useState(null);
@@ -138,12 +151,15 @@ function JobDetails({ job, user, checkingSession, onSignIn, onChat }) {
       <div className="tags">{job.premium && <span className="premium-badge">Premium</span>}
         <span>{job.employment_type}</span><span>{job.arrangement}</span><span>{job.salary}</span>
       </div>
-      <p className="company-name">{[job.category, job.subcategory].filter(Boolean).join(' / ')}</p>
-      {job.opening && <p className="description">{job.opening}</p>}
-      <p className="description">{job.description}</p>
-      {(job.requirementsText || criteria.length > 0) && <section className="job-company-profile">
+      <p className="company-name">{[job.category, ...(job.subcategories ?? [job.subcategory])].filter(Boolean).join(' / ')}</p>
+      {(job.opening || job.contentBlocks?.opening?.length > 0) &&
+        <JobContent text={job.opening} blocks={job.contentBlocks?.opening} />}
+      {(job.description || job.contentBlocks?.description?.length > 0) &&
+        <JobContent text={job.description} blocks={job.contentBlocks?.description} />}
+      {(job.requirementsText || job.contentBlocks?.requirements?.length > 0 || criteria.length > 0) && <section className="job-company-profile">
         <h2>Persyaratan kandidat</h2>
-        {job.requirementsText && <p className="description">{job.requirementsText}</p>}
+        {(job.requirementsText || job.contentBlocks?.requirements?.length > 0) &&
+          <JobContent text={job.requirementsText} blocks={job.contentBlocks?.requirements} />}
         {criteria.length > 0 && <ul>{criteria.map(criterion => <li key={criterion}>{criterion}</li>)}</ul>}
       </section>}
       {job.workLocations?.length > 0 && (
@@ -179,7 +195,9 @@ function JobDetails({ job, user, checkingSession, onSignIn, onChat }) {
           <h2>Tentang {job.company_profile.name}</h2>
           <p>{[job.company_profile.employerType === 'individual' ? 'Perorangan' : '', job.company_profile.industry,
             job.company_profile.location].filter(Boolean).join(' · ')}</p>
-          {job.company_profile.description && <p className="company-description">{job.company_profile.description}</p>}
+          {job.contentBlocks?.companyProfile?.length > 0
+            ? <JobContent blocks={job.contentBlocks.companyProfile} />
+            : job.company_profile.description && <p className="company-description">{job.company_profile.description}</p>}
           {job.company_profile.website && <a className="dashboard-link" href={job.company_profile.website} target="_blank" rel="noreferrer">Situs perusahaan</a>}
         </section>
       )}

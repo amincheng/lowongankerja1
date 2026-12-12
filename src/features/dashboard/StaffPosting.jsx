@@ -1,11 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
+import EmploymentTypeOptions from "../jobs/EmploymentTypeOptions.jsx";
 import { Plus, X } from 'lucide-react';
 import { requestJson } from '../../shared/http.js';
 import { useLocationList } from '../../shared/LocationRegion.jsx';
 import JobLocationField, { emptyWorkLocation } from '../employer/JobLocationField.jsx';
-import { RecruitmentFields } from '../recruitment/fields.jsx';
+import { RecruitmentFields, recruitmentFormValues } from '../recruitment/fields.jsx';
 import EmployerTypeField from '../employer/EmployerTypeField.jsx';
 import CompanyLogoUpload, { LogoFileField, uploadLogo } from '../employer/CompanyLogoUpload.jsx';
+import JobContentEditor, { jobEditorValues } from '../jobs/JobContentEditor.jsx';
+import JobScheduleFields, { wibDisplay } from '../jobs/JobScheduleFields.jsx';
+import JobEditDialog from './JobEditDialog.jsx';
 
 const endpoint = '/api/auth/management/staff-postings';
 const json = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -25,21 +29,20 @@ function PostingForm({ categories, logoEnabled, onSaved, onPending }) {
 
   async function submit(event) {
     event.preventDefault();
+    const { content, error: contentError } = jobEditorValues(event.currentTarget);
+    if (contentError) {
+      setError(contentError);
+      return;
+    }
     const fields = Object.fromEntries(new FormData(event.currentTarget));
-    const number = value => value === '' ? null : Number(value);
     setPending(true);
     onPending(true);
     setError('');
     try {
       requestKey.current ??= crypto.randomUUID();
       const data = await requestJson(endpoint, json({
-        ...fields, requestKey: requestKey.current, subcategoryId: Number(fields.subcategoryId), locations,
-        recruitment: {
-          systemApply: fields.systemApply === 'on', chatEnabled: fields.chatEnabled === 'on',
-          applicationEmail: fields.applicationEmail?.trim() ?? '', whatsapp: fields.whatsapp?.trim() ?? '',
-          gender: fields.gender || null, education: number(fields.education), minAge: number(fields.minAge),
-          maxAge: number(fields.maxAge), experience: number(fields.experience), skillIds
-        }
+        ...fields, ...content, requestKey: requestKey.current, subcategoryId: Number(fields.subcategoryId), locations,
+        recruitment: recruitmentFormValues(fields, skillIds)
       }));
       let logoError = '';
       if (logo) {
@@ -70,13 +73,13 @@ function PostingForm({ categories, logoEnabled, onSaved, onPending }) {
         <label>Email akun pemberi kerja<input name="email" type="email" maxLength={254} required /></label>
       </div>
       <label>Bidang usaha (opsional)<input name="industry" maxLength={120} /></label>
-      <label>Profil pemberi kerja<textarea name="companyProfile" rows={3} maxLength={3000} required /></label>
+      <JobContentEditor label="Profil pemberi kerja" name="companyProfileBlocks" limit={3000} required disabled={pending} />
       <LogoFileField onChange={setLogo} disabled={pending || !logoEnabled} />
       {!logoEnabled && <p>Unggahan logo tersedia setelah R2 dikonfigurasi.</p>}
     </fieldset>
     <fieldset className="profile-fields" disabled={pending}>
       <legend>Detail lowongan</legend>
-      <label>Kata-kata pembukaan<textarea name="opening" rows={2} maxLength={1000} required /></label>
+      <JobContentEditor label="Kata-kata pembukaan" name="openingBlocks" limit={1000} required disabled={pending} />
       <label>Judul posisi<input name="title" maxLength={120} required /></label>
       <div className="form-columns">
         <label>Kategori<select name="category" value={category} onChange={event => setCategory(event.target.value)} required>
@@ -88,8 +91,7 @@ function PostingForm({ categories, logoEnabled, onSaved, onPending }) {
           {subcategories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select></label>
         <label>Tipe kerja<select name="employmentType" defaultValue="" required>
-          <option value="">Pilih tipe kerja</option>
-          <option>Penuh waktu</option><option>Paruh waktu</option><option>Kontrak</option><option>Magang</option>
+          <EmploymentTypeOptions empty="Pilih tipe kerja" />
         </select></label>
         <label>Cara kerja<select name="arrangement"><option>Di kantor</option><option>Hibrida</option><option>Remote</option></select></label>
       </div>
@@ -103,9 +105,10 @@ function PostingForm({ categories, logoEnabled, onSaved, onPending }) {
         const key = ++sequence.current;
         setLocations(previous => [...previous, { ...emptyWorkLocation, key }]);
       }}><Plus size={16} /> Tambah lokasi kerja</button>
-      <label>Persyaratan<textarea name="requirementsText" rows={3} maxLength={2000} required /></label>
-      <label>Deskripsi pekerjaan<textarea name="description" rows={4} maxLength={3000} required /></label>
+      <JobContentEditor label="Persyaratan" name="requirementsBlocks" limit={2000} required disabled={pending} />
+      <JobContentEditor label="Deskripsi pekerjaan" name="descriptionBlocks" limit={3000} disabled={pending} />
       <label>Petunjuk cara melamar<textarea name="applicationInstructions" rows={3} maxLength={1500} required /></label>
+      <JobScheduleFields />
       <RecruitmentFields catalog={skills?.items ?? []} skillIds={skillIds} onSkillsChange={setSkillIds} />
     </fieldset>
     {error && <p className="error" role="alert">{error}</p>}
@@ -148,7 +151,9 @@ function EmailConfirmation({ job, mailEnabled, onSent, onPending, disabled }) {
       <p>{job.needsSetup && !job.setupReady ? 'Email mencakup tautan iklan, email akun, dan kata sandi sementara.' :
         'Email mencakup tautan iklan dan alamat akun perusahaan.'}</p>}
     {job.notifiedAt && <p>Email pemberitahuan sudah dikirim ke perusahaan.</p>}
-    {!job.isPublic && <p role="status">Aktifkan iklan sebelum mengirim tautannya.</p>}
+    {!job.isPublic && <p role="status">{job.scheduled
+      ? 'Iklan mulai tayang ' + wibDisplay(job.listingStartsAt) + '. Tautan bisa dikirim setelah iklan tayang.'
+      : 'Aktifkan iklan sebelum mengirim tautannya.'}</p>}
     {!mailEnabled && <p role="status">Pengiriman tersedia setelah SMTP dikonfigurasi.</p>}
     {error && <p className="error" role="alert">{error}</p>}
     {message && <p className="success" role="status">{message}</p>}
@@ -169,7 +174,7 @@ function PostingDialog({ categories, initialJob, configured, logoEnabled, onChan
   useEffect(() => { dialog.current.showModal(); }, []);
 
   return <dialog ref={dialog} onClose={onClose} onCancel={event => { if (pending) event.preventDefault(); }}
-    aria-labelledby="staff-posting-title">
+    className={job ? undefined : 'job-posting-dialog'} aria-labelledby="staff-posting-title">
     <div className="dialog-heading">
       <h2 id="staff-posting-title">{job ? 'Konfirmasi pengiriman email' : 'Posting lowongan atas nama perusahaan'}</h2>
       <button className="save-icon" type="button" disabled={pending} aria-label="Tutup" onClick={() => dialog.current.close()}><X size={20} /></button>
@@ -197,7 +202,9 @@ function PostingDialog({ categories, initialJob, configured, logoEnabled, onChan
 
 export default function StaffPosting({ categories }) {
   const [dialog, setDialog] = useState(null);
+  const [editId, setEditId] = useState(null);
   const [revision, setRevision] = useState(0);
+  const [notice, setNotice] = useState('');
   const data = useLocationList(endpoint + '?revision=' + revision, null);
 
   return <section className="dashboard-panel">
@@ -207,11 +214,19 @@ export default function StaffPosting({ categories }) {
     {data?.items?.posts.length > 0 && <ul className="company-list">
       {data.items.posts.map(post => <li key={post.id}>
         <div><strong>{post.title}</strong><p>{post.company} · {post.notifiedAt ? 'Email sudah dikirim' : 'Email belum dikirim'}</p></div>
-        <button className="secondary" type="button" onClick={() => setDialog({ job: post })}>Email iklan</button>
+        <div className="account-actions">
+          <button className="secondary" type="button" onClick={() => setEditId(post.id)}>Detail dan edit</button>
+          <button className="secondary" type="button" onClick={() => setDialog({ job: post })}>Email iklan</button>
+        </div>
       </li>)}
     </ul>}
     {dialog && <PostingDialog categories={categories} initialJob={dialog.job} configured={data?.items?.mailEnabled}
       logoEnabled={data?.items?.logoEnabled}
       onChange={() => setRevision(value => value + 1)} onClose={() => setDialog(null)} />}
+    {notice && <p role="status">{notice}</p>}
+    {editId && <JobEditDialog id={editId} categories={categories} onClose={() => setEditId(null)} onSaved={() => {
+      setRevision(value => value + 1);
+      setNotice('Perubahan lowongan disimpan.');
+    }} />}
   </section>;
 }

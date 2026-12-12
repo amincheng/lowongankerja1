@@ -3,27 +3,10 @@ import { pool } from '../../database/pool.js';
 import { companyPermissions, positiveId, validPermissions } from '../access/policy.js';
 import { employerCompanies } from './queries.js';
 import { listLocations, saveLocation } from './locations.js';
-import { validEmployerType } from './profile.js';
+import { companyValues } from './profile.js';
 import { companyLogoBody, companyLogoUrl, uploadCompanyLogo } from '../storage/company-logo.js';
 
 export const companies = Router();
-const companyFields = { name: 120, industry: 120, location: 100, website: 500, description: 2000 };
-
-function companyValues(data, nameRequired) {
-  const fields = Object.entries(companyFields);
-  if (data.employerType !== undefined && !validEmployerType(data.employerType)) {
-    return { error: 'Pilih jenis pemberi kerja yang valid.' };
-  }
-  if (fields.some(([key, limit]) => typeof data[key] !== 'string' || data[key].length > limit || data[key].includes('\0')) ||
-      (nameRequired && !data.name.trim())) {
-    return { error: nameRequired ? 'Isi nama perusahaan dan periksa kembali data lainnya.' : 'Periksa kembali data perusahaan.' };
-  }
-  const website = data.website.trim();
-  if (website && !['https:', 'http:'].includes(URL.parse(website)?.protocol)) {
-    return { error: 'Alamat situs perusahaan harus menggunakan HTTP atau HTTPS.' };
-  }
-  return { values: fields.map(([key]) => data[key].trim()), employerType: data.employerType };
-}
 
 companies.get('/', async (_req, res) => {
   res.json({ companies: await employerCompanies(res.locals.employerId) });

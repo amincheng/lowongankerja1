@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { requestJson } from '../../shared/http.js';
 import { useLocationList } from '../../shared/LocationRegion.jsx';
 
-const path = '/api/auth/profile/work-history';
 const blankEntry = { company: '', title: '', startMonth: '', endMonth: '', description: '', current: false };
 const monthFormat = new Intl.DateTimeFormat('id-ID', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 const prettyMonth = value => monthFormat.format(new Date(value + '-01T00:00:00Z'));
@@ -11,7 +10,7 @@ export function WorkPeriod({ entry }) {
   return <span>{prettyMonth(entry.startMonth)} – {entry.endMonth ? prettyMonth(entry.endMonth) : 'Sekarang'}</span>;
 }
 
-export default function WorkHistory() {
+export default function WorkHistory({ path }) {
   const [draft, setDraft] = useState(null);
   const [revision, setRevision] = useState(0);
   const [pending, setPending] = useState(false);

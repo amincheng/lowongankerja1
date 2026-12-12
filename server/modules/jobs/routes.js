@@ -8,7 +8,13 @@ import { companyLogoUrl } from '../storage/company-logo.js';
 
 export const jobs = Router();
 
-const publicJobQuery = `SELECT jobs.id, jobs.slug, title, COALESCE(NULLIF(companies.name, ''), jobs.company) AS company,
+const publicJobQuery = (includeContent = false) => `SELECT ${includeContent ? `jobs.content_blocks AS "contentBlocks",
+       array_remove(ARRAY[subcategories.name], NULL) || ARRAY(
+         SELECT extra_category.name FROM job_additional_subcategories AS extra
+         JOIN subcategories AS extra_category ON extra_category.id = extra.subcategory_id
+         WHERE extra.job_id = jobs.id ORDER BY extra.position
+       ) AS subcategories,` : ''}
+       jobs.id, jobs.slug, title, COALESCE(NULLIF(companies.name, ''), jobs.company) AS company,
        jobs.location, jobs.category, subcategories.name AS subcategory, ${companyLogoUrl} AS "logoUrl",
        employment_type, arrangement, salary, jobs.description, logo, color, posted_at, jobs.employer_id IS NULL AS demo,
        COALESCE(jobs.premium_until > now(), false) AS premium,
@@ -100,7 +106,7 @@ async function findPublicJob(reference) {
   const id = code && positiveId(code[1]);
   if (!id) return null;
   const { rows: [row] } = await pool.query(
-    `${publicJobQuery} WHERE jobs.id = $1 AND ${publicListing}`, [id]
+    `${publicJobQuery(true)} WHERE jobs.id = $1 AND ${publicListing}`, [id]
   );
   return row ? publicJob(row) : null;
 }
@@ -153,12 +159,16 @@ jobs.get('/', async (req, res) => {
        UNION
        SELECT job_id FROM job_locations JOIN group_cities USING (country_code, province_code, city_code)
      )
-     ${publicJobQuery}
+     ${publicJobQuery()}
      LEFT JOIN group_jobs ON group_jobs.job_id = jobs.id
      WHERE ${publicListing}
-       AND strpos(lower(concat_ws(' ', title, COALESCE(NULLIF(companies.name, ''), jobs.company), jobs.category, subcategories.name)), lower($1)) > 0
+       AND (strpos(lower(concat_ws(' ', title, COALESCE(NULLIF(companies.name, ''), jobs.company), jobs.category, subcategories.name)), lower($1)) > 0
+         OR EXISTS (SELECT 1 FROM job_additional_subcategories AS extra
+           JOIN subcategories AS extra_category ON extra_category.id = extra.subcategory_id
+           WHERE extra.job_id = jobs.id AND strpos(lower(extra_category.name), lower($1)) > 0))
        AND ($2 = '' OR jobs.category = $2)
-       AND ($12::integer IS NULL OR jobs.subcategory_id = $12)
+       AND ($12::integer IS NULL OR jobs.subcategory_id = $12 OR EXISTS (
+         SELECT 1 FROM job_additional_subcategories AS extra WHERE extra.job_id = jobs.id AND extra.subcategory_id = $12))
        AND ($6 <> '' OR group_jobs.job_id IS NOT NULL OR strpos(lower(concat_ws(' ', jobs.location, arrangement)), lower($3)) > 0
          OR EXISTS (SELECT 1 FROM job_work_locations AS work JOIN job_work_location_tags AS tags ON tags.work_location_id = work.id
            WHERE work.job_id = jobs.id AND strpos(lower(tags.label), lower($3)) > 0))

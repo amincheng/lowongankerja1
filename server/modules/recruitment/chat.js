@@ -4,6 +4,7 @@ import { positiveId } from '../access/policy.js';
 import { requireSuperAdmin, sessionUser } from '../auth/routes.js';
 import { recruiterMembership, validDate, validId } from './rules.js';
 import { publicListing } from '../job-packages/credits.js';
+import { validPromotionCode } from '../promotions/routes.js';
 
 export const recruitment = Router();
 export const chatAdmin = Router();
@@ -12,6 +13,11 @@ const chatAccess = `($2 OR conversation.seeker_id = $1 OR EXISTS (
   SELECT FROM company_memberships AS membership WHERE membership.company_id = conversation.company_id
     AND membership.user_id = $1 AND ${recruiterMembership}
 ))`;
+const availableRecruiter = company => `EXISTS (
+  SELECT FROM company_memberships AS membership JOIN users AS recruiter ON recruiter.id = membership.user_id
+  WHERE membership.company_id = ${company} AND ${recruiterMembership}
+    AND recruiter.active AND recruiter.chat_suspended_at IS NULL
+)`;
 
 recruitment.use(async (req, res, next) => {
   const user = await sessionUser(req);
@@ -68,7 +74,19 @@ function readThread(admin) {
          WHERE ($4::integer IS NULL OR message.id < $4)
          ORDER BY message.id DESC LIMIT 51
        )
-       SELECT allowed.id, company, job, seeker, COALESCE((SELECT json_agg(page ORDER BY id DESC) FROM page), '[]') AS messages
+       SELECT allowed.id, company, job, seeker,
+         EXISTS (SELECT FROM users AS actor WHERE actor.id = $1 AND actor.active AND actor.chat_suspended_at IS NULL)
+         AND EXISTS (SELECT FROM users AS candidate WHERE candidate.id = allowed.seeker_id
+           AND candidate.active AND candidate.chat_suspended_at IS NULL)
+         AND ${availableRecruiter('allowed.company_id')} AS "canSend",
+         CASE WHEN $2 THEN COALESCE((
+           SELECT json_agg(json_build_object('id', participant.id, 'email', participant.email, 'role', participant.role,
+             'chatEnabled', participant.chat_suspended_at IS NULL) ORDER BY participant.email)
+           FROM users AS participant
+           WHERE participant.id IN (allowed.seeker_id, allowed.created_by)
+             OR EXISTS (SELECT 1 FROM recruitment_messages WHERE conversation_id = allowed.id AND sender_id = participant.id)
+         ), '[]') END AS participants,
+         COALESCE((SELECT json_agg(page ORDER BY id DESC) FROM page), '[]') AS messages
        FROM allowed`,
       [admin ? res.locals.adminId : res.locals.recruitmentUser.id, admin, thread, cursor]
     );
@@ -78,40 +96,41 @@ function readThread(admin) {
   };
 }
 
-const activeCompanyRecruiter = `EXISTS (
-  SELECT FROM company_memberships AS membership JOIN users ON users.id = membership.user_id AND users.active
-  WHERE membership.company_id = jobs.company_id AND ${recruiterMembership}
-)`;
-
 recruitment.get('/chat', listThreads(false));
 recruitment.get('/chat/:threadId', readThread(false));
 
 recruitment.post('/chat', async (req, res) => {
   const actor = res.locals.recruitmentUser;
-  const { jobSlug = '', companyId = null, seekerId = null } = req.body ?? {};
+  const { jobSlug = '', companyId = null, seekerId = null, promotionCode = null } = req.body ?? {};
   const seeker = actor.role === 'job_seeker';
   if (seeker ? typeof jobSlug !== 'string' || !jobSlug || jobSlug.length > 150 || jobSlug.includes('\0') :
-      !validId(companyId) || !validId(seekerId)) {
+      !validId(companyId) || (promotionCode === null ? !validId(seekerId) : seekerId !== null || !validPromotionCode(promotionCode))) {
     return res.status(400).json({ error: 'Pilih lowongan atau kandidat yang valid.' });
   }
   const query = seeker ? `
     SELECT jobs.company_id, $1::integer AS seeker_id, jobs.id AS job_id FROM jobs
-    WHERE jobs.slug = $2 AND jobs.chat_enabled AND ${publicListing} AND ${activeCompanyRecruiter}
+    WHERE jobs.slug = $2 AND jobs.chat_enabled AND ${publicListing} AND ${availableRecruiter('jobs.company_id')}
     FOR SHARE OF jobs
   ` : `
-    SELECT membership.company_id, profile.user_id AS seeker_id, NULL::integer AS job_id
+    SELECT membership.company_id, users.id AS seeker_id, NULL::integer AS job_id
     FROM company_memberships AS membership
-    JOIN job_seeker_profiles AS profile ON profile.user_id = $3 AND profile.discoverable
-    JOIN users ON users.id = profile.user_id AND users.active AND users.role = 'job_seeker'
+    JOIN users ON users.id = COALESCE($3::integer, (
+      SELECT user_id FROM candidate_promotions WHERE code = $4::uuid AND published_at IS NOT NULL
+    )) AND users.active AND users.role = 'job_seeker' AND users.chat_suspended_at IS NULL
     WHERE membership.user_id = $1 AND membership.company_id = $2 AND ${recruiterMembership}
+      AND ($4::uuid IS NOT NULL OR EXISTS (
+        SELECT 1 FROM job_seeker_profiles WHERE user_id = users.id AND discoverable
+      ))
   `;
   const { rows: [thread] } = await pool.query(
-    `WITH target AS (${query}), created AS (
+    `WITH sender AS (
+       SELECT id FROM users WHERE id = $1 AND active AND chat_suspended_at IS NULL FOR SHARE
+     ), target AS (${query}), created AS (
        INSERT INTO recruitment_conversations (company_id, seeker_id, job_id, created_by)
-       SELECT company_id, seeker_id, job_id, $1 FROM target ON CONFLICT DO NOTHING RETURNING id
+       SELECT company_id, seeker_id, job_id, sender.id FROM target CROSS JOIN sender ON CONFLICT DO NOTHING RETURNING id
      )
-     SELECT target.*, (SELECT id FROM created) AS id FROM target`,
-    seeker ? [actor.id, jobSlug] : [actor.id, companyId, seekerId]
+     SELECT target.*, (SELECT id FROM created) AS id FROM target CROSS JOIN sender`,
+    seeker ? [actor.id, jobSlug] : [actor.id, companyId, seekerId, promotionCode]
   );
   if (!thread) return res.status(403).json({ error: 'Chat belum tersedia untuk pilihan ini.' });
   if (thread.id) return res.status(201).json({ id: thread.id });
@@ -134,11 +153,11 @@ recruitment.post('/chat/:threadId/messages', async (req, res) => {
   const { rows: [result] } = await pool.query(
     `WITH allowed AS (
        SELECT conversation.id FROM recruitment_conversations AS conversation
-       JOIN users AS seeker ON seeker.id = conversation.seeker_id AND seeker.active
+       JOIN users AS seeker ON seeker.id = conversation.seeker_id AND seeker.active AND seeker.chat_suspended_at IS NULL
+       JOIN users AS sender ON sender.id = $1 AND sender.active AND sender.chat_suspended_at IS NULL
        WHERE conversation.id = $3 AND ${chatAccess}
-         AND EXISTS (SELECT FROM users WHERE id = $1 AND active)
-         AND EXISTS (SELECT FROM company_memberships AS membership JOIN users ON users.id = membership.user_id AND users.active
-           WHERE membership.company_id = conversation.company_id AND ${recruiterMembership})
+         AND ${availableRecruiter('conversation.company_id')}
+       FOR SHARE OF sender, seeker
      ), sent AS (
        INSERT INTO recruitment_messages (conversation_id, sender_id, body)
        SELECT id, $1, $4 FROM allowed RETURNING id
@@ -151,6 +170,22 @@ recruitment.post('/chat/:threadId/messages', async (req, res) => {
 
 chatAdmin.use(requireSuperAdmin);
 chatAdmin.get('/', listThreads(true));
+chatAdmin.get('/recent', async (_req, res) => {
+  const { rows } = await pool.query(
+    `SELECT conversation.id, companies.name AS company, candidate.email AS seeker,
+       creator.email AS initiator, reporter.email AS "lastSender", recent.body AS "lastMessage",
+       COALESCE(recent.created_at, conversation.created_at) AS "lastActivityAt"
+     FROM recruitment_conversations AS conversation JOIN companies ON companies.id = conversation.company_id
+     JOIN users AS candidate ON candidate.id = conversation.seeker_id
+     JOIN users AS creator ON creator.id = conversation.created_by
+     LEFT JOIN LATERAL (
+       SELECT body, created_at, sender_id FROM recruitment_messages WHERE conversation_id = conversation.id ORDER BY id DESC LIMIT 1
+     ) AS recent ON true
+     LEFT JOIN users AS reporter ON reporter.id = recent.sender_id
+     ORDER BY COALESCE(recent.created_at, conversation.created_at) DESC, conversation.id DESC LIMIT 10`
+  );
+  res.json({ threads: rows });
+});
 chatAdmin.get('/:threadId', readThread(true));
 
 chatAdmin.delete('/messages', async (req, res) => {

@@ -2,7 +2,7 @@ import { raw, Router } from 'express';
 import { readFile } from 'node:fs/promises';
 import { requireSuperAdmin } from '../auth/routes.js';
 import { checkStorage, getObject, putObject, sendObject, storageEnabled } from './r2.js';
-import { detectImage, imageTypes } from './image.js';
+import { detectImage, imageTypes, resizedImageType, shrinkImage } from './image.js';
 
 export const storageAdmin = Router();
 const key = 'site/logo';
@@ -41,10 +41,12 @@ storageAdmin.get('/', async (_req, res) => {
   res.json({ media, documents });
 });
 
-async function replaceLogo(res, data, contentType) {
+async function replaceLogo(res, data) {
   if (!storageEnabled('media')) return res.status(503).json({ error: 'Bucket media R2 belum dikonfigurasi.' });
+  const photo = await shrinkImage(data, { width: 920, height: 240 });
+  if (!photo) return res.status(400).json({ error: 'Logo tidak terbaca atau tidak dapat diperkecil hingga di bawah 100 KB.' });
   try {
-    await putObject('media', key, data, contentType);
+    await putObject('media', key, photo, resizedImageType);
   } catch (error) {
     console.error('Logo gagal disimpan ke R2.', error.name);
     return res.status(502).json({ error: 'Logo belum dapat disimpan ke R2. Periksa koneksi dan izin bucket.' });
@@ -55,9 +57,9 @@ async function replaceLogo(res, data, contentType) {
 storageAdmin.put('/logo', raw({ type: imageTypes, limit: '4mb' }), async (req, res) => {
   const type = detectImage(req.body);
   if (!type || !req.is(type)) return res.status(400).json({ error: 'Pilih gambar PNG, JPEG, atau WebP yang valid.' });
-  await replaceLogo(res, req.body, type);
+  await replaceLogo(res, req.body);
 });
 
 storageAdmin.post('/logo/shipped', async (_req, res) => {
-  await replaceLogo(res, await shippedLogo(), 'image/png');
+  await replaceLogo(res, await shippedLogo());
 });

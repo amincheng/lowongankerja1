@@ -1,13 +1,15 @@
 import { pool } from '../../database/pool.js';
 import { positiveId } from '../access/policy.js';
-import { isDistrictCode, regionCodes } from '../locations/tags.js';
+import { isDistrictCode, regionCodes, tagCoversRegion } from '../locations/tags.js';
 
 const locationColumns = `company_locations.id, label, address, company_locations.active,
   company_locations.country_code AS "countryCode", company_locations.province_code AS "provinceCode",
   company_locations.city_code AS "cityCode", provinces.name AS "provinceName", cities.name AS "cityName",
   company_locations.district_code AS "districtCode", districts.name AS "districtName",
   company_locations.type_code AS "typeCode", location_tag_types.name AS "typeName",
-  company_locations.master_tag_id AS "masterTagId", location_tags.active AS "masterTagActive"`;
+  company_locations.master_tag_id AS "masterTagId",
+  (location_tags.active AND ${tagCoversRegion('location_tags.id', 'company_locations.country_code',
+    'company_locations.province_code', 'company_locations.city_code', 'company_locations.district_code')}) AS "masterTagActive"`;
 
 async function readLocations(companyId, locationId = null) {
   const { rows } = await pool.query(
@@ -53,11 +55,12 @@ export async function saveLocation(req, res) {
          location_tags.type_code, location_tags.id AS master_tag_id
        FROM cities
        LEFT JOIN districts ON (districts.country_code, districts.province_code, districts.city_code, districts.code) = ($2, $3, $4, $5)
-       LEFT JOIN location_tags ON location_tags.id = $9 AND (location_tags.country_code, location_tags.province_code, location_tags.city_code) = ($2, $3, $4)
-         AND ($5::text IS NULL OR location_tags.district_code IS NULL OR location_tags.district_code = $5)
-         AND (location_tags.active OR EXISTS (
+       LEFT JOIN location_tags ON location_tags.id = $9 AND (
+         (location_tags.active AND ${tagCoversRegion('location_tags.id', '$2', '$3', '$4', '$5::text')}) OR EXISTS (
            SELECT 1 FROM company_locations AS previous WHERE previous.id = $8 AND previous.company_id = $1
              AND previous.master_tag_id = location_tags.id
+             AND (previous.country_code, previous.province_code, previous.city_code) = ($2, $3, $4)
+             AND previous.district_code IS NOT DISTINCT FROM $5
          ))
        WHERE (cities.country_code, cities.province_code, cities.code) = ($2, $3, $4)
          AND ($5 IS NULL OR districts.code IS NOT NULL)

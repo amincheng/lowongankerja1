@@ -6,3 +6,4 @@ PublicKey
 dist
 node_modules
 .deploy.lock
+.database-backups

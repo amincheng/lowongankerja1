@@ -3,6 +3,7 @@ import { pool } from '../../database/pool.js';
 import { positiveId } from '../access/policy.js';
 import { requireSuperAdmin } from '../auth/routes.js';
 import { validDate } from '../recruitment/rules.js';
+import { activatePremium, premiumRequestsAdmin, requestPremium, resolvePremiumRequest } from './premium-requests.js';
 import { canPublishForCompany, findUsage, listCreditOptions, readAvailableCredit, readChoice, readCreditHistory,
   recordUsage, validRequestKey, withCompanyCredits } from './credits.js';
 
@@ -15,6 +16,7 @@ const packageColumns = `code, name, kind, active, price_rupiah AS "price", listi
   premium_days AS "premiumDays", default_company_quota AS "defaultQuota"`;
 
 packageAdmin.use(requireSuperAdmin);
+packageAdmin.use('/premium-requests', premiumRequestsAdmin);
 
 packageAdmin.get('/catalog', async (_req, res) => {
   const { rows } = await pool.query('SELECT ' + packageColumns + ' FROM job_packages ORDER BY kind, name');
@@ -164,6 +166,7 @@ employerPackages.get('/companies/:companyId', async (req, res) => {
   res.json({ options, ...history });
 });
 
+employerPackages.post('/jobs/:jobId/premium-request', requestPremium);
 employerPackages.post('/jobs/:jobId', async (req, res) => {
   const jobId = positiveId(req.params.jobId);
   const { operation, packageChoice, requestKey = null } = req.body ?? {};
@@ -181,23 +184,21 @@ employerPackages.post('/jobs/:jobId', async (req, res) => {
     const credit = await readAvailableCredit(client, companyId, choice);
     if (!credit || (operation === 'premium' && credit.kind !== 'premium')) return { unavailable: true };
 
-    const { rows: [job] } = await client.query(
-      `UPDATE jobs SET listing_expires_at = CASE WHEN $2 = 'renew' THEN now() + make_interval(days => $3) ELSE listing_expires_at END,
-         premium_until = now() + make_interval(days => $4)
-       WHERE id = $1 AND CASE WHEN $2 = 'renew' THEN listing_expires_at <= now()
-         ELSE publication_status = 'active' AND (premium_until IS NULL OR premium_until <= now())
-           AND (listing_expires_at IS NULL OR listing_expires_at >= now() + make_interval(days => $4)) END
+    const job = operation === 'premium' ? await activatePremium(client, jobId, credit.premiumDays) : (await client.query(
+      `UPDATE jobs SET listing_expires_at = now() + make_interval(days => $2), premium_until = now() + make_interval(days => $3)
+       WHERE id = $1 AND deleted_at IS NULL AND listing_expires_at <= now()
        RETURNING id, slug, title, listing_expires_at AS "listingExpiresAt", premium_until AS "premiumUntil"`,
-      [jobId, operation, credit.listingDays, credit.premiumDays]
-    );
+      [jobId, credit.listingDays, credit.premiumDays]
+    )).rows[0];
     if (!job) return { stateError: true };
     await recordUsage(client, companyId, job.id, userId, credit, operation, requestKey);
+    if (credit.premiumDays) await resolvePremiumRequest(client, job.id, userId, 'approved');
     return { job };
   });
   if (!result.allowed) return res.status(404).json({ error: 'Lowongan tidak tersedia untuk akun ini.' });
   if (result.unavailable || result.conflict) return res.status(409).json({ error: 'Kuota paket tidak tersedia. Periksa paket perusahaan.' });
   if (result.stateError) return res.status(409).json({ error: operation === 'renew' ?
     'Perpanjangan tersedia setelah masa tayang habis.' :
-    'Premium hanya bisa digunakan pada iklan tayang dengan masa tayang yang cukup dan tanpa Premium yang masih aktif.' });
+    'Premium tersedia untuk iklan aktif atau terjadwal dengan masa tayang yang cukup dan tanpa Premium yang masih aktif.' });
   res.json({ job: result.job });
 });

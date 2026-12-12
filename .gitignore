@@ -4,3 +4,4 @@ dist/
 /PublicKey/
 .DS_Store
 /.deploy.lock
+/.database-backups/

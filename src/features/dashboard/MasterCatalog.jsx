@@ -7,6 +7,7 @@ const base = '/api/auth/admin/master';
 const directory = {
   categories: { title: 'Kategori lowongan', item: 'kategori', path: base + '/categories', key: 'slug' },
   subcategories: { title: 'Subkategori lowongan', item: 'subkategori', path: base + '/subcategories', key: 'id' },
+  'employment-types': { title: 'Tipe kerja', item: 'tipe kerja', path: base + '/employment-types', key: 'name', remote: true, nameLimit: 80 },
   skills: { title: 'Master skill', item: 'skill', path: base + '/skills', key: 'id', hasGroup: true, remote: true },
   'article-categories': { title: 'Kategori artikel', item: 'kategori artikel', path: base + '/article-categories',
     key: 'code', hasOrder: true, remote: true },
@@ -16,10 +17,10 @@ const directory = {
 const emptyFields = { name: '', group: '', code: '', sortOrder: '100' };
 const size = 20;
 
-export default function MasterCatalog({ kind, categories, onCatalogChanged }) {
+export default function MasterCatalog({ kind, categories, onCatalogChanged, showAllSubcategories = false }) {
   const config = directory[kind];
   const [revision, setRevision] = useState(0);
-  const [parentSlug, setParentSlug] = useState('');
+  const [parentSlug, setParentSlug] = useState(showAllSubcategories ? '*' : '');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState(null);
@@ -27,11 +28,13 @@ export default function MasterCatalog({ kind, categories, onCatalogChanged }) {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
-  const parent = categories.find(item => item.slug === parentSlug) ?? categories[0];
+  const parent = parentSlug === '*' ? null : categories.find(item => item.slug === parentSlug) ?? categories[0];
   const remote = useLocationList(config.remote ? config.path + '?revision=' + revision : '', 'items');
-  const items = kind === 'categories' ? categories : kind === 'subcategories' ? parent?.subcategories ?? [] : remote?.items ?? [];
+  const items = kind === 'categories' ? categories : kind === 'subcategories'
+    ? parent?.subcategories ?? categories.flatMap(category => category.subcategories.map(item => ({ ...item, parentName: category.name })))
+    : remote?.items ?? [];
   const term = query.trim().toLowerCase();
-  const matching = items.filter(item => [item.name, item.group, item.slug, item.code].some(value => value?.toLowerCase().includes(term)));
+  const matching = items.filter(item => [item.name, item.group, item.parentName, item.slug, item.code].some(value => value?.toLowerCase().includes(term)));
   const pages = Math.max(1, Math.ceil(matching.length / size));
   const selectedPage = Math.min(page, pages);
   const creating = editing === 'new';
@@ -72,7 +75,7 @@ export default function MasterCatalog({ kind, categories, onCatalogChanged }) {
   return <section className="dashboard-panel">
     <h2>{config.title}</h2>
     {kind === 'subcategories' && <label className="master-filter">Kategori induk
-      <select value={parent?.slug ?? ''} disabled={!categories.length || pending} onChange={event => {
+      <select value={parent?.slug ?? (parentSlug === '*' ? '*' : '')} disabled={!categories.length || pending} onChange={event => {
         setParentSlug(event.target.value);
         setEditing(null);
         setPage(1);
@@ -80,6 +83,7 @@ export default function MasterCatalog({ kind, categories, onCatalogChanged }) {
         setMessage('');
       }}>
         {!categories.length && <option value="">Belum ada kategori lowongan</option>}
+        {categories.length > 0 && <option value="*">Semua kategori</option>}
         {categories.map(item => <option key={item.slug} value={item.slug}>{item.name}</option>)}
       </select>
     </label>}
@@ -98,7 +102,7 @@ export default function MasterCatalog({ kind, categories, onCatalogChanged }) {
     }}>
       <h3>{creating ? 'Tambah ' : 'Edit '}{config.item}</h3>
       <div className="form-columns">
-        <label>Nama {config.item}<input autoFocus required maxLength={120} value={fields.name} disabled={pending}
+        <label>Nama {config.item}<input autoFocus required maxLength={config.nameLimit ?? 120} value={fields.name} disabled={pending}
           onChange={event => setFields({ ...fields, name: event.target.value })} /></label>
         {config.hasGroup && <label>Kelompok skill<input required maxLength={120} value={fields.group} disabled={pending}
           list="master-skill-groups" onChange={event => setFields({ ...fields, group: event.target.value })} />
@@ -122,6 +126,7 @@ export default function MasterCatalog({ kind, categories, onCatalogChanged }) {
           {matching.slice((selectedPage - 1) * size, selectedPage * size).map(item => <li key={item[config.key]}>
             <div><strong>{item.name || item.code}</strong>
               {item.group && <p>{item.group}</p>}
+              {item.parentName && <p>{item.parentName}</p>}
               {item.code && <p>{item.code} · Urutan {item.sortOrder}</p>}
             </div>
             <div className="account-actions">

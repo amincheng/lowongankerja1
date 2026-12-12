@@ -12,9 +12,19 @@ export function SelectOptions({ labels, empty }) {
   </>;
 }
 
-export function RecruitmentFields({ catalog, skillIds, onSkillsChange }) {
-  const [whatsapp, setWhatsapp] = useState(false);
-  const [email, setEmail] = useState(false);
+export function recruitmentFormValues(fields, skillIds) {
+  const number = value => value === '' || value === undefined ? null : Number(value);
+  return {
+    systemApply: fields.systemApply === 'on', chatEnabled: fields.chatEnabled === 'on',
+    whatsapp: fields.whatsapp?.trim() ?? '', applicationEmail: fields.applicationEmail?.trim() ?? '',
+    gender: fields.gender || null, education: number(fields.education), minAge: number(fields.minAge),
+    maxAge: number(fields.maxAge), experience: number(fields.experience), skillIds
+  };
+}
+
+export function RecruitmentFields({ catalog, skillIds, onSkillsChange, initial }) {
+  const [whatsapp, setWhatsapp] = useState(Boolean(initial?.whatsapp));
+  const [email, setEmail] = useState(Boolean(initial?.applicationEmail));
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState('');
   const choices = catalog.filter(skill => !skillIds.includes(skill.id) &&
@@ -23,23 +33,23 @@ export function RecruitmentFields({ catalog, skillIds, onSkillsChange }) {
   return <>
     <fieldset className="profile-fields">
       <legend>Cara melamar dan menghubungi</legend>
-      <label className="recruitment-checkbox"><input type="checkbox" name="systemApply" defaultChecked /> Lamar lewat LowonganKerja1</label>
-      <label className="recruitment-checkbox"><input type="checkbox" name="chatEnabled" /> Izinkan chat lewat LowonganKerja1</label>
+      <label className="recruitment-checkbox"><input type="checkbox" name="systemApply" defaultChecked={initial?.systemApply ?? true} /> Lamar lewat LowonganKerja1</label>
+      <label className="recruitment-checkbox"><input type="checkbox" name="chatEnabled" defaultChecked={initial?.chatEnabled ?? false} /> Izinkan chat lewat LowonganKerja1</label>
       <label className="recruitment-checkbox"><input type="checkbox" checked={whatsapp} onChange={event => setWhatsapp(event.target.checked)} /> Izinkan WhatsApp</label>
       {whatsapp && <label>Nomor WhatsApp (contoh 6281234567890)
-        <input name="whatsapp" type="tel" pattern="[1-9][0-9]{7,14}" maxLength={15} required />
+        <input name="whatsapp" type="tel" pattern="[1-9][0-9]{7,14}" maxLength={15} defaultValue={initial?.whatsapp} required />
       </label>}
       <label className="recruitment-checkbox"><input type="checkbox" checked={email} onChange={event => setEmail(event.target.checked)} /> Terima lamaran melalui email</label>
-      {email && <label>Email tujuan<input name="applicationEmail" type="email" maxLength={254} required /></label>}
+      {email && <label>Email tujuan<input name="applicationEmail" type="email" maxLength={254} defaultValue={initial?.applicationEmail} required /></label>}
     </fieldset>
     <fieldset className="profile-fields">
       <legend>Persyaratan kandidat (opsional)</legend>
       <div className="form-columns">
-        <label>Jenis kelamin<select name="gender"><SelectOptions labels={genderLabels} empty="Semua" /></select></label>
-        <label>Pendidikan minimum<select name="education"><SelectOptions labels={educationLabels} empty="Semua" /></select></label>
-        <label>Usia minimum<input name="minAge" type="number" min={15} max={100} /></label>
-        <label>Usia maksimum<input name="maxAge" type="number" min={15} max={100} /></label>
-        <label>Pengalaman kerja minimum (bulan)<input name="experience" type="number" min={0} max={960} /></label>
+        <label>Jenis kelamin<select name="gender" defaultValue={initial?.gender ?? ''}><SelectOptions labels={genderLabels} empty="Semua" /></select></label>
+        <label>Pendidikan minimum<select name="education" defaultValue={initial?.education ?? ''}><SelectOptions labels={educationLabels} empty="Semua" /></select></label>
+        <label>Usia minimum<input name="minAge" type="number" min={15} max={100} defaultValue={initial?.minAge} /></label>
+        <label>Usia maksimum<input name="maxAge" type="number" min={15} max={100} defaultValue={initial?.maxAge} /></label>
+        <label>Pengalaman kerja minimum (bulan)<input name="experience" type="number" min={0} max={960} defaultValue={initial?.experience} /></label>
       </div>
       <label>Cari skill wajib<input type="search" value={query} onChange={event => {
         setQuery(event.target.value);

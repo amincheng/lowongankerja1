@@ -2,10 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { requestJson } from '../../shared/http.js';
 import { roleLabels } from '../../shared/roles.js';
 
-export default function AdminAccounts({ onChat, accountsRevision, onAccountUpdated }) {
+export default function AdminAccounts({ onChat, accountsRevision, onAccountUpdated, initialRole = '' }) {
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
-  const [role, setRole] = useState('');
+  const [role, setRole] = useState(initialRole);
   const [cursor, setCursor] = useState(null);
   const [data, setData] = useState(null);
   const [selected, setSelected] = useState([]);
@@ -36,6 +36,30 @@ export default function AdminAccounts({ onChat, accountsRevision, onAccountUpdat
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ active: !user.active })
       });
       setMessage(user.active ? 'Akun dinonaktifkan.' : 'Akun diaktifkan.');
+      setRevision(value => value + 1);
+      onAccountUpdated?.();
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function changeAccount(user, deleting) {
+    if (deleting && !window.confirm('Hapus akun ' + user.email + '? Akses berhenti dan riwayat tetap tersimpan.')) return;
+    setPending(true);
+    setError('');
+    setMessage('');
+    try {
+      const url = '/api/auth/admin/access/users/' + user.id;
+      await (deleting ? requestJson(url, { method: 'DELETE' }) : requestJson(url + '/chat-status', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: !user.chatEnabled })
+      }));
+      if (deleting) {
+        setSelected(previous => previous.filter(item => item.id !== user.id));
+        setCursor(null);
+      }
+      setMessage(deleting ? 'Akun dihapus dari daftar pengguna.' : user.chatEnabled ? 'Chat dinonaktifkan.' : 'Chat diaktifkan kembali.');
       setRevision(value => value + 1);
       onAccountUpdated?.();
     } catch (error) {
@@ -91,10 +115,17 @@ export default function AdminAccounts({ onChat, accountsRevision, onAccountUpdat
               previous.filter(item => item.id !== user.id));
           }} /></td>
         <th scope="row">{user.email}</th><td>{roleLabels[user.role]}</td>
-        <td>{user.activationPending ? 'Menunggu aktivasi' : user.active ? 'Aktif' : 'Nonaktif'}</td>
-        <td><button className="secondary" disabled={pending || (user.isSelf && user.active)} onClick={() => changeStatus(user)}>
-          {user.active ? 'Nonaktifkan' : 'Aktifkan'}
-        </button></td>
+        <td>{user.activationPending ? 'Menunggu aktivasi' : user.active ? 'Aktif' : 'Nonaktif'}
+          {user.chatEnabled === false && <span>Chat nonaktif</span>}</td>
+        <td><div className="account-actions">
+          <button className="secondary" type="button" disabled={pending || (user.isSelf && user.active)} onClick={() => changeStatus(user)}>
+            {user.active ? 'Nonaktifkan akun' : 'Aktifkan akun'}
+          </button>
+          {['employer', 'job_seeker'].includes(user.role) && <button className="secondary" type="button" disabled={pending}
+            onClick={() => changeAccount(user, false)}>{user.chatEnabled ? 'Matikan chat' : 'Aktifkan chat'}</button>}
+          {user.role !== 'super_admin' && <button className="secondary master-delete" type="button" disabled={pending}
+            onClick={() => changeAccount(user, true)}>Hapus akun</button>}
+        </div></td>
       </tr>)}</tbody>
     </table></div> : data && <p>Tidak ada akun yang cocok.</p>}
     <div className="account-actions">

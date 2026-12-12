@@ -14,7 +14,9 @@ async function readJson(response) {
   return data;
 }
 
-export default function ProfileDialog({ onClose }) {
+export default function ProfileDialog({ onClose, adminUser, onSaved }) {
+  const endpoint = adminUser ? '/api/auth/admin/people/seekers/' + adminUser.id + '/profile' : '/api/auth/profile';
+  const catalogEndpoint = adminUser ? '/api/auth/admin/people/skills' : endpoint + '/catalog';
   const dialog = useRef(null);
   const [profile, setProfile] = useState(null);
   const [catalog, setCatalog] = useState([]);
@@ -29,8 +31,8 @@ export default function ProfileDialog({ onClose }) {
     const controller = new AbortController();
     const { signal } = controller;
     Promise.all([
-      fetch('/api/auth/profile', { signal }).then(readJson),
-      fetch('/api/auth/profile/catalog', { signal }).then(readJson)
+      fetch(endpoint, { signal }).then(readJson),
+      fetch(catalogEndpoint, { signal }).then(readJson)
     ]).then(([data, skills]) => {
       setCatalog(skills);
       setProfile({
@@ -43,7 +45,7 @@ export default function ProfileDialog({ onClose }) {
       if (!signal.aborted) setError(error instanceof TypeError ? 'Koneksi gagal. Buka kembali profil untuk mencoba lagi.' : error.message);
     });
     return () => controller.abort();
-  }, []);
+  }, [endpoint, catalogEndpoint]);
 
   const skillById = new Map(catalog.map(skill => [skill.id, skill]));
   const added = new Set(profile?.skills.map(skill => skill.skillId));
@@ -97,7 +99,7 @@ export default function ProfileDialog({ onClose }) {
     }));
 
     try {
-      const response = await fetch('/api/auth/profile', {
+      const response = await fetch(endpoint, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...profile, skills, birthday: profile.birthday || null, gender: profile.gender || null,
@@ -106,6 +108,7 @@ export default function ProfileDialog({ onClose }) {
       });
       setStatus((await readJson(response)).message);
       setProfile(previous => ({ ...previous, hasProfile: true }));
+      onSaved?.();
     } catch (error) {
       setError(error instanceof TypeError ? 'Koneksi gagal. Coba simpan lagi.' : error.message);
     } finally {
@@ -120,6 +123,7 @@ export default function ProfileDialog({ onClose }) {
         <button className="save-icon" type="button" onClick={() => dialog.current.close()} aria-label="Tutup profil"><X size={20} /></button>
       </div>
       <h2 id="profile-title">Data diri &amp; skill</h2>
+      {adminUser && <p>{adminUser.email}</p>}
       {!profile && (error ? <p role="alert">{error}</p> : <p role="status">Memuat profil…</p>)}
       {profile && (
         <form className="application account-form" onSubmit={save}>
@@ -145,11 +149,11 @@ export default function ProfileDialog({ onClose }) {
                 value={profile.experienceMonths ?? ''} onChange={changeField} /></label>
             </div>
             <label className="recruitment-checkbox"><input name="discoverable" type="checkbox"
-              checked={profile.discoverable ?? false} onChange={changeField} /> Tampilkan profil profesional saya kepada perekrut yang berwenang</label>
-            <p>Jika dipilih, perekrut dapat menemukan nama, domisili, ringkasan, dan skill Anda, lalu mengirim chat.</p>
+              checked={profile.discoverable ?? false} disabled={Boolean(adminUser)} onChange={changeField} /> Tampilkan profil profesional kepada perekrut yang berwenang</label>
+            {!adminUser && <p>Jika dipilih, perekrut dapat menemukan nama, domisili, ringkasan, dan skill Anda, lalu mengirim chat.</p>}
             <label className="recruitment-checkbox"><input name="shareWorkHistory" type="checkbox"
-              checked={profile.shareWorkHistory ?? false} onChange={changeField} />
-              Bagikan riwayat kerja, pendidikan, dan total pengalaman kepada perekrut yang menemukan profil saya</label>
+              checked={profile.shareWorkHistory ?? false} disabled={Boolean(adminUser)} onChange={changeField} />
+              Bagikan riwayat kerja, pendidikan, dan total pengalaman kepada perekrut</label>
           </fieldset>
           <fieldset className="profile-fields" disabled={saving}>
             <legend>Skill dan pengalaman</legend>
@@ -189,8 +193,8 @@ export default function ProfileDialog({ onClose }) {
           <button className="primary" type="submit" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan profil'}</button>
         </form>
       )}
-      {profile && (profile.hasProfile ? <WorkHistory /> : <p>Simpan data diri untuk mulai menambahkan riwayat kerja.</p>)}
-      {profile?.hasProfile && <CandidateCvUpload />}
+      {profile && (profile.hasProfile ? <WorkHistory path={endpoint + '/work-history'} /> : <p>Simpan data diri untuk mulai menambahkan riwayat kerja.</p>)}
+      {profile?.hasProfile && !adminUser && <CandidateCvUpload />}
     </dialog>
   );
 }

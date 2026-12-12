@@ -1,13 +1,13 @@
 import { Router } from 'express';
 import { pool } from '../../database/pool.js';
-import { positiveId } from '../access/policy.js';
 import { requireSuperAdmin } from '../auth/routes.js';
 import { regionGroups } from './region-groups.js';
-import { isDistrictCode, listTags, regionCodes } from './tags.js';
+import { adminTags, mountCityTagRoutes } from './admin-tags.js';
 
 export const locationAdmin = Router();
 locationAdmin.use(requireSuperAdmin);
 locationAdmin.use('/groups', regionGroups);
+locationAdmin.use('/tags', adminTags);
 
 const validName = name => typeof name === 'string' && name.trim() && name.length <= 120 && !name.includes('\0');
 const validCode = (code, pattern) => typeof code === 'string' && pattern.test(code);
@@ -121,45 +121,4 @@ saveRegion({
   remove: 'DELETE FROM location_tag_types WHERE code = $1 RETURNING code'
 });
 
-const cityPath = cityRegionPath + '/tags';
-locationAdmin.get(cityPath, async (req, res) => {
-  const { countryCode, provinceCode, cityCode } = req.params;
-  if (!regionCodes(countryCode, provinceCode, cityCode)) return res.status(400).json({ error: 'Kode wilayah tidak valid.' });
-  res.json({ tags: await listTags(countryCode, provinceCode, cityCode, true) });
-});
-
-async function saveTag(req, res) {
-  const { countryCode, provinceCode, cityCode } = req.params;
-  const { name, typeCode, active = true, districtCode = null } = req.body ?? {};
-  const creating = req.method === 'POST';
-  const id = creating ? null : positiveId(req.params.id);
-  if (!regionCodes(countryCode, provinceCode, cityCode) || !validName(name) ||
-      !validCode(typeCode, tagTypePattern) || typeof active !== 'boolean' || (!creating && !id) ||
-      (districtCode !== null && districtCode !== '' && !isDistrictCode(districtCode))) {
-    return res.status(400).json({ error: 'Periksa nama, jenis, dan status tag.' });
-  }
-  try {
-    const { rows: [tag] } = await pool.query(creating
-      ? `INSERT INTO location_tags (country_code, province_code, city_code, name, type_code, active, district_code)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, name, type_code AS "typeCode", active`
-      : `UPDATE location_tags SET name = $4, type_code = $5, active = $6, district_code = $7
-         WHERE country_code = $1 AND province_code = $2 AND city_code = $3 AND id = $8
-         RETURNING id, name, type_code AS "typeCode", active`,
-    [countryCode, provinceCode, cityCode, name.trim(), typeCode, active, districtCode || null, ...(creating ? [] : [id])]);
-    if (!tag) return res.status(404).json({ error: 'Tag lokasi tidak ditemukan.' });
-    res.status(creating ? 201 : 200).json({ tag });
-  } catch (error) {
-    if (error.code === '23505') return res.status(409).json({ error: 'Tag dengan nama dan jenis itu sudah ada di kabupaten/kota ini.' });
-    if (error.code === '23503') return res.status(400).json({ error: 'Kabupaten/kota, kecamatan, atau jenis tag tidak ditemukan.' });
-    throw error;
-  }
-}
-locationAdmin.post(cityPath, saveTag);
-locationAdmin.put(cityPath + '/:id', saveTag);
-locationAdmin.delete(cityPath + '/:id', async (req, res) => {
-  const { countryCode, provinceCode, cityCode } = req.params;
-  const id = positiveId(req.params.id);
-  if (!id || !regionCodes(countryCode, provinceCode, cityCode)) return res.status(400).json({ error: 'Tag lokasi tidak valid.' });
-  await removeRecord(res, 'DELETE FROM location_tags WHERE country_code = $1 AND province_code = $2 AND city_code = $3 AND id = $4 RETURNING id',
-    [countryCode, provinceCode, cityCode, id]);
-});
+mountCityTagRoutes(locationAdmin, cityRegionPath + '/tags');

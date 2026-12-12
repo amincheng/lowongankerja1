@@ -18,6 +18,8 @@ export const supportPermissions = [
   ['view_companies', 'Lihat ringkasan profil perusahaan'],
   ['view_memberships', 'Lihat ringkasan status keanggotaan'],
   ['manage_job_publication', 'Moderasi tayang lowongan'],
+  ['edit_job_listings', 'Lihat dan edit isi serta jadwal lowongan'],
+  ['delete_job_listings', 'Hapus lowongan dari situs'],
   ['activate_users', 'Aktifkan akun pendaftar'],
   ['post_employer_jobs', 'Posting lowongan dan kirim email atas nama perusahaan']
 ];

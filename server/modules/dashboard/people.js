@@ -1,0 +1,106 @@
+import { Router } from 'express';
+import { pool } from '../../database/pool.js';
+import { positiveId } from '../access/policy.js';
+import { requireSuperAdmin } from '../auth/routes.js';
+import { companyValues } from '../companies/profile.js';
+import { listLocations, saveLocation } from '../companies/locations.js';
+import { companyLogoUrl } from '../storage/company-logo.js';
+import { profileCatalog, readProfile, saveProfile } from '../job-seekers/routes.js';
+import { workHistory } from '../job-seekers/work-history.js';
+
+export const adminPeople = Router();
+adminPeople.use(requireSuperAdmin);
+
+function listPeople(role) {
+  return async (req, res) => {
+    const { q = '', before = '' } = req.query;
+    const cursor = before === '' ? null : positiveId(before);
+    if (typeof q !== 'string' || q.length > 120 || q.includes('\0') || (before && !cursor)) {
+      return res.status(400).json({ error: 'Filter akun tidak valid.' });
+    }
+    const { rows } = await pool.query(
+      `SELECT users.id, email, active, activation_pending AS "activationPending", profile.full_name AS "fullName",
+         businesses.names AS "companyNames"
+       FROM users LEFT JOIN job_seeker_profiles AS profile ON profile.user_id = users.id AND $1 = 'job_seeker'
+       LEFT JOIN LATERAL (
+         SELECT string_agg(companies.name, ', ' ORDER BY companies.name) AS names
+         FROM company_memberships JOIN companies ON companies.id = company_id WHERE user_id = users.id
+       ) AS businesses ON $1 = 'employer'
+       WHERE users.archived_at IS NULL AND users.role = $1 AND ($3::integer IS NULL OR users.id < $3)
+         AND strpos(lower(concat_ws(' ', email, profile.full_name, businesses.names)), lower($2)) > 0
+       ORDER BY users.id DESC LIMIT 26`, [role, q.trim(), cursor]
+    );
+    res.json({ users: rows.slice(0, 25), next: rows.length > 25 ? rows[24].id : null });
+  };
+}
+
+adminPeople.get('/employers', listPeople('employer'));
+adminPeople.get('/seekers', listPeople('job_seeker'));
+adminPeople.get('/skills', profileCatalog);
+
+function loadAccount(role) {
+  return async (req, res, next) => {
+    const id = positiveId(req.params.userId);
+    const { rows: [account] } = await pool.query(
+      'SELECT id, email, active, activation_pending AS "activationPending" FROM users WHERE id = $1 AND role = $2 AND archived_at IS NULL', [id, role]
+    );
+    if (!account) return res.status(404).json({ error: 'Akun tidak ditemukan.' });
+    res.locals.account = account;
+    res.locals.userId = account.id;
+    res.locals.adminProfile = true;
+    next();
+  };
+}
+
+adminPeople.use('/seekers/:userId', loadAccount('job_seeker'));
+adminPeople.get('/seekers/:userId/profile', readProfile);
+adminPeople.put('/seekers/:userId/profile', saveProfile);
+adminPeople.use('/seekers/:userId/profile/work-history', workHistory);
+
+adminPeople.get('/employers/:userId', loadAccount('employer'), async (_req, res) => {
+  const { rows: companies } = await pool.query(
+    `SELECT companies.id, name, industry, employer_type AS "employerType", membership.role, membership.status
+     FROM company_memberships AS membership JOIN companies ON companies.id = membership.company_id
+     WHERE membership.user_id = $1 ORDER BY name, companies.id`, [res.locals.userId]
+  );
+  res.json({ account: res.locals.account, companies });
+});
+
+adminPeople.use('/companies/:companyId', async (req, res, next) => {
+  const id = positiveId(req.params.companyId);
+  const { rows: [company] } = await pool.query(
+    `SELECT id, name, industry, location, website, description, employer_type AS "employerType", ${companyLogoUrl} AS "logoUrl"
+     FROM companies WHERE id = $1`, [id]
+  );
+  if (!company) return res.status(404).json({ error: 'Profil pemberi kerja tidak ditemukan.' });
+  res.locals.company = company;
+  next();
+});
+
+adminPeople.get('/companies/:companyId', async (_req, res) => {
+  const company = res.locals.company;
+  const { rows: members } = await pool.query(
+    `SELECT users.id, users.email, membership.role, membership.status
+     FROM company_memberships AS membership JOIN users ON users.id = membership.user_id
+     WHERE membership.company_id = $1 ORDER BY membership.role DESC, users.email`, [company.id]
+  );
+  res.json({ company, members });
+});
+
+adminPeople.put('/companies/:companyId', async (req, res) => {
+  const { error, values, employerType } = companyValues(req.body ?? {}, true, 3000);
+  if (error) return res.status(400).json({ error });
+  const { rows: [company] } = await pool.query(
+    `UPDATE companies SET name = $2, industry = $3, location = $4, website = $5, description = $6,
+       employer_type = COALESCE($7, employer_type)
+     WHERE id = $1
+     RETURNING id, name, industry, location, website, description, employer_type AS "employerType", ${companyLogoUrl} AS "logoUrl"`,
+    [res.locals.company.id, ...values, employerType ?? null]
+  );
+  if (!company) return res.status(404).json({ error: 'Profil pemberi kerja tidak ditemukan.' });
+  res.json({ company });
+});
+
+adminPeople.get('/companies/:companyId/locations', listLocations);
+adminPeople.post('/companies/:companyId/locations', saveLocation);
+adminPeople.put('/companies/:companyId/locations/:locationId', saveLocation);

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { MapPin, Plus } from 'lucide-react';
 import { requestJson } from '../../shared/http.js';
-import LocationRegion, { cityPath, emptyRegion, useLocationList } from '../../shared/LocationRegion.jsx';
+import LocationRegion, { cityPath, emptyRegion, tagMatchesDistrict, useLocationList } from '../../shared/LocationRegion.jsx';
 
 const emptyLocation = { ...emptyRegion, masterTagId: null, address: '', active: true };
 
@@ -11,8 +11,7 @@ function LocationEditor({ endpoint, initial, onSave, onCancel }) {
   const [pending, setPending] = useState(false);
   const path = cityPath(location);
   const tagList = useLocationList(path && path + '/tags', 'tags');
-  const available = (tagList?.items ?? []).filter(tag => !location.districtCode ||
-    !tag.districtCode || tag.districtCode === location.districtCode);
+  const available = (tagList?.items ?? []).filter(tag => tagMatchesDistrict(tag, location.districtCode));
 
   function change(values) {
     setError('');
@@ -65,12 +64,11 @@ function LocationEditor({ endpoint, initial, onSave, onCancel }) {
   </form>;
 }
 
-export default function CompanyLocations({ companyId, readOnly, onUpdated }) {
+export default function CompanyLocations({ endpoint, readOnly, onUpdated }) {
   const [locations, setLocations] = useState(null);
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
-  const endpoint = '/api/auth/employer/companies/' + companyId + '/locations';
 
   useEffect(() => {
     const controller = new AbortController();

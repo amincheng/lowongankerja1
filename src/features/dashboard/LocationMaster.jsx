@@ -44,10 +44,10 @@ function MasterPicker({ label, selection, data, onSelect, onAdd, onEdit, onDelet
   </section>;
 }
 
-function MasterEditor({ editor, types, districts, onSaved, onClose }) {
+function MasterEditor({ editor, onSaved, onClose }) {
   const { kind, label, path, item } = editor;
   const [values, setValues] = useState(item ?? {
-    code: '', name: '', alpha3: '', kind: '', typeCode: '', active: true, districtCode: editor.initialDistrict
+    code: '', name: '', alpha3: '', kind: ''
   });
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -66,7 +66,7 @@ function MasterEditor({ editor, types, districts, onSaved, onClose }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(values)
       });
-      onSaved(kind, response.region ?? response.tag);
+      onSaved(kind, response.region);
     } catch (error) {
       setError(error.message);
     } finally {
@@ -76,9 +76,9 @@ function MasterEditor({ editor, types, districts, onSaved, onClose }) {
 
   return <form className="application company-location-editor" onSubmit={save}>
     <h3>{item ? 'Edit ' : 'Tambah '}{label.toLowerCase()}</h3>
-    {kind !== 'tag' && <label>Kode {label.toLowerCase()}<input value={values.code}
+    <label>Kode {label.toLowerCase()}<input value={values.code}
       maxLength={kind === 'country' ? 2 : 30} onChange={event => change('code', event.target.value.toUpperCase())}
-      required readOnly={Boolean(item)} /></label>}
+      required readOnly={Boolean(item)} /></label>
     <label>Nama {label.toLowerCase()}<input value={values.name} maxLength={120} required
       onChange={event => change('name', event.target.value)} /></label>
     {kind === 'country' && <label>Kode negara tiga huruf<input value={values.alpha3} maxLength={3} required
@@ -87,18 +87,6 @@ function MasterEditor({ editor, types, districts, onSaved, onClose }) {
       <option value="">Pilih jenis wilayah</option>
       {cityKinds.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
     </select></label>}
-    {kind === 'tag' && <>
-      <label>Jenis tag<select aria-label="Jenis tag" value={values.typeCode} required onChange={event => change('typeCode', event.target.value)}>
-        <option value="">Pilih jenis tag</option>
-        {types.map(type => <option key={type.code} value={type.code}>{type.name}</option>)}
-      </select></label>
-      <label>Kecamatan tag (opsional)<select aria-label="Kecamatan tag (opsional)" value={values.districtCode ?? ''}
-        onChange={event => change('districtCode', event.target.value)}>
-        <option value="">Seluruh kabupaten/kota</option>
-        {districts.map(district => <option key={district.code} value={district.code}>{district.name}</option>)}
-      </select></label>
-      <label className="location-toggle"><input type="checkbox" checked={values.active} onChange={event => change('active', event.target.checked)} /> Tag aktif</label>
-    </>}
     {error && <p className="error" role="alert">{error}</p>}
     <div className="account-actions">
       <button className="primary" disabled={pending}>{pending ? 'Menyimpan…' : 'Simpan ' + label.toLowerCase()}</button>
@@ -112,7 +100,6 @@ function LocationCatalog() {
   const [province, setProvince] = useState('');
   const [city, setCity] = useState('');
   const [district, setDistrict] = useState('');
-  const [tag, setTag] = useState('');
   const [editor, setEditor] = useState(null);
   const [notice, setNotice] = useState('');
   const [deleteError, setDeleteError] = useState('');
@@ -124,13 +111,10 @@ function LocationCatalog() {
   const citiesPath = province && provincesPath + '/' + province + '/cities';
   const selectedCityPath = city && citiesPath + '/' + city;
   const districtsPath = selectedCityPath && selectedCityPath + '/districts';
-  const tagsPath = selectedCityPath && selectedCityPath + '/tags';
   const countries = useMasterList(publicApi + countriesPath, 'countries', revision);
   const provinces = useMasterList(provincesPath && publicApi + provincesPath, 'provinces', revision);
   const cities = useMasterList(citiesPath && publicApi + citiesPath, 'cities', revision);
   const districts = useMasterList(districtsPath && publicApi + districtsPath, 'districts', revision);
-  const tags = useMasterList(tagsPath && adminApi + tagsPath, 'tags', revision);
-  const types = useMasterList(publicApi + '/tag-types', 'types', 0);
 
   function select(kind, value) {
     if (kind === 'country') {
@@ -142,14 +126,13 @@ function LocationCatalog() {
     if (kind === 'city') setCity(value);
     if (['country', 'province', 'city'].includes(kind)) setDistrict('');
     if (kind === 'district') setDistrict(value);
-    setTag(kind === 'tag' ? value : '');
     setEditor(null);
     setNotice('');
     setDeleteError('');
   }
 
   function begin(kind, label, path, item = null) {
-    setEditor({ kind, label, path, item, initialDistrict: kind === 'tag' ? district : '' });
+    setEditor({ kind, label, path, item });
     setNotice('');
     setDeleteError('');
   }
@@ -184,24 +167,22 @@ function LocationCatalog() {
         ['country', 'Negara', countriesPath, country, countries],
         ['province', 'Provinsi', provincesPath, province, provinces],
         ['city', 'Kabupaten/Kota', citiesPath, city, cities],
-        ['district', 'Kecamatan', districtsPath, district, districts],
-        ['tag', 'Tag lokasi', tagsPath, tag, tags]
+        ['district', 'Kecamatan', districtsPath, district, districts]
       ].map(([kind, label, path, selection, data]) => <MasterPicker key={kind}
         label={label} selection={selection} data={data} enabled={Boolean(path)} deleting={deleting}
         onSelect={value => select(kind, value)} onAdd={() => begin(kind, label, path)}
         onEdit={item => begin(kind, label, path, item)} onDelete={item => remove(kind, label, path, item)} />)}
     </div>
-    {types?.error && <p role="alert">{types.error}</p>}
     {notice && <p className="success" role="status">{notice}</p>}
     {deleteError && <p className="error" role="alert">{deleteError}</p>}
     {editor && <MasterEditor key={editor.kind + ':' + (editor.item?.code ?? editor.item?.id ?? 'new')}
-      editor={editor} types={types?.items ?? []} districts={districts?.items ?? []} onSaved={saved} onClose={() => setEditor(null)} />}
+      editor={editor} onSaved={saved} onClose={() => setEditor(null)} />}
   </>;
 }
 
 export default function LocationMaster() {
   return <section className="dashboard-panel">
-    <h2>Wilayah dan tag lokasi</h2>
+    <h2>Negara, provinsi, kabupaten/kota, dan kecamatan</h2>
     <LocationCatalog />
   </section>;
 }

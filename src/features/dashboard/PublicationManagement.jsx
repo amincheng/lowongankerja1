@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { requestJson } from '../../shared/http.js';
 import { useLocationList } from '../../shared/LocationRegion.jsx';
 import { roleLabels } from '../../shared/roles.js';
-import { CreditActionDialog } from '../job-packages/EmployerCredits.jsx';
+import { CreditActionDialog, employerPackagesPath } from '../job-packages/EmployerCredits.jsx';
+import JobEditDialog from './JobEditDialog.jsx';
 
 const statuses = {
   active: 'Tayang', employer_inactive: 'Dinonaktifkan perusahaan',
@@ -12,7 +13,8 @@ const websitePath = '/api/auth/management';
 const employerPath = '/api/auth/employer/job-publication';
 const dateFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
 
-export function PublicationManagement({ website = false, onUpdated, onCreditUpdated, revisionKey = 0 }) {
+export function PublicationManagement({ website = false, premiumOnly = false, canEdit = false, canModerate = website, canDelete = false,
+  categories = [], onUpdated, onCreditUpdated, revisionKey = 0 }) {
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
@@ -21,8 +23,9 @@ export function PublicationManagement({ website = false, onUpdated, onCreditUpda
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const [creditAction, setCreditAction] = useState(null);
+  const [editId, setEditId] = useState(null);
   const endpoint = website ? websitePath + '/jobs' : employerPath;
-  const params = new URLSearchParams({ q, status, before, revision, revisionKey });
+  const params = new URLSearchParams({ q, status, before, revision, revisionKey, premium: premiumOnly ? '1' : '' });
   const list = useLocationList(endpoint + '?' + params, null);
   const data = list?.items;
 
@@ -45,8 +48,9 @@ export function PublicationManagement({ website = false, onUpdated, onCreditUpda
 
   function actions(job) {
     if (website) {
+      if (!canModerate) return [];
       if (job.status === 'reactivation_requested') return job.expired ?
-        [['deactivate', 'Tolak permintaan']] : [['activate', 'Setujui dan tayangkan'], ['deactivate', 'Tolak permintaan']];
+        [['deactivate', 'Tolak permintaan']] : [['activate', job.scheduled ? 'Setujui aktivasi' : 'Setujui dan tayangkan'], ['deactivate', 'Tolak permintaan']];
       if (job.status === 'admin_inactive') return job.expired ? [] : [['activate', 'Tayangkan']];
       return [['deactivate', 'Nonaktifkan']];
     }
@@ -56,8 +60,39 @@ export function PublicationManagement({ website = false, onUpdated, onCreditUpda
     return [];
   }
 
+  async function requestPremium(jobId) {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      await requestJson(employerPackagesPath + '/jobs/' + jobId + '/premium-request', { method: 'POST' });
+      setFeedback({ message: 'Permintaan Premium telah dikirim.' });
+      setRevision(value => value + 1);
+    } catch (error) {
+      setFeedback({ error: error.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(job) {
+    if (!window.confirm('Hapus lowongan ' + job.title + ' dari situs? Riwayat lamaran tetap tersimpan.')) return;
+    setBusy(true);
+    setFeedback(null);
+    try {
+      await requestJson(endpoint + '/' + job.id, { method: 'DELETE' });
+      setFeedback({ message: 'Lowongan dihapus dari situs.' });
+      setBefore('');
+      setRevision(value => value + 1);
+      onUpdated?.();
+    } catch (error) {
+      setFeedback({ error: error.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return <section className="dashboard-panel">
-    <h2>{website ? 'Moderasi lowongan' : 'Kelola status lowongan'}</h2>
+    <h2>{premiumOnly ? 'Iklan Premium' : website ? 'Daftar lowongan' : 'Kelola status lowongan'}</h2>
     <form className="application" onSubmit={event => {
       event.preventDefault();
       setQ(search);
@@ -74,17 +109,27 @@ export function PublicationManagement({ website = false, onUpdated, onCreditUpda
       <button className="secondary">Cari</button>
     </form>
     {data?.jobs.length ? <ul className="company-list">{data.jobs.map(job => <li key={job.id}>
-      <div><strong>{job.title}</strong><p>{job.company} · {statuses[job.status]}{job.expired ? ' · Masa tayang habis' : ''}</p>
-        {job.listingExpiresAt && <p>Masa tayang sampai {dateFormat.format(new Date(job.listingExpiresAt))} WIB</p>}
-        {job.premium && <p>Premium sampai {dateFormat.format(new Date(job.premiumUntil))} WIB</p>}
+      <div><strong>{job.title}</strong><p>{job.company} · {job.status === 'active' && job.expired ? 'Masa tayang habis' :
+        job.status === 'active' && job.scheduled ? 'Terjadwal' : statuses[job.status]}</p>
+        {job.postedAt && <p>Tanggal input {dateFormat.format(new Date(job.postedAt))} WIB</p>}
+        {job.listingStartsAt && <p>Mulai tayang {dateFormat.format(new Date(job.listingStartsAt))} WIB</p>}
+        <p>{job.listingExpiresAt ? 'Akhir tayang ' + dateFormat.format(new Date(job.listingExpiresAt)) + ' WIB' : 'Tanpa batas akhir tayang'}</p>
+        {job.premiumUntil && <p>{job.premium ? 'Premium aktif' : job.premiumAllocated ? 'Premium belum tayang' : 'Premium berakhir'} · {dateFormat.format(new Date(job.premiumUntil))} WIB</p>}
+        {!website && job.premiumRequestStatus === 'pending' && <p>Permintaan Premium menunggu peninjauan.</p>}
+        {!website && job.premiumRequestStatus === 'rejected' && <p>Permintaan Premium ditolak.</p>}
       </div>
       <div className="account-actions">
+        {canEdit && job.canEdit !== false && <button className="secondary" type="button" disabled={busy} onClick={() => setEditId(job.id)}>Detail dan edit</button>}
         {actions(job).map(([action, label]) =>
           <button key={action} className="secondary" disabled={busy} onClick={() => change(job, action)}>{label}</button>)}
+        {canDelete && <button className="secondary master-delete" type="button" disabled={busy} onClick={() => remove(job)}>Hapus lowongan</button>}
         {!website && job.expired && <button className="secondary" disabled={busy}
           onClick={() => setCreditAction({ job, operation: 'renew' })}>Perpanjang</button>}
-        {!website && job.status === 'active' && !job.expired && !job.premium &&
-          <button className="secondary" disabled={busy} onClick={() => setCreditAction({ job, operation: 'premium' })}>Upgrade Premium</button>}
+        {!website && job.status === 'active' && !job.expired && !job.premiumAllocated && <>
+          {job.premiumRequestStatus !== 'pending' && <button className="secondary" type="button" disabled={busy}
+            onClick={() => requestPremium(job.id)}>Ajukan Premium</button>}
+          <button className="secondary" disabled={busy} onClick={() => setCreditAction({ job, operation: 'premium' })}>Pakai kuota Premium</button>
+        </>}
       </div>
     </li>)}</ul> : data && <p>Tidak ada lowongan yang cocok.</p>}
     {!list && <p role="status">Memuat lowongan…</p>}
@@ -94,6 +139,11 @@ export function PublicationManagement({ website = false, onUpdated, onCreditUpda
     </div>
     {(feedback?.error || list?.error) && <p role="alert">{feedback?.error || list.error}</p>}
     {feedback?.message && <p role="status">{feedback.message}</p>}
+    {editId && <JobEditDialog id={editId} categories={categories} onClose={() => setEditId(null)} onSaved={() => {
+      setFeedback({ message: 'Perubahan lowongan disimpan.' });
+      setRevision(value => value + 1);
+      onUpdated?.();
+    }} />}
     {creditAction && <CreditActionDialog {...creditAction} onClose={() => setCreditAction(null)} onDone={message => {
       setFeedback({ message });
       setRevision(value => value + 1);

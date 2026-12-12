@@ -21,14 +21,14 @@ profile.use(async (req, res, next) => {
 profile.use('/work-history', workHistory);
 profile.use('/cv', candidateCv);
 
-profile.get('/catalog', async (_req, res) => {
+export async function profileCatalog(_req, res) {
   const { rows } = await pool.query(
     'SELECT id, skill_group AS "group", name FROM skills ORDER BY skill_group, name'
   );
   res.json(rows);
-});
+}
 
-profile.get('/', async (_req, res) => {
+export async function readProfile(_req, res) {
   const { rows: [data] } = await pool.query(
     `SELECT full_name AS "fullName", phone, location, headline, summary, gender, birthday::text, education, discoverable,
        experience_months AS "experienceMonths", share_work_history AS "shareWorkHistory", true AS "hasProfile",
@@ -47,9 +47,9 @@ profile.get('/', async (_req, res) => {
     gender: null, birthday: null, education: null, discoverable: false, experienceMonths: null,
     shareWorkHistory: false, hasProfile: false
   });
-});
+}
 
-profile.put('/', async (req, res) => {
+export async function saveProfile(req, res) {
   const data = req.body ?? {};
   const fields = Object.entries(fieldLimits);
   if (fields.some(([field, limit]) => typeof data[field] !== 'string' || data[field].length > limit || data[field].includes('\0')) ||
@@ -57,7 +57,8 @@ profile.put('/', async (req, res) => {
     return res.status(400).json({ error: 'Isi nama lengkap dan periksa panjang data diri.' });
   }
 
-  const { skills, gender, birthday, education, discoverable, experienceMonths, shareWorkHistory } = data;
+  const { skills, gender, birthday, education, experienceMonths } = data;
+  const { discoverable, shareWorkHistory } = res.locals.adminProfile ? {} : data;
   if ((gender != null && !validGender(gender)) ||
       (birthday != null && (!validDate(birthday) || birthday < '1900-01-01' || birthday > new Date().toISOString().slice(0, 10))) ||
       (education != null && !validEducation(education)) ||
@@ -120,4 +121,8 @@ profile.put('/', async (req, res) => {
   } finally {
     client.release();
   }
-});
+}
+
+profile.get('/catalog', profileCatalog);
+profile.get('/', readProfile);
+profile.put('/', saveProfile);

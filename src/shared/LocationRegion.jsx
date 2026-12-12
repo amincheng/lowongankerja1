@@ -5,6 +5,11 @@ const countriesPath = '/api/locations/countries';
 
 export const emptyRegion = { countryCode: 'ID', provinceCode: '', cityCode: '', districtCode: '' };
 
+export function tagMatchesDistrict(tag, districtCode) {
+  const codes = tag.districtCodes ?? (tag.districtCode ? [tag.districtCode] : []);
+  return !districtCode || !codes.length || codes.includes(districtCode);
+}
+
 export function cityPath({ countryCode, provinceCode, cityCode }) {
   if (!countryCode || !provinceCode || !cityCode) return '';
   return countriesPath + '/' + countryCode + '/provinces/' + provinceCode + '/cities/' + cityCode;
@@ -27,7 +32,7 @@ export function useLocationList(url, key) {
   return result?.url === url ? result : null;
 }
 
-export default function LocationRegion({ region, onChange, disabled, showDistrict = true, required = true }) {
+export default function LocationRegion({ region, onChange, disabled, showDistrict = true, required = true, cityOptional = false }) {
   const { countryCode, provinceCode, cityCode, districtCode } = region;
   const provincePath = countryCode && countriesPath + '/' + countryCode + '/provinces';
   const cityListPath = provinceCode && provincePath + '/' + provinceCode + '/cities';
@@ -37,11 +42,11 @@ export default function LocationRegion({ region, onChange, disabled, showDistric
   const cities = useLocationList(cityListPath, 'cities');
   const districts = useLocationList(districtsPath && districtsPath + '/districts', 'districts');
 
-  function select(label, value, data, setter, coreField = true) {
+  function select(label, value, data, setter, { fieldRequired = required, empty } = {}) {
     return <label>{label}
       <select aria-label={label} value={value || ''} disabled={disabled || !data?.items?.length}
-        required={required && coreField} onChange={event => setter(event.target.value)}>
-        <option value="">{coreField ? 'Pilih ' + label.toLowerCase() : 'Tanpa kecamatan'}</option>
+        required={fieldRequired} onChange={event => setter(event.target.value)}>
+        <option value="">{empty ?? 'Pilih ' + label.toLowerCase()}</option>
         {data?.items?.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
       </select>
     </label>;
@@ -52,9 +57,13 @@ export default function LocationRegion({ region, onChange, disabled, showDistric
     {select('Negara', countryCode, countries, code => onChange({ countryCode: code, provinceCode: '', cityCode: '', districtCode: '' }))}
     <div className="form-columns">
       {select('Provinsi', provinceCode, provinces, code => onChange({ provinceCode: code, cityCode: '', districtCode: '' }))}
-      {select('Kabupaten/Kota', cityCode, cities, code => onChange({ cityCode: code, districtCode: '' }))}
+      {select('Kabupaten/Kota', cityCode, cities, code => onChange({ cityCode: code, districtCode: '' }), {
+        fieldRequired: required && !cityOptional, empty: cityOptional ? 'Seluruh provinsi' : undefined
+      })}
     </div>
-    {showDistrict && select('Kecamatan (opsional)', districtCode, districts, code => onChange({ districtCode: code }), false)}
+    {showDistrict && select('Kecamatan (opsional)', districtCode, districts, code => onChange({ districtCode: code }), {
+      fieldRequired: false, empty: cityOptional ? 'Seluruh kabupaten/kota' : 'Tanpa kecamatan'
+    })}
     {error && <p className="error" role="alert">{error}</p>}
   </>;
 }

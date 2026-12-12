@@ -15,14 +15,14 @@ function recentCompanies() {
 export async function adminOverview() {
   const [totals, { rows: accounts }, { rows: companies }] = await Promise.all([
     row(`SELECT
-      (SELECT count(*)::integer FROM users) AS users,
-      (SELECT count(*)::integer FROM jobs) AS jobs,
+      (SELECT count(*)::integer FROM users WHERE archived_at IS NULL) AS users,
+      (SELECT count(*)::integer FROM jobs WHERE deleted_at IS NULL) AS jobs,
       (SELECT count(*)::integer FROM applications) AS applications,
       (SELECT count(*)::integer FROM companies) AS companies,
       (SELECT count(*)::integer FROM categories) AS categories,
       (SELECT count(*)::integer FROM subcategories) AS subcategories,
       (SELECT count(*)::integer FROM skills) AS skills`),
-    pool.query('SELECT role, count(*)::integer AS count FROM users GROUP BY role ORDER BY role'),
+    pool.query('SELECT role, count(*)::integer AS count FROM users WHERE archived_at IS NULL GROUP BY role ORDER BY role'),
     recentCompanies()
   ]);
   return { totals, accounts, companies };
@@ -30,11 +30,11 @@ export async function adminOverview() {
 
 async function supportOperations() {
   const [totals, { rows: recentJobs }] = await Promise.all([
-    row(`SELECT (SELECT count(*)::integer FROM jobs) AS jobs,
+    row(`SELECT (SELECT count(*)::integer FROM jobs WHERE deleted_at IS NULL) AS jobs,
       (SELECT count(*)::integer FROM applications WHERE created_at >= now() - interval '7 days') AS "recentApplications"`),
     pool.query(
       `SELECT jobs.id, title, COALESCE(NULLIF(companies.name, ''), jobs.company) AS company, category, posted_at AS "postedAt"
-       FROM jobs LEFT JOIN companies ON companies.id = jobs.company_id
+       FROM jobs LEFT JOIN companies ON companies.id = jobs.company_id WHERE jobs.deleted_at IS NULL
        ORDER BY posted_at DESC, jobs.id DESC LIMIT 10`
     )
   ]);
@@ -62,7 +62,7 @@ export async function employerOverview(userId) {
       FROM jobs JOIN company_memberships ON company_memberships.company_id = jobs.company_id
       WHERE company_memberships.user_id = $1 AND company_memberships.status = 'active'
     )
-    SELECT (SELECT count(*)::integer FROM owned_jobs) AS jobs,
+    SELECT (SELECT count(*)::integer FROM owned_jobs JOIN jobs USING (id) WHERE jobs.deleted_at IS NULL) AS jobs,
       (SELECT count(*)::integer FROM applications JOIN owned_jobs ON owned_jobs.id = applications.job_id WHERE owned_jobs.may_view) AS applications`,
     [userId]),
     pool.query(
@@ -71,7 +71,7 @@ export async function employerOverview(userId) {
            THEN (SELECT count(*)::integer FROM applications WHERE job_id = jobs.id) END AS applications
        FROM jobs JOIN companies ON companies.id = jobs.company_id
        JOIN company_memberships ON company_memberships.company_id = companies.id
-       WHERE company_memberships.user_id = $1 AND company_memberships.status = 'active'
+       WHERE company_memberships.user_id = $1 AND company_memberships.status = 'active' AND jobs.deleted_at IS NULL
        ORDER BY posted_at DESC, jobs.id DESC LIMIT 25`,
       [userId]
     )

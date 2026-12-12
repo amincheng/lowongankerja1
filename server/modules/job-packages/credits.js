@@ -1,6 +1,6 @@
 import { pool } from '../../database/pool.js';
 
-export const publicListing = "jobs.publication_status = 'active' AND (jobs.listing_expires_at IS NULL OR jobs.listing_expires_at > now())";
+export const publicListing = "jobs.deleted_at IS NULL AND jobs.publication_status = 'active' AND jobs.listing_starts_at <= now() AND (jobs.listing_expires_at IS NULL OR jobs.listing_expires_at > now())";
 export const validRequestKey = value => value === null ||
   (typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value));
 
@@ -22,24 +22,27 @@ export async function canPublishForCompany(db, companyId, userId, lock = false) 
   return rowCount > 0;
 }
 
-export async function withCompanyCredits(companyId, userId, run) {
+export async function withCompanyCreditLock(companyId, run) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     await client.query('SELECT pg_advisory_xact_lock(138215, $1)', [companyId]);
-    if (!await canPublishForCompany(client, companyId, userId, true)) {
-      await client.query('ROLLBACK');
-      return { allowed: false };
-    }
     const result = await run(client);
     await client.query('COMMIT');
-    return { allowed: true, ...result };
+    return result;
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
   } finally {
     client.release();
   }
+}
+
+export function withCompanyCredits(companyId, userId, run) {
+  return withCompanyCreditLock(companyId, async client => {
+    if (!await canPublishForCompany(client, companyId, userId, true)) return { allowed: false };
+    return { allowed: true, ...await run(client) };
+  });
 }
 
 const availableCredit = `credits.revoked_at IS NULL AND (credits.valid_until IS NULL OR credits.valid_until > now())
@@ -86,6 +89,7 @@ export async function findUsage(client, companyId, requestKey) {
   if (!requestKey) return null;
   const { rows: [prior] } = await client.query(
     `SELECT usage.operation, jobs.id, jobs.slug, jobs.title, jobs.listing_expires_at AS "listingExpiresAt",
+       jobs.listing_starts_at AS "listingStartsAt", jobs.listing_starts_at > now() AS scheduled,
        jobs.premium_until AS "premiumUntil"
      FROM job_package_usage AS usage JOIN jobs ON jobs.id = usage.job_id
      WHERE usage.company_id = $1 AND usage.request_key = $2`,

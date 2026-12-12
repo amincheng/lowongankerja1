@@ -2,7 +2,7 @@ BEGIN;
 
 ALTER TABLE support_access DROP CONSTRAINT IF EXISTS support_access_permissions_check;
 ALTER TABLE support_access ADD CONSTRAINT support_access_permissions_check
-  CHECK (permissions <@ ARRAY['view_operations', 'view_companies', 'view_memberships', 'manage_job_publication', 'activate_users', 'post_employer_jobs']::text[]);
+  CHECK (permissions <@ ARRAY['view_operations', 'view_companies', 'view_memberships', 'manage_job_publication', 'activate_users', 'post_employer_jobs', 'edit_job_listings', 'delete_job_listings']::text[]);
 
 CREATE TABLE IF NOT EXISTS employer_setups (
   user_id integer PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,

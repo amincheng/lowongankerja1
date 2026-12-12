@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import EmploymentTypeOptions from "../features/jobs/EmploymentTypeOptions.jsx";
 import {
   ArrowDown, ArrowRight, ArrowUpRight, Bookmark, BriefcaseBusiness, ChevronDown, Globe2, Search, UserRound
 } from 'lucide-react';
@@ -14,6 +15,9 @@ import { jobPageHref, pageTitleParams, readJobTaxonomy } from '../shared/pageTit
 import { requestJson } from '../shared/http.js';
 import ChatDialog from '../features/recruitment/ChatDialog.jsx';
 import AdvancedJobFilters, { initialAdvancedFilters } from '../features/jobs/AdvancedJobFilters.jsx';
+import SitePage from '../features/site/SitePage.jsx';
+import { defaultCopyright, sitePages } from '../../server/site-pages.js';
+import { PromotionDetail, PromotionEditor, PromotionList, promotionEditorPath } from '../features/promotions/PromotionPages.jsx';
 
 const initialFilters = {
   q: '', location: '', locationKey: '', type: '', sort: 'newest', ...initialAdvancedFilters
@@ -36,8 +40,13 @@ export default function App() {
   const articleRoute = window.location.pathname.match(/^\/artikel(?:\/([^/]+))?\/?$/);
   const articleCategoryRoute = window.location.pathname.match(/^\/artikel\/kategori\/([^/]+)\/?$/);
   const jobDetailRoute = window.location.pathname.match(/^\/lowongan\/([^/]+)\/?$/i);
+  const path = window.location.pathname.toLowerCase().replace(/\/$/, '');
+  const promotionCode = path.match(/^\/promosi-pencari-kerja\/([^/]+)$/)?.[1];
+  const isPromotionEditor = path === promotionEditorPath;
+  const [siteSettings, setSiteSettings] = useState({ pages: sitePages, copyright: defaultCopyright });
+  const sitePage = siteSettings.pages.find(page => page.path === path);
   const isArticlesPage = Boolean(articleRoute || articleCategoryRoute);
-  const isListingPage = !isArticlesPage && !jobDetailRoute;
+  const isListingPage = !isArticlesPage && !jobDetailRoute && !sitePage && !promotionCode && !isPromotionEditor;
   const employerSetup = new URLSearchParams(window.location.search).get('setup-employer') === '1';
   const [filters, setFilters] = useState(initialFilters);
   const [taxonomy, setTaxonomy] = useState(readJobTaxonomy);
@@ -111,6 +120,21 @@ export default function App() {
       });
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    requestJson('/api/site-content', { signal: controller.signal })
+      .then(settings => { if (!controller.signal.aborted) setSiteSettings(settings); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  function updateSiteCopy(key, changes) {
+    setSiteSettings(current => ({
+      pages: current.pages.map(page => page.path === key ? { ...page, ...changes } : page),
+      copyright: key === 'copyright' ? changes : current.copyright
+    }));
+  }
 
   useEffect(() => {
     if (!isListingPage || dashboardOpen || (view === 'all' && taxonomyUnresolved)) return;
@@ -277,9 +301,14 @@ export default function App() {
         </div>
       </header>
       {dashboardOpen && user ? <Dashboard user={user} categories={categories} revision={dashboardRevision} savedCount={saved.length}
+        siteSettings={siteSettings} onSiteCopySaved={updateSiteCopy}
         onCatalogChanged={() => setCategoryRevision(previous => previous + 1)}
         onBrowse={() => goToResults('all')} onSaved={() => goToResults('saved')} onProfile={openProfile}
-        onCompany={openCompany} onPost={openPost} onChat={openChat} /> : isArticlesPage ?
+        onCompany={openCompany} onPost={openPost} onChat={openChat} /> : sitePage ?
+          <SitePage page={sitePage} /> : isPromotionEditor ?
+          <PromotionEditor user={user} checkingSession={checkingSession} onSignIn={() => setAccountOpen(true)} /> : promotionCode ?
+          <PromotionDetail code={promotionCode} user={user} checkingSession={checkingSession} onSignIn={() => setAccountOpen(true)}
+            onChat={openChat} /> : isArticlesPage ?
           <ArticlePage slug={articleRoute?.[1]} categoryCode={articleCategoryRoute?.[1]} /> : jobDetailRoute ?
           <JobPage reference={jobDetailRoute[1]} user={user} checkingSession={checkingSession}
             onSignIn={() => setAccountOpen(true)} onChat={openChat} /> : <main>
@@ -322,7 +351,7 @@ export default function App() {
           </div>
           {view === 'all' && !taxonomyMissing && (
             <div className="filter-bar">
-              <label className="select"><select aria-label="Tipe pekerjaan" value={filters.type} onChange={event => updateFilters({ type: event.target.value })}><option value="">Semua tipe</option><option>Penuh waktu</option><option>Paruh waktu</option><option>Kontrak</option><option>Magang</option></select><ChevronDown size={14} /></label>
+              <label className="select"><select aria-label="Tipe pekerjaan" value={filters.type} onChange={event => updateFilters({ type: event.target.value })}><EmploymentTypeOptions empty="Semua tipe" selected={filters.type} /></select><ChevronDown size={14} /></label>
             </div>
           )}
           {view === 'all' && !taxonomyUnresolved && (searchSubmitted || hasFilters) && (
@@ -339,6 +368,7 @@ export default function App() {
             <button className="secondary more-jobs" onClick={browseJobs}>Lihat semua lowongan <ArrowRight size={16} /></button>
           )}
         </section>
+        {!path && view === 'all' && <PromotionList />}
         {view === 'all' && categories.length > 0 && (
           <section className="container category-directory" aria-labelledby="category-directory-title">
             <h2 id="category-directory-title">Kategori Lowongan Kerja</h2>
@@ -363,7 +393,18 @@ export default function App() {
           </section>
         )}
       </main>}
-      <footer className="footer"><div className="container footer-inner"><Brand /><span><Globe2 size={16} /> Bahasa Indonesia</span></div></footer>
+      <footer className="footer">
+        <div className="container footer-inner">
+          <a className="home" href="/" aria-label="LowonganKerja1, beranda"><Brand /></a>
+          <nav className="footer-links" aria-label="Informasi LowonganKerja1">
+            {siteSettings.pages.map(page => <a key={page.path} href={page.path} aria-current={!dashboardOpen && sitePage === page ? 'page' : undefined}>
+              {page.title}
+            </a>)}
+          </nav>
+          <span><Globe2 size={16} aria-hidden="true" /> Bahasa Indonesia</span>
+        </div>
+        <p className="container footer-copyright">{siteSettings.copyright.text}</p>
+      </footer>
       {accountOpen && <AccountDialog user={user} initialSetup={employerSetup} onUserChange={updateUser} onClose={() => setAccountOpen(false)}
         onAddJob={() => openPost()} onOpenProfile={openProfile} onDashboard={() => {
         setAccountOpen(false);

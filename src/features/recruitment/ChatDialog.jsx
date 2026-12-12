@@ -80,6 +80,21 @@ export default function ChatDialog({ initialThread, admin, onClose }) {
     }
   }
 
+  async function toggleChat(user) {
+    setPending(true);
+    setError('');
+    try {
+      await requestJson('/api/auth/admin/access/users/' + user.id + '/chat-status', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: !user.chatEnabled })
+      });
+      setRevision(value => value + 1);
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setPending(false);
+    }
+  }
+
   return <dialog ref={dialog} className="profile-dialog" onClose={onClose} aria-labelledby="chat-title">
     <div className="dialog-heading">
       <h2 id="chat-title">{admin ? 'Pantau percakapan' : 'Chat rekrutmen'}</h2>
@@ -90,6 +105,13 @@ export default function ChatDialog({ initialThread, admin, onClose }) {
       {thread && <>
         <h3>{thread.company} · {thread.seeker}</h3>
         {thread.job && <p>{thread.job}</p>}
+        {admin && thread.participants?.length > 0 && <ul className="company-list" aria-label="Akun dalam percakapan">
+          {thread.participants.map(participant => <li key={participant.id}>
+            <div><strong>{participant.email}</strong>{participant.chatEnabled === false && <p>Chat nonaktif</p>}</div>
+            {['employer', 'job_seeker'].includes(participant.role) && <button className="secondary" type="button" disabled={pending}
+              onClick={() => toggleChat(participant)}>{participant.chatEnabled ? 'Matikan chat' : 'Aktifkan chat'}</button>}
+          </li>)}
+        </ul>}
         <div className="account-actions">
           {thread.next && <button className="secondary" onClick={() => setOlder(thread.next)}>Pesan lebih lama</button>}
           {older && <button className="secondary" onClick={() => setOlder(null)}>Pesan terbaru</button>}
@@ -102,7 +124,8 @@ export default function ChatDialog({ initialThread, admin, onClose }) {
           </li>)}
         </ul>
         {!thread.messages.length && <p>Belum ada pesan.</p>}
-        {!admin && <form className="application" onSubmit={send}>
+        {!admin && thread.canSend === false && <p>Pengiriman pesan di percakapan ini dinonaktifkan.</p>}
+        {!admin && thread.canSend !== false && <form className="application" onSubmit={send}>
           <label>Pesan<textarea value={message} maxLength={2000} rows={3} onChange={event => setMessage(event.target.value)} required /></label>
           <p>Super Admin dapat meninjau percakapan untuk moderasi.</p>
           <button className="primary" disabled={pending || !message.trim()}>{pending ? 'Mengirim…' : 'Kirim pesan'}</button>

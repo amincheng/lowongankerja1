@@ -3,14 +3,13 @@ import { Building2, X } from 'lucide-react';
 import { requestJson } from '../../shared/http.js';
 import CompanyTeam from './CompanyTeam.jsx';
 import CompanyLocations from './CompanyLocations.jsx';
-import { canUseCompany } from '../../shared/permissions.jsx';
+import { canUseCompany, membershipLabels } from '../../shared/permissions.jsx';
 import EmployerTypeField from './EmployerTypeField.jsx';
 import CompanyLogoUpload from './CompanyLogoUpload.jsx';
 
 const emptyCompany = { name: '', industry: '', location: '', website: '', description: '', employerType: 'company' };
-const endpoint = '/api/auth/employer/companies';
-
-export default function CompanyDialog({ companyId, onClose, onSaved }) {
+export default function CompanyDialog({ companyId, onClose, onSaved, admin = false }) {
+  const endpoint = admin ? '/api/auth/admin/people/companies' : '/api/auth/employer/companies';
   const dialog = useRef(null);
   const [company, setCompany] = useState(companyId ? null : emptyCompany);
   const [members, setMembers] = useState([]);
@@ -31,7 +30,7 @@ export default function CompanyDialog({ companyId, onClose, onSaved }) {
         if (!controller.signal.aborted) setError(error.message);
       });
     return () => controller.abort();
-  }, [companyId]);
+  }, [companyId, endpoint]);
 
   function change(event) {
     const { name, value } = event.target;
@@ -62,7 +61,7 @@ export default function CompanyDialog({ companyId, onClose, onSaved }) {
     }
   }
 
-  const readOnly = company?.id && !canUseCompany(company, 'edit_company');
+  const readOnly = !admin && company?.id && !canUseCompany(company, 'edit_company');
 
   return (
     <dialog ref={dialog} onClose={onClose} aria-labelledby="company-title">
@@ -79,18 +78,25 @@ export default function CompanyDialog({ companyId, onClose, onSaved }) {
               <input name="name" value={company.name} onChange={change} maxLength={120} required readOnly={readOnly} disabled={pending} />
             </label>
             <label>Bidang usaha<input name="industry" value={company.industry} onChange={change} maxLength={120} readOnly={readOnly} disabled={pending} /></label>
+            {admin && <label>Domisili profil<input name="location" value={company.location} onChange={change} maxLength={100} disabled={pending} /></label>}
             <label>Situs web<input type="url" name="website" value={company.website} onChange={change} placeholder="https://…" maxLength={500} readOnly={readOnly} disabled={pending} /></label>
-            <label>Tentang pemberi kerja<textarea name="description" value={company.description} onChange={change} rows={4} maxLength={2000} readOnly={readOnly} disabled={pending} /></label>
+            <label>Tentang pemberi kerja<textarea name="description" value={company.description} onChange={change} rows={4} maxLength={admin ? 3000 : 2000} readOnly={readOnly} disabled={pending} /></label>
             {saved && <p className="success" role="status">Profil pemberi kerja sudah disimpan.</p>}
             {error && <p className="error" role="alert">{error}</p>}
             {!readOnly && <button className="primary" disabled={pending}>{pending ? 'Menyimpan…' : 'Simpan profil'}</button>}
           </form>
-          {company.id && !readOnly && (
+          {company.id && !readOnly && !admin && (
             <CompanyLogoUpload endpoint={endpoint + '/' + company.id + '/logo'} logoUrl={company.logoUrl} disabled={pending}
               onSaved={logoUrl => { setCompany(previous => ({ ...previous, logoUrl })); onSaved(); }} />
           )}
-          {readOnly && company.logoUrl && <img src={company.logoUrl} alt="Logo pemberi kerja" className="company-logo-preview" />}
-          {company.id && <CompanyLocations companyId={company.id} readOnly={readOnly} onUpdated={onSaved} />}
+          {(readOnly || admin) && company.logoUrl && <img src={company.logoUrl} alt="Logo pemberi kerja" className="company-logo-preview" />}
+          {company.id && <CompanyLocations endpoint={endpoint + '/' + company.id + '/locations'} readOnly={readOnly} onUpdated={onSaved} />}
+          {admin && members.length > 0 && <section className="company-team">
+            <h3>Tim pemberi kerja</h3>
+            <ul>{members.map(member => <li key={member.id}>
+              <strong>{member.email}</strong><span>{member.role === 'owner' ? 'Kepala tim' : 'Anggota tim'} · {membershipLabels[member.status]}</span>
+            </li>)}</ul>
+          </section>}
           {company.role === 'owner' && <CompanyTeam companyId={company.id} members={members} onMembersChange={setMembers} />}
         </>
       ) : error ? <p role="alert">{error}</p> : <p role="status">Memuat profil perusahaan…</p>}

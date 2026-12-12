@@ -11,7 +11,7 @@ access.get('/support', async (_req, res) => {
   const { rows } = await pool.query(
     `SELECT users.id, email, COALESCE(support_access.permissions, '{}') AS permissions
      FROM users LEFT JOIN support_access ON support_access.user_id = users.id
-     WHERE users.role = 'support' ORDER BY email`
+     WHERE users.role = 'support' AND users.archived_at IS NULL ORDER BY email`
   );
   res.json({ users: rows });
 });
@@ -49,7 +49,7 @@ access.put('/support/:userId', async (req, res) => {
 
   const { rows: [updated] } = await pool.query(
     `INSERT INTO support_access (user_id, permissions)
-     SELECT id, $2 FROM users WHERE id = $1 AND role = 'support'
+     SELECT id, $2 FROM users WHERE id = $1 AND role = 'support' AND archived_at IS NULL
      ON CONFLICT (user_id) DO UPDATE SET permissions = EXCLUDED.permissions
      RETURNING permissions`,
     [userId, permissions]
@@ -105,8 +105,9 @@ access.get('/users', async (req, res) => {
     return res.status(400).json({ error: 'Filter akun tidak valid.' });
   }
   const { rows } = await pool.query(
-    `SELECT id, email, role, active, activation_pending AS "activationPending", id = $4 AS "isSelf" FROM users
-     WHERE strpos(email, lower($1)) > 0 AND ($2 = '' OR role = $2) AND ($3::integer IS NULL OR id < $3)
+    `SELECT id, email, role, active, activation_pending AS "activationPending", id = $4 AS "isSelf",
+       chat_suspended_at IS NULL AS "chatEnabled" FROM users
+     WHERE archived_at IS NULL AND strpos(email, lower($1)) > 0 AND ($2 = '' OR role = $2) AND ($3::integer IS NULL OR id < $3)
      ORDER BY id DESC LIMIT 26`,
     [q.trim(), role, cursor, res.locals.adminId]
   );
@@ -133,7 +134,7 @@ access.put('/users/:userId/status', async (req, res) => {
       return res.status(403).json({ error: 'Akses Super Admin tidak aktif.' });
     }
     const { rows: [user] } = await client.query(
-      'UPDATE users SET active = $2, activation_pending = false WHERE id = $1 RETURNING id, active', [userId, active]
+      'UPDATE users SET active = $2, activation_pending = false WHERE id = $1 AND archived_at IS NULL RETURNING id, active', [userId, active]
     );
     if (!user) {
       await client.query('ROLLBACK');
@@ -148,4 +149,31 @@ access.put('/users/:userId/status', async (req, res) => {
   } finally {
     client.release();
   }
+});
+
+access.delete('/users/:userId', async (req, res) => {
+  const userId = positiveId(req.params.userId);
+  if (!userId) return res.status(400).json({ error: 'Akun tidak valid.' });
+  const { rows: [user] } = await pool.query(
+    `WITH archived AS (
+       UPDATE users SET active = false, activation_pending = false, archived_at = now()
+       WHERE id = $1 AND role <> 'super_admin' AND archived_at IS NULL RETURNING id
+     ), disconnected AS (DELETE FROM sessions USING archived WHERE user_id = archived.id)
+     SELECT id FROM archived`, [userId]
+  );
+  if (!user) return res.status(409).json({ error: 'Akun sudah dihapus, tidak tersedia, atau merupakan akun Super Admin.' });
+  res.json({ user });
+});
+
+access.put('/users/:userId/chat-status', async (req, res) => {
+  const userId = positiveId(req.params.userId);
+  const { enabled } = req.body ?? {};
+  if (!userId || typeof enabled !== 'boolean') return res.status(400).json({ error: 'Status chat tidak valid.' });
+  const { rows: [user] } = await pool.query(
+    `UPDATE users SET chat_suspended_at = CASE WHEN $2 THEN NULL ELSE COALESCE(chat_suspended_at, now()) END
+     WHERE id = $1 AND role IN ('employer', 'job_seeker') AND archived_at IS NULL
+     RETURNING id, chat_suspended_at IS NULL AS "chatEnabled"`, [userId, enabled]
+  );
+  if (!user) return res.status(404).json({ error: 'Akun pengguna chat tidak ditemukan.' });
+  res.json({ user });
 });

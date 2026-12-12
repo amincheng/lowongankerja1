@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { isDistrictCode, regionCodes } from '../locations/tags.js';
+import { isDistrictCode, regionCodes, tagCoversRegion } from '../locations/tags.js';
 import { recruitmentOptions } from '../recruitment/rules.js';
+import { readJobContent, serializeJobContent } from '../jobs/content.js';
+import { readSchedule } from '../jobs/schedule.js';
+import { hasEmploymentType, validEmploymentTypeName } from '../jobs/employment-types.js';
 import { findUsage, readAvailableCredit, readChoice, recordUsage, validRequestKey, withCompanyCredits } from '../job-packages/credits.js';
 
 const validId = id => Number.isInteger(id) && id > 0 && id <= 2147483647;
@@ -56,10 +59,8 @@ const insertPosting = `WITH allowed_company AS (
     location_tags.id, location_tags.name, location_tags.type_code
   FROM valid_places CROSS JOIN LATERAL unnest(valid_places.tag_ids) AS chosen(id)
   JOIN location_tags ON location_tags.id = chosen.id AND location_tags.active
-    AND (location_tags.country_code, location_tags.province_code, location_tags.city_code) =
-      (valid_places.country_code, valid_places.province_code, valid_places.city_code)
-    AND (valid_places.district_code IS NULL OR location_tags.district_code IS NULL OR
-      location_tags.district_code = valid_places.district_code)
+    AND ${tagCoversRegion('location_tags.id', 'valid_places.country_code', 'valid_places.province_code',
+      'valid_places.city_code', 'valid_places.district_code')}
   FOR SHARE OF location_tags
 ), checks AS (
   SELECT
@@ -71,14 +72,15 @@ const insertPosting = `WITH allowed_company AS (
   INSERT INTO jobs (slug, title, company, location, category, subcategory_id, employment_type,
     arrangement, salary, description, logo, color, employer_id, company_id,
     system_apply, chat_enabled, whatsapp, application_email, required_gender, min_age, max_age, min_education, min_experience_months,
-    listing_expires_at, premium_until)
+    listing_expires_at, premium_until, content_blocks, listing_starts_at)
   SELECT $1, $3, allowed_company.name, checks.location, category, subcategories.id, $5,
     $6, $7, $8, 'briefcase', 'green', $9, allowed_company.id,
     "systemApply", "chatEnabled", whatsapp, "applicationEmail", gender, "minAge", "maxAge", education, experience,
-    now() + make_interval(days => $13), now() + make_interval(days => $14)
+    COALESCE($17::timestamptz, COALESCE($16::timestamptz, now()) + make_interval(days => $13)),
+    COALESCE($16::timestamptz, now()) + make_interval(days => $14), $15::jsonb, COALESCE($16::timestamptz, now())
   FROM subcategories CROSS JOIN allowed_company CROSS JOIN checks CROSS JOIN settings
   WHERE subcategories.id = $10 AND checks.valid_places AND checks.valid_tags AND checks.valid_skills
-  RETURNING id, slug, title, company_id, listing_expires_at, premium_until
+  RETURNING id, slug, title, company_id, listing_starts_at, listing_expires_at, premium_until
 ), skills_saved AS (
   INSERT INTO job_required_skills (job_id, skill_id)
   SELECT published.id, skill_id FROM published CROSS JOIN unnest($12::integer[]) AS selected(skill_id)
@@ -103,21 +105,26 @@ const insertPosting = `WITH allowed_company AS (
 )
 SELECT EXISTS (SELECT 1 FROM allowed_company) AS allowed, valid_places AS "validLocations", valid_tags AS "validTags",
   valid_skills AS "validSkills",
-  (SELECT json_build_object('id', id, 'slug', slug, 'title', title, 'listingExpiresAt', listing_expires_at,
+  (SELECT json_build_object('id', id, 'slug', slug, 'title', title,
+    'listingStartsAt', listing_starts_at, 'scheduled', listing_starts_at > now(), 'listingExpiresAt', listing_expires_at,
     'premiumUntil', premium_until) FROM published) AS job
 FROM checks`;
 
 export async function insertJob(client, { companyId, title, prepared, employmentType, arrangement,
-  salary, description, userId, subcategoryId, settings, listingDays = null, premiumDays = null }) {
+  salary, description, requirements, opening, companyProfile, userId, subcategoryId, settings, schedule,
+  listingDays = null, premiumDays = null }) {
+  if (!await hasEmploymentType(employmentType, client)) return { allowed: true, invalidEmploymentType: true };
+  const blocks = serializeJobContent(description, requirements, opening, companyProfile);
   const { rows: [posting] } = await client.query(insertPosting, [
     randomUUID(), companyId, title.trim(), JSON.stringify(prepared), employmentType, arrangement,
-    salary.trim(), description.trim(), userId, subcategoryId, JSON.stringify(settings), settings.skillIds,
-    listingDays, premiumDays
+    salary.trim(), description.text, userId, subcategoryId, JSON.stringify(settings), settings.skillIds,
+    listingDays, premiumDays, blocks, schedule.start, schedule.end
   ]);
   return posting;
 }
 
 export function postingError(posting) {
+  if (posting.invalidEmploymentType) return 'Pilih tipe kerja dari master data.';
   if (!posting.validLocations) return 'Provinsi, kabupaten/kota, atau kecamatan tidak cocok.';
   if (!posting.validTags) return 'Gunakan tag master yang aktif dan sesuai dengan wilayah iklan.';
   if (!posting.validSkills) return 'Pilih skill dari katalog yang tersedia.';
@@ -126,12 +133,18 @@ export function postingError(posting) {
 }
 
 export async function publishJob(req, res) {
-  const { title, companyId, locations, employmentType, arrangement, salary, description, subcategoryId,
+  const { title, companyId, locations, employmentType, arrangement, salary, subcategoryId,
+    descriptionBlocks, requirementsBlocks,
     packageChoice = 'default', requestKey = null } = req.body ?? {};
   const choice = readChoice(packageChoice);
-  const fields = [[title, 120], [salary, 80], [description, 3000]];
+  const description = readJobContent(descriptionBlocks, req.body?.description, 3000);
+  const requirements = readJobContent(requirementsBlocks, undefined, 2000, false);
+  if (!description || !requirements) {
+    return res.status(400).json({ error: 'Isi deskripsi pekerjaan hingga 3.000 karakter dan persyaratan hingga 2.000 karakter.' });
+  }
+  const fields = [[title, 120], [salary, 80]];
   if (fields.some(([value, limit]) => !validText(value, limit) || !value.trim()) ||
-      !['Penuh waktu', 'Paruh waktu', 'Kontrak', 'Magang'].includes(employmentType) ||
+      !validEmploymentTypeName(employmentType) ||
       !['Di kantor', 'Hibrida', 'Remote'].includes(arrangement) ||
       !validId(companyId) || !validId(subcategoryId) || !choice || !validRequestKey(requestKey)) {
     return res.status(400).json({ error: 'Periksa kembali semua kolom lowongan.' });
@@ -141,6 +154,8 @@ export async function publishJob(req, res) {
   if (!prepared) return res.status(400).json({ error: 'Isi provinsi dan kabupaten/kota untuk setiap lokasi yang berbeda.' });
   const settings = recruitmentOptions(req.body.recruitment);
   if (!settings) return res.status(400).json({ error: 'Periksa pilihan melamar, kontak, dan persyaratan lowongan.' });
+  const schedule = readSchedule(req.body);
+  if (!schedule) return res.status(400).json({ error: 'Periksa waktu mulai dan waktu akhir tayang WIB.' });
 
   const userId = res.locals.employerId;
   const result = await withCompanyCredits(companyId, userId, async client => {
@@ -148,8 +163,17 @@ export async function publishJob(req, res) {
     if (prior) return prior.operation === 'publish' ? { prior } : { unavailable: true };
     const credit = await readAvailableCredit(client, companyId, choice);
     if (!credit) return { unavailable: true };
+    if (schedule.end && credit.listingDays !== null) {
+      const { rows: [{ valid }] } = await client.query(
+        `SELECT $2::timestamptz <= COALESCE($1::timestamptz, now()) + make_interval(days => $3)
+          AND ($4::integer IS NULL OR $2::timestamptz >= COALESCE($1::timestamptz, now()) + make_interval(days => $4)) AS valid`,
+        [schedule.start, schedule.end, credit.listingDays, credit.premiumDays]
+      );
+      if (!valid) return { invalidSchedule: true };
+    }
     const posting = await insertJob(client, { companyId, title, prepared, employmentType, arrangement,
-      salary, description, userId, subcategoryId, settings, listingDays: credit.listingDays, premiumDays: credit.premiumDays });
+      salary, description, requirements, userId, subcategoryId, settings, schedule,
+      listingDays: credit.listingDays, premiumDays: credit.premiumDays });
     if (posting.job) await recordUsage(client, companyId, posting.job.id, userId, credit, 'publish', requestKey);
     return { posting };
   });
@@ -157,6 +181,7 @@ export async function publishJob(req, res) {
     return res.status(403).json({ error: 'Izin menerbitkan lowongan untuk perusahaan ini belum aktif.' });
   }
   if (result.unavailable) return res.status(409).json({ error: 'Kuota paket tidak tersedia. Periksa paket perusahaan.' });
+  if (result.invalidSchedule) return res.status(400).json({ error: 'Akhir tayang harus sesuai durasi listing dan Premium pada paket yang dipilih.' });
   if (result.prior) return res.json({ job: result.prior });
   const posting = result.posting;
   const error = postingError(posting);

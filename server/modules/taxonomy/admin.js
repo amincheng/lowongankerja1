@@ -2,9 +2,11 @@ import { Router } from 'express';
 import { pool } from '../../database/pool.js';
 import { positiveId } from '../access/policy.js';
 import { requireSuperAdmin } from '../auth/routes.js';
+import { employmentTypeAdmin } from '../jobs/employment-types.js';
 
 export const masterAdmin = Router();
 masterAdmin.use(requireSuperAdmin);
+masterAdmin.use('/employment-types', employmentTypeAdmin);
 
 const validName = value => typeof value === 'string' && value.trim() && value.length <= 120 && !value.includes('\0');
 const validSlug = value => value.length <= 160 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value);

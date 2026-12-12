@@ -14,6 +14,8 @@ if ! flock -n 9; then
   exit 1
 fi
 
+export DB_BACKUP_READER_GID=${DB_BACKUP_READER_GID:-$(id -g)}
+
 compose() { docker compose -f compose.production.yaml "$@"; }
 history() { compose exec -T db psql -X -qAt -v ON_ERROR_STOP=1 -U karir -d loker1 "$@"; }
 
@@ -26,6 +28,7 @@ SQL
 )
 
 previous_image=
+backup_temp=
 switched=0
 maintenance_on=0
 proxy_container=${DEPLOY_MAINTENANCE_PROXY:-}
@@ -58,6 +61,7 @@ stop_maintenance() {
 on_exit() {
   local code=$?
   trap - EXIT
+  if [[ -n $backup_temp ]]; then rm -f -- "$backup_temp"; fi
   if (( code != 0 )); then
     if [[ -n $previous_image ]]; then
       if ! docker image tag "$previous_image" lowongankerja1-web:latest; then
@@ -87,6 +91,14 @@ if [[ -n $previous_container ]]; then
   previous_image=$(docker inspect --format '{{.Image}}' "$previous_container")
 fi
 compose build web
+stage 'Cadangan PostgreSQL'
+install -d -m 0750 .database-backups
+backup_temp=$(mktemp .database-backups/.loker1.XXXXXXXX)
+compose exec -T db pg_dump -U karir -Fc loker1 > "$backup_temp"
+compose exec -T db pg_restore --list < "$backup_temp" >/dev/null
+chmod 0640 "$backup_temp"
+mv -f -- "$backup_temp" .database-backups/latest.dump
+backup_temp=
 if [[ -n $proxy_container ]]; then
   stage 'Aktivasi mode maintenance'
   docker exec "$proxy_container" touch /config/lowongankerja1-maintenance

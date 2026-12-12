@@ -1,11 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
+import EmploymentTypeOptions from "../jobs/EmploymentTypeOptions.jsx";
 import { BriefcaseBusiness, Check, Plus, X } from 'lucide-react';
 import { requestJson } from '../../shared/http.js';
 import { canUseCompany } from '../../shared/permissions.jsx';
 import JobLocationField, { emptyWorkLocation, prefillJobLocations } from './JobLocationField.jsx';
-import { RecruitmentFields } from '../recruitment/fields.jsx';
+import { RecruitmentFields, recruitmentFormValues } from '../recruitment/fields.jsx';
 import { useLocationList } from '../../shared/LocationRegion.jsx';
 import { creditLabel, employerPackagesPath } from '../job-packages/EmployerCredits.jsx';
+import JobContentEditor, { jobEditorValues } from '../jobs/JobContentEditor.jsx';
+import JobScheduleFields, { wibDisplay } from '../jobs/JobScheduleFields.jsx';
 
 export default function JobPostDialog({ categories, initialCompanyId, onClose, onPublished, returnToDashboard, onManageCompany }) {
   const dialog = useRef(null);
@@ -77,8 +80,13 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
 
   async function publish(event) {
     event.preventDefault();
-    const fields = Object.fromEntries(new FormData(event.currentTarget));
     if (!availableChoice || !locations?.length) return;
+    const { content, error: contentError } = jobEditorValues(event.currentTarget);
+    if (contentError) {
+      setError(contentError);
+      return;
+    }
+    const fields = Object.fromEntries(new FormData(event.currentTarget));
     requestKey.current ??= globalThis.crypto?.randomUUID?.() ?? null;
     setPending(true);
     setError('');
@@ -88,14 +96,9 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...fields, companyId: Number(companyId), locations: locations.map(({ key, ...location }) => location),
+          ...fields, ...content, companyId: Number(companyId), locations: locations.map(({ key, ...location }) => location),
           subcategoryId: Number(subcategory), packageChoice: availableChoice, requestKey: requestKey.current,
-          recruitment: {
-            systemApply: fields.systemApply === 'on', chatEnabled: fields.chatEnabled === 'on',
-            whatsapp: fields.whatsapp?.trim() ?? '', applicationEmail: fields.applicationEmail?.trim() ?? '',
-            gender: fields.gender || null, minAge: Number(fields.minAge) || null, maxAge: Number(fields.maxAge) || null,
-            education: Number(fields.education) || null, experience: fields.experience === '' ? null : Number(fields.experience), skillIds
-          }
+          recruitment: recruitmentFormValues(fields, skillIds)
         })
       });
       const data = await response.json();
@@ -118,7 +121,7 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
   }
 
   return (
-    <dialog ref={dialog} onClose={close} aria-labelledby="post-title">
+    <dialog ref={dialog} onClose={close} className={published ? undefined : 'job-posting-dialog'} aria-labelledby="post-title">
       <div className="dialog-heading">
         <span className="company-logo"><BriefcaseBusiness size={24} /></span>
         <button className="save-icon" onClick={() => dialog.current.close()} aria-label="Tutup formulir lowongan"><X size={20} /></button>
@@ -126,7 +129,9 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
       <h2 id="post-title">Pasang lowongan</h2>
       {published ? (
         <>
-          <p className="success" role="status"><Check size={18} />{published.title} sudah diterbitkan.</p>
+          <p className="success" role="status"><Check size={18} />{published.title}{published.scheduled
+            ? ' dijadwalkan tayang ' + wibDisplay(published.listingStartsAt) + '.'
+            : ' sudah diterbitkan.'}</p>
           <button className="primary" onClick={() => dialog.current.close()}>{returnToDashboard ? 'Kembali ke dashboard' : 'Lihat daftar lowongan'}</button>
         </>
       ) : companies?.length ? (
@@ -182,7 +187,7 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
           <div className="form-columns">
             <label><span id="post-employment-label">Tipe pekerjaan</span>
               <select aria-labelledby="post-employment-label" name="employmentType" defaultValue="" required>
-                <option value="">Pilih tipe</option><option>Penuh waktu</option><option>Paruh waktu</option><option>Kontrak</option><option>Magang</option>
+                <EmploymentTypeOptions empty="Pilih tipe kerja" />
               </select>
             </label>
             <label><span id="post-arrangement-label">Cara kerja</span>
@@ -192,7 +197,9 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
             </label>
           </div>
           <label>Kisaran gaji<input name="salary" placeholder="Rp5–8 juta per bulan" maxLength={80} required /></label>
-          <label>Deskripsi pekerjaan<textarea name="description" rows={4} maxLength={3000} required /></label>
+          <JobContentEditor label="Deskripsi pekerjaan" name="descriptionBlocks" limit={3000} required disabled={pending} />
+          <JobContentEditor label="Persyaratan" name="requirementsBlocks" limit={2000} disabled={pending} />
+          <JobScheduleFields listingDays={options.find(item => item.key === availableChoice)?.listingDays} />
           <RecruitmentFields catalog={skillCatalog} skillIds={skillIds} onSkillsChange={setSkillIds} />
           {error && <p className="error" role="alert">{error}</p>}
           {categories.length === 0 && <p role="status">Kategori belum tersedia. Muat ulang halaman untuk mencoba lagi.</p>}

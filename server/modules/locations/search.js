@@ -14,6 +14,14 @@ export async function searchLocations(req, res) {
          cities.name AS city, provinces.name AS province
        FROM cities JOIN provinces
          ON (provinces.country_code, provinces.code) = (cities.country_code, cities.province_code)
+     ), tag_contexts AS (
+       SELECT coverage.tag_id, concat_ws(', ', districts.name, regions.city, provinces.name) AS context
+       FROM location_tag_regions AS coverage
+       JOIN provinces ON (provinces.country_code, provinces.code) = (coverage.country_code, coverage.province_code)
+       LEFT JOIN regions ON (regions.country_code, regions.province_code, regions.city_code) =
+         (coverage.country_code, coverage.province_code, coverage.city_code)
+       LEFT JOIN districts ON (districts.country_code, districts.province_code, districts.city_code, districts.code) =
+         (coverage.country_code, coverage.province_code, coverage.city_code, coverage.district_code)
      ), choices AS (
        SELECT concat_ws(':', 'province', country_code, code) AS key, name,
          'Provinsi' AS kind, '' AS context, 1 AS priority
@@ -28,12 +36,11 @@ export async function searchLocations(req, res) {
        FROM districts JOIN regions USING (country_code, province_code, city_code)
        UNION ALL
        SELECT 'tag:' || location_tags.id, location_tags.name, location_tag_types.name,
-         concat_ws(', ', districts.name, city, province), 4
-       FROM location_tags JOIN regions USING (country_code, province_code, city_code)
+         string_agg(DISTINCT tag_contexts.context, ' · ' ORDER BY tag_contexts.context), 4
+       FROM location_tags JOIN tag_contexts ON tag_contexts.tag_id = location_tags.id
        JOIN location_tag_types ON location_tag_types.code = location_tags.type_code
-       LEFT JOIN districts ON (districts.country_code, districts.province_code, districts.city_code, districts.code) =
-         (location_tags.country_code, location_tags.province_code, location_tags.city_code, location_tags.district_code)
        WHERE location_tags.active
+       GROUP BY location_tags.id, location_tag_types.name
        UNION ALL
        SELECT 'group:' || groups.id, groups.name, 'Grup wilayah', '', 1
        FROM region_groups AS groups WHERE groups.active AND EXISTS (
@@ -46,6 +53,10 @@ export async function searchLocations(req, res) {
      FROM choices
      WHERE strpos(lower(name), $1) > 0
        OR (strpos($1, ',') > 0 AND strpos(lower(concat_ws(', ', name, NULLIF(context, ''))), $1) > 0)
+       OR (strpos($1, ',') > 0 AND EXISTS (
+         SELECT 1 FROM tag_contexts WHERE choices.key = 'tag:' || tag_contexts.tag_id
+           AND strpos(lower(concat_ws(', ', choices.name, tag_contexts.context)), $1) > 0
+       ))
      ORDER BY (lower(name) = $1) DESC, priority, (strpos(lower(name), $1) = 1) DESC, name, context, key
      LIMIT 12`, [term]
   );

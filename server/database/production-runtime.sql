@@ -56,6 +56,21 @@ GRANT INSERT, DELETE ON categories, subcategories TO loker1_app;
 GRANT UPDATE (name) ON categories, subcategories TO loker1_app;
 GRANT INSERT, UPDATE, DELETE ON skills, article_categories, article_category_translations, location_tag_types TO loker1_app;
 GRANT DELETE ON countries, provinces, cities, districts, location_tags, region_groups TO loker1_app;
+GRANT SELECT, INSERT ON job_premium_requests TO loker1_app;
+GRANT UPDATE (status, reviewed_by, reviewed_at) ON job_premium_requests TO loker1_app;
+GRANT UPDATE (title, category, subcategory_id, location, employment_type, arrangement, salary, description,
+  content_blocks, listing_starts_at, content_revision, system_apply, chat_enabled, whatsapp, application_email,
+  required_gender, min_age, max_age, min_education, min_experience_months) ON jobs TO loker1_app;
+GRANT UPDATE (opening, requirements_text, company_profile, application_instructions) ON staff_job_postings TO loker1_app;
+GRANT UPDATE (address) ON job_work_locations TO loker1_app;
+GRANT DELETE ON job_work_locations, job_work_location_tags, job_locations, job_required_skills TO loker1_app;
+GRANT SELECT, INSERT, DELETE ON job_additional_subcategories, location_tag_regions TO loker1_app;
+GRANT SELECT, INSERT, UPDATE ON site_copy, candidate_promotions TO loker1_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON employment_types TO loker1_app;
+GRANT UPDATE (deleted_at, deleted_by) ON jobs TO loker1_app;
+GRANT UPDATE (archived_at, chat_suspended_at) ON users TO loker1_app;
+GRANT INSERT ON database_backup_downloads TO loker1_app;
+GRANT DELETE ON companies TO loker1_app;
 
 ALTER ROLE loker1_app IN DATABASE loker1 SET statement_timeout = '5s';
 ALTER ROLE loker1_app IN DATABASE loker1 SET lock_timeout = '2s';

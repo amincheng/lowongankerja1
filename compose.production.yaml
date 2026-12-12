@@ -21,6 +21,10 @@ services:
   web:
     build: .
     image: lowongankerja1-web
+    group_add:
+      - "${DB_BACKUP_READER_GID:-1000}"
+    volumes:
+      - ./.database-backups:/var/lib/lowongankerja1/backups:ro
     environment:
       PORT: 3001
       COOKIE_SECURE: "true"
@@ -36,6 +40,7 @@ services:
       PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
       SMTP_URL: ${SMTP_URL:-}
       SMTP_FROM: ${SMTP_FROM:-}
+      PG_BACKUP_DIRECTORY: /var/lib/lowongankerja1/backups
     depends_on:
       db:
         condition: service_healthy

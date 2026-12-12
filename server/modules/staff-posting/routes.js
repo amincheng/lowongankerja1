@@ -7,6 +7,9 @@ import { validEmployerType } from '../companies/profile.js';
 import { insertJob, postingError, prepareLocations, validText } from '../employers/posting.js';
 import { publicListing, validRequestKey } from '../job-packages/credits.js';
 import { requireWebsitePermission } from '../jobs/publication.js';
+import { readJobContent } from '../jobs/content.js';
+import { readSchedule } from '../jobs/schedule.js';
+import { validEmploymentTypeName } from '../jobs/employment-types.js';
 import { jobCodePath } from '../jobs/public-url.js';
 import { recruitmentOptions, validId } from '../recruitment/rules.js';
 import { companyLogoBody, companyLogoUrl, uploadCompanyLogo } from '../storage/company-logo.js';
@@ -18,7 +21,8 @@ staffPosting.use(requireWebsitePermission('post_employer_jobs'));
 
 const postings = `SELECT jobs.id, jobs.title, jobs.company, users.email, users.id AS "employerId", users.active,
        jobs.company_id AS "companyId", ${companyLogoUrl} AS "logoUrl",
-       (${publicListing}) AS "isPublic",
+       (${publicListing}) AS "isPublic", jobs.listing_starts_at AS "listingStartsAt",
+       (jobs.publication_status = 'active' AND jobs.listing_starts_at > now()) AS scheduled,
        staff_job_postings.notified_at AS "notifiedAt", staff_job_postings.test_sent_at AS "testSentAt",
        employer_setups.user_id IS NOT NULL AS "needsSetup", employer_setups.expires_at > now() AS "setupReady"
   FROM staff_job_postings JOIN jobs ON jobs.id = staff_job_postings.job_id
@@ -27,8 +31,8 @@ const postings = `SELECT jobs.id, jobs.title, jobs.company, users.email, users.i
   LEFT JOIN employer_setups ON employer_setups.user_id = users.id`;
 const visiblePostings = '($1::integer IS NULL OR staff_job_postings.posted_by = $1)';
 const actorFilter = user => user.role === 'super_admin' ? null : user.id;
-const displayPosting = ({ id, title, company, email, notifiedAt, needsSetup, setupReady, isPublic, logoUrl }) => ({
-  id, title, company, email, notifiedAt, needsSetup, setupReady: Boolean(setupReady), isPublic, logoUrl, url: jobCodePath(id)
+const displayPosting = ({ id, title, company, email, notifiedAt, needsSetup, setupReady, isPublic, listingStartsAt, scheduled, logoUrl }) => ({
+  id, title, company, email, notifiedAt, needsSetup, setupReady: Boolean(setupReady), isPublic, listingStartsAt, scheduled, logoUrl, url: jobCodePath(id)
 });
 
 class PostingError extends Error {
@@ -47,7 +51,7 @@ async function readPosting(client, user, jobId) {
 
 staffPosting.get('/', async (_req, res) => {
   const { rows } = await pool.query(
-    postings + ' WHERE ' + visiblePostings + ' ORDER BY jobs.id DESC LIMIT 20', [actorFilter(res.locals.websiteUser)]
+    postings + ' WHERE jobs.deleted_at IS NULL AND ' + visiblePostings + ' ORDER BY jobs.id DESC LIMIT 20', [actorFilter(res.locals.websiteUser)]
   );
   res.json({ posts: rows.map(displayPosting), mailEnabled, logoEnabled: storageEnabled('media') });
 });
@@ -94,21 +98,30 @@ async function companyForPosting(client, employerId, { name, profile, employerTy
 }
 
 staffPosting.post('/', async (req, res) => {
-  const { requestKey, email, company, companyProfile, title, employmentType, category, subcategoryId, employerType = 'company', industry = '',
-    locations, opening, requirementsText, description, applicationInstructions, arrangement = 'Di kantor', salary = '' } = req.body ?? {};
+  const { requestKey, email, company, title, employmentType, category, subcategoryId, employerType = 'company', industry = '',
+    locations, openingBlocks, companyProfileBlocks, requirementsText, descriptionBlocks, requirementsBlocks, applicationInstructions,
+    arrangement = 'Di kantor', salary = '' } = req.body ?? {};
   const recipient = normalizeEmail(email);
-  const fields = [[company, 120], [companyProfile, 3000], [title, 120], [opening, 1000],
-    [requirementsText, 2000], [description, 3000], [applicationInstructions, 1500]];
+  const description = readJobContent(descriptionBlocks, req.body?.description, 3000, false);
+  const requirements = readJobContent(requirementsBlocks, requirementsText, 2000);
+  const opening = readJobContent(openingBlocks, req.body?.opening, 1000);
+  const companyProfile = readJobContent(companyProfileBlocks, req.body?.companyProfile, 3000);
+  if (!description || !requirements || !opening || !companyProfile) {
+    return res.status(400).json({ error: 'Periksa isi dan batas karakter profil pemberi kerja, pembukaan, persyaratan, serta deskripsi.' });
+  }
+  const fields = [[company, 120], [title, 120], [applicationInstructions, 1500]];
   if (!recipient || !requestKey || !validRequestKey(requestKey) ||
       fields.some(([value, limit]) => !validText(value, limit) || !value.trim()) || !validText(salary, 80) ||
       !validEmployerType(employerType) || !validText(industry, 120) ||
       (category !== undefined && (!validText(category, 120) || !category.trim())) ||
-      !validId(subcategoryId) || !['Penuh waktu', 'Paruh waktu', 'Kontrak', 'Magang'].includes(employmentType) ||
+      !validId(subcategoryId) || !validEmploymentTypeName(employmentType) ||
       !['Di kantor', 'Hibrida', 'Remote'].includes(arrangement)) {
     return res.status(400).json({ error: 'Periksa email perusahaan dan kelengkapan data iklan.' });
   }
   const prepared = Array.isArray(locations) && locations.length <= 20 && prepareLocations(locations);
   const settings = recruitmentOptions(req.body.recruitment);
+  const schedule = readSchedule(req.body);
+  if (!schedule) return res.status(400).json({ error: 'Periksa waktu mulai dan waktu akhir tayang WIB.' });
   if (!prepared || !settings || (settings.applicationEmail && !normalizeEmail(settings.applicationEmail))) {
     return res.status(400).json({ error: 'Periksa lokasi kerja, persyaratan kandidat, dan pilihan melamar.' });
   }
@@ -128,10 +141,11 @@ staffPosting.post('/', async (req, res) => {
       }
       const userId = await employerForPosting(client, recipient);
       const companyId = await companyForPosting(client, userId, {
-        name: company.trim(), profile: companyProfile.trim(), employerType, industry: industry.trim()
+        name: company.trim(), profile: companyProfile.text, employerType, industry: industry.trim()
       });
       const posting = await insertJob(client, {
-        companyId, title, prepared, employmentType, arrangement, salary, description, userId, subcategoryId, settings
+        companyId, title, prepared, employmentType, arrangement, salary, description, requirements, opening, companyProfile,
+        userId, subcategoryId, settings, schedule
       });
       if (!posting.allowed) throw new PostingError(403, 'Izin perusahaan belum aktif.');
       const error = postingError(posting);
@@ -141,7 +155,7 @@ staffPosting.post('/', async (req, res) => {
         `INSERT INTO staff_job_postings (job_id, posted_by, employer_id, request_key, company_profile, opening,
             requirements_text, application_instructions)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [jobId, actor.id, userId, requestKey, companyProfile.trim(), opening.trim(), requirementsText.trim(), applicationInstructions.trim()]
+        [jobId, actor.id, userId, requestKey, companyProfile.text, opening.text, requirements.text, applicationInstructions.trim()]
       );
     }
     const job = await readPosting(client, actor, jobId);

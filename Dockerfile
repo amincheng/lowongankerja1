@@ -5,6 +5,7 @@ RUN npm ci --no-audit --no-fund
 COPY index.html vite.config.js ./
 COPY public ./public
 COPY src ./src
+COPY server/site-pages.js server/site-content-defaults.js ./server/
 RUN npm run build
 
 FROM node:22-bookworm-slim

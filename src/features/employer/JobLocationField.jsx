@@ -1,5 +1,5 @@
 import React from 'react';
-import LocationRegion, { cityPath, emptyRegion, useLocationList } from '../../shared/LocationRegion.jsx';
+import LocationRegion, { cityPath, emptyRegion, tagMatchesDistrict, useLocationList } from '../../shared/LocationRegion.jsx';
 
 export const emptyWorkLocation = { ...emptyRegion, address: '', tagIds: [] };
 
@@ -22,8 +22,7 @@ export function prefillJobLocations(companyLocations) {
 export default function JobLocationField({ index, location, onChange, onRemove, disabled }) {
   const path = cityPath(location);
   const tags = useLocationList(path && path + '/tags', 'tags');
-  const available = (tags?.items ?? []).filter(tag => !location.districtCode ||
-    !tag.districtCode || tag.districtCode === location.districtCode);
+  const available = (tags?.items ?? []).filter(tag => tagMatchesDistrict(tag, location.districtCode));
   const unavailable = tags?.items && location.tagIds.some(id => !available.some(tag => tag.id === id));
 
   return <fieldset className="job-location-options" disabled={disabled}>
