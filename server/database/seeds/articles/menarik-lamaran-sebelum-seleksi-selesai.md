@@ -1,0 +1,27 @@
+Setelah mengirim lamaran, Anda masih bisa memutuskan untuk menariknya. Jadwal kerja mungkin berubah, perjalanan yang semula terlihat mudah ternyata sulit, atau Anda sudah menerima pekerjaan di tempat lain. Keputusan ini menyangkut satu proses yang sedang berjalan. Perekrut mungkin perlu membatalkan undangan atau melanjutkan penjadwalan dengan kandidat lain. Informasi yang paling berguna baginya adalah posisi yang Anda maksud, keputusan Anda, dan sejak kapan keputusan itu berlaku. Anda bisa menyampaikan ketiganya dengan singkat sekaligus menjaga hubungan profesional.
+
+## Kenali tahap yang sedang berjalan
+
+Periksa email terakhir, akun portal karier, dan undangan yang sudah masuk ke kalender. Jika lamaran baru dikirim dan portal menyediakan tombol penarikan, gunakan jalur itu. Simpan konfirmasi yang muncul supaya Anda tahu bahwa pengajuan untuk posisi yang tepat sudah tercatat. Jika perekrut sudah menghubungi Anda untuk tes atau wawancara, balas percakapan tersebut. Orang yang menyiapkan jadwal perlu mengetahui pembatalan, terutama bila wawancara melibatkan beberapa anggota tim atau sesi tatap muka.
+
+Bedakan keputusan untuk menarik lamaran dari kebutuhan menjadwalkan ulang. Misalnya, Anda masih berminat pada posisi operator gudang, tetapi sesi Selasa pagi berbenturan dengan tanggung jawab yang sudah dijadwalkan. Dalam situasi tersebut, sampaikan bahwa Anda masih ingin berpartisipasi dan tawarkan jadwal baru yang jelas. Jika persoalannya ada pada pola giliran kerja yang wajib dan Anda memang tidak sanggup mengikutinya, selesaikan proses dengan menyampaikan penarikan. Kejelasan itu membantu kedua pihak mengatur waktunya.
+
+## Sebutkan posisi secara tepat
+
+Perekrut dapat menangani beberapa posisi dengan nama serupa. Sertakan judul, kode jika tersedia, dan lokasi yang tercantum di undangan. Ingat bahwa penarikan dari satu posisi bisa berbeda dari penarikan semua lamaran di perusahaan yang sama. Misalnya, Anda melamar untuk dua lokasi karena awalnya bersedia pindah, lalu memutuskan untuk tetap tinggal di kota asal. Sebutkan lamaran untuk lokasi mana yang ditarik dan proses mana yang masih ingin Anda lanjutkan. Periksa nomor atau nama lowongan sebelum pesan dikirim.
+
+Contoh pesan untuk wawancara yang sudah terjadwal ialah “Selamat siang, Ibu Laras. Saya ingin menarik lamaran untuk posisi Admin Pengiriman di Bekasi dan membatalkan sesi wawancara Jumat pukul 10.00. Saya sudah memutuskan menerima tawaran pekerjaan lain. Terima kasih atas waktu yang telah disiapkan.” Nama pihak yang dituju serta informasi jadwal membuat pesan itu mudah diteruskan kepada tim terkait tanpa perlu menebak posisi yang dimaksud. Alasan boleh disampaikan dalam satu kalimat jika Anda nyaman menjelaskannya.
+
+## Tetapkan batas informasi yang ingin diberikan
+
+Anda tidak harus menjelaskan percakapan keluarga, menyebut nama perusahaan yang memberi tawaran lain, atau mengirim ulang dokumen yang sudah dikumpulkan. Pilih keterangan yang cukup untuk menjelaskan perubahan. Bila penyebabnya adalah jadwal penempatan, tulis bahwa jadwal tersebut belum bisa Anda penuhi. Jika alasan bersifat pribadi, pernyataan bahwa Anda menarik diri setelah mempertimbangkan kembali ketersediaan sudah memadai. Gunakan bahasa yang sesuai dengan cara Anda sebelumnya berkomunikasi dengan perekrut.
+
+Jika proses seleksinya memberi informasi yang bermanfaat, Anda bisa menyebutkannya dalam ucapan terima kasih. Misalnya, penjelasan supervisor tentang pekerjaan akhir pekan membantu Anda menilai kesiapan dengan lebih baik. Sampaikan penghargaan itu sebagai bagian dari percakapan yang sudah terjadi. Bila suatu hari ada posisi dengan jadwal yang berbeda, Anda dapat menyatakan ketertarikan sesuai kondisi saat itu. Hindari kesan bahwa perekrut perlu menjanjikan kesempatan baru sekarang agar Anda mau mengakhiri proses dengan baik.
+
+## Rapikan undangan dan catatan pribadi
+
+Untuk sesi yang berlangsung hari ini atau besok, gunakan jalur komunikasi yang dipakai saat penjadwalan supaya kabar cepat diterima. Jika balasan belum datang sementara waktu sesi sudah dekat, satu pengingat ringkas melalui kontak yang secara resmi disebutkan di undangan bisa membantu. Perbarui juga status undangan kalender jika pengaturannya memungkinkan. Saat lamaran dicatat di portal dan email secara terpisah, periksa apakah Anda perlu menutup keduanya agar pengingat otomatis tidak terus berdatangan.
+
+Terakhir, perbarui catatan pribadi dengan judul, lokasi, tanggal penarikan, dan satu kalimat tentang penyebabnya. Jika Anda sedang mengirim banyak lamaran, catatan itu membantu menemukan pola. Dua proses yang berhenti karena lokasi mungkin menunjukkan bahwa batas perjalanan perlu dipikirkan sebelum mengisi formulir. Bila alasannya justru jadwal seleksi yang sulit disesuaikan, Anda bisa menentukan waktu yang siap ditawarkan sejak kontak pertama. Dengan begitu, keputusan mengenai satu lamaran juga membantu Anda memilih dan mengelola proses berikutnya secara lebih realistis.
+
+Jika Anda pernah menarik lamaran dari perusahaan tersebut dan ingin melamar kembali pada kesempatan lain, baca iklan baru sampai selesai. Sebutkan percakapan lama hanya jika konteksnya masih relevan. Anda dapat menjelaskan perubahan ketersediaan secara konkret, misalnya kini sudah pindah ke kota penempatan. Tim bisa menilai lamaran yang baru berdasarkan informasi terbaru, sementara Anda tetap memiliki catatan yang jelas tentang keputusan yang pernah diambil.
