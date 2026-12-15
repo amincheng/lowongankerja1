@@ -1914,6 +1914,126 @@ const articles = [
     category: 'pengembangan-skill',
     title: 'Menyusun Daftar Pengambilan Gambar untuk Video Demo Produk',
     excerpt: 'Ubah petunjuk pemakaian menjadi urutan gambar dan periksa apakah setiap perubahan penting dapat diikuti tanpa penjelasan suara.'
+  },
+  {
+    slug: 'dari-petugas-laundry-ke-pengatur-linen-hotel',
+    category: 'perencanaan-karier',
+    title: 'Dari Petugas Laundry ke Pengelola Persediaan Linen Hotel',
+    excerpt: 'Coba hitung kebutuhan seprai untuk satu lantai hotel dan telusuri ke mana perginya stok yang belum kembali ke lemari.'
+  },
+  {
+    slug: 'menghubungi-alumni-untuk-mengenal-pekerjaan',
+    category: 'pencarian-kerja',
+    title: 'Cara Menghubungi Alumni untuk Mengenal Pekerjaan yang Anda Incar',
+    excerpt: 'Susun pesan perkenalan dan pilih pertanyaan yang membantu Anda memahami tugas sehari-hari sebelum melamar.'
+  },
+  {
+    slug: 'menulis-pengalaman-kuliah-yang-belum-selesai-di-cv',
+    category: 'cv-portofolio',
+    title: 'Menulis Riwayat Kuliah yang Belum Selesai di CV',
+    excerpt: 'Bedakan status masih aktif, sedang mengambil jeda, dan sudah berhenti kuliah dengan contoh penulisan periode serta proyek yang relevan.'
+  },
+  {
+    slug: 'menjawab-pertanyaan-saat-tidak-tahu-jawaban-pelanggan',
+    category: 'wawancara-seleksi',
+    title: 'Cara Menjawab Pertanyaan Wawancara Saat Anda Belum Tahu Jawaban untuk Pelanggan',
+    excerpt: 'Latih percakapan singkat yang memperlihatkan cara memperjelas kebutuhan, mencari informasi, dan menepati janji untuk memberi kabar.'
+  },
+  {
+    slug: 'menerima-pesanan-di-toko-bingkai',
+    category: 'awal-karier',
+    title: 'Hari Pertama Menerima Pesanan di Toko Bingkai',
+    excerpt: 'Pelajari cara membedakan ukuran gambar, bukaan karton, dan sisi luar bingkai lewat satu contoh pesanan pelanggan.'
+  },
+  {
+    slug: 'latihan-membuat-takarir-video-pelatihan',
+    category: 'pengembangan-skill',
+    title: 'Latihan Membuat Takarir untuk Video Pelatihan Kerja',
+    excerpt: 'Gunakan rekaman pendek untuk berlatih membagi kalimat, menandai bunyi penting, dan memeriksa waktu munculnya teks.'
+  },
+  {
+    slug: 'kembali-bekerja-setelah-cuti-panjang',
+    category: 'kehidupan-kerja',
+    title: 'Menata Pagi Pertama Kembali Bekerja Setelah Cuti Panjang',
+    excerpt: 'Cari perubahan yang memengaruhi pekerjaan hari ini, cocokkan janji yang dibuat selama Anda pergi, dan pilih pesan yang perlu dijawab dahulu.'
+  },
+  {
+    slug: 'menanyakan-cara-menggunakan-anggaran-buku-karyawan',
+    category: 'kompensasi-benefit',
+    title: 'Cara Memanfaatkan Anggaran Buku dari Perusahaan',
+    excerpt: 'Pilih buku berdasarkan tugas yang sedang dihadapi dan pastikan jalur persetujuan, format buku, serta aturan penggunaannya sebelum memesan.'
+  },
+  {
+    slug: 'menyepakati-cara-memberi-koreksi-di-grup-kerja',
+    category: 'hubungan-kerja',
+    title: 'Membahas Cara Memberi Koreksi di Grup Kerja',
+    excerpt: 'Pisahkan informasi yang harus segera dibetulkan untuk seluruh tim dari pembicaraan pribadi tentang penyebab kesalahan.'
+  },
+  {
+    slug: 'menilai-contoh-panggilan-telepon-calon-resepsionis',
+    category: 'rekrutmen',
+    title: 'Menilai Simulasi Panggilan Telepon Calon Resepsionis',
+    excerpt: 'Gunakan satu skenario penelepon yang mengubah pesan untuk menilai ketepatan mendengar, mengonfirmasi, dan meneruskan informasi.'
+  },
+  {
+    slug: 'menjelaskan-rotasi-magang-di-halaman-karier',
+    category: 'employer-branding',
+    title: 'Menjelaskan Rotasi Magang di Halaman Karier Perusahaan',
+    excerpt: 'Tampilkan contoh perjalanan peserta dari satu bagian ke bagian lain agar pelamar memahami tugas, pilihan penempatan, dan hasil yang diharapkan.'
+  },
+  {
+    slug: 'mengatur-peminjaman-ruang-wawancara-mendadak',
+    category: 'operasional-hr',
+    title: 'Menyiapkan Ruang Cadangan Saat Wawancara Sebelumnya Belum Selesai',
+    excerpt: 'Atur perpindahan ruangan agar kandidat berikutnya mendapat petunjuk yang konsisten dan panel tetap memiliki waktu persiapan.'
+  },
+  {
+    slug: 'menilai-perkembangan-staf-pembuat-penawaran',
+    category: 'kinerja-talent',
+    title: 'Menilai Kemajuan Staf Pembuat Penawaran dari Jenis Revisi',
+    excerpt: 'Kelompokkan alasan perubahan penawaran agar permintaan baru pelanggan dan kesalahan penyusunan dapat dibahas secara terpisah.'
+  },
+  {
+    slug: 'memimpin-rapat-dengan-peserta-di-ruang-dan-daring',
+    category: 'kepemimpinan-budaya',
+    title: 'Memimpin Rapat Saat Sebagian Peserta Bergabung dari Cabang Lain',
+    excerpt: 'Atur penggunaan papan tulis, percakapan samping, dan pengambilan keputusan agar rekan di layar dapat mengikuti pembahasan di ruangan.'
+  },
+  {
+    slug: 'menguji-pesan-kesalahan-formulir-lamaran',
+    category: 'teknologi-hr',
+    title: 'Menguji Pesan Kesalahan Formulir Lamaran dari Sudut Pandang Pelamar',
+    excerpt: 'Periksa apakah pengguna dapat menemukan kolom bermasalah, memahami cara memperbaikinya, dan mengirim lamaran tanpa mengulang isian yang benar.'
+  },
+  {
+    slug: 'membaca-perbedaan-pola-kerja-hibrida',
+    category: 'tren-dunia-kerja',
+    title: 'Apa Arti Kerja Hibrida di Dua Lowongan yang Tampak Serupa?',
+    excerpt: 'Bandingkan siapa yang memilih hari masuk kantor, seberapa sering jadwal berubah, dan kegiatan apa yang tetap memerlukan kehadiran langsung.'
+  },
+  {
+    slug: 'menindaklanjuti-perkenalan-di-kelas-keterampilan',
+    category: 'pencarian-kerja',
+    title: 'Menindaklanjuti Perkenalan di Kelas Keterampilan untuk Mencari Kerja',
+    excerpt: 'Gunakan hasil latihan bersama untuk membuka percakapan lanjutan dan meminta petunjuk tentang jalur lamaran yang tepat.'
+  },
+  {
+    slug: 'portofolio-penerjemah-menu-restoran',
+    category: 'cv-portofolio',
+    title: 'Menyusun Portofolio Penerjemah dari Contoh Menu Restoran',
+    excerpt: 'Tunjukkan cara menjaga nama hidangan, menjelaskan istilah lokal, dan menandai bahan yang masih perlu ditanyakan kepada pemilik menu.'
+  },
+  {
+    slug: 'menjawab-pertanyaan-tentang-menerima-kritik-pelanggan',
+    category: 'wawancara-seleksi',
+    title: 'Menceritakan Kritik Pelanggan yang Mengubah Cara Anda Bekerja',
+    excerpt: 'Pilih satu komentar yang memicu perbaikan nyata dan jelaskan cara Anda memeriksa apakah perubahan tersebut membantu pelanggan berikutnya.'
+  },
+  {
+    slug: 'latihan-membaca-daftar-pesanan-buket-wisuda',
+    category: 'pengembangan-skill',
+    title: 'Latihan Mengelompokkan Pesanan Buket Wisuda Berdasarkan Jam Ambil',
+    excerpt: 'Coba susun urutan pengerjaan tiga pesanan dengan mempertimbangkan jam pengambilan, kesiapan kartu ucapan, dan waktu pengemasan.'
   }
 ];
 
