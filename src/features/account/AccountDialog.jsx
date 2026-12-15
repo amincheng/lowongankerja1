@@ -29,7 +29,7 @@ export default function AccountDialog({ user, initialSetup, initialEmployerRegis
 
   function showDelivery(data) {
     setRegisteredEmail(data.email);
-    setDelivery(data.sent ? 'sent' : 'failed');
+    setDelivery(data.activation === 'admin' ? 'admin' : data.sent ? 'sent' : 'failed');
   }
 
   async function confirmEmail() {
@@ -184,8 +184,8 @@ export default function AccountDialog({ user, initialSetup, initialEmployerRegis
         </form>
       ) : registering ? (
         <form key="registration" className="application account-form" onSubmit={register}>
-          <p>{registering === 'job-seeker' ? 'Verifikasi email Anda sebelum masuk untuk melamar dan mengisi profil.' :
-            'Aktifkan akun melalui email sebelum masuk dan mengunggah logo profil.'}</p>
+          <p>{registering === 'job-seeker' ? 'Setelah akun aktif, Anda bisa masuk untuk melamar dan mengisi profil.' :
+            'Setelah akun aktif, Anda bisa masuk dan mengunggah logo profil.'}</p>
           {registering === 'employer' && <>
             <EmployerTypeField value={employerType} onChange={event => setEmployerType(event.target.value)} disabled={pending} />
             <label>{employerType === 'individual' ? 'Nama pemberi kerja' : 'Nama perusahaan'}
@@ -214,7 +214,8 @@ export default function AccountDialog({ user, initialSetup, initialEmployerRegis
           <>
             {delivery === 'sent' && <p className="success" role="status">Periksa email dari admin@lowongan1.com di {registeredEmail}, termasuk folder spam. Tautan aktivasi berlaku 24 jam.</p>}
             {delivery === 'failed' && <p className="error" role="alert">Akun tersimpan, tetapi email aktivasi gagal dikirim. Coba kirim ulang setelah satu menit.</p>}
-            {delivery && <p>Untuk mengirim ulang tautan, isi email dan kata sandi pendaftaran.</p>}
+            {delivery === 'admin' && <p role="status">Akun {registeredEmail} sudah terdaftar dan sedang menunggu aktivasi oleh pengelola situs.</p>}
+            {delivery && delivery !== 'admin' && <p>Untuk mengirim ulang tautan, isi email dan kata sandi pendaftaran.</p>}
             <label>Email<input name="email" type="email" autoComplete="username" maxLength={254}
               defaultValue={activatedEmail || registeredEmail || setupEmail || initialLoginEmail} required /></label>
             <label>Kata sandi<input name="password" type="password" autoComplete="current-password" maxLength={256} required /></label>
@@ -232,7 +233,7 @@ export default function AccountDialog({ user, initialSetup, initialEmployerRegis
         ) : (
           <div className="account-actions">
             <button className="primary" disabled={pending || !captchaReady}>{pending ? 'Masuk…' : 'Masuk'} <LogIn size={17} /></button>
-            {delivery && <button className="secondary" type="submit" value="resend" disabled={pending || !captchaReady}>Kirim ulang email aktivasi</button>}
+            {delivery && delivery !== 'admin' && <button className="secondary" type="submit" value="resend" disabled={pending || !captchaReady}>Kirim ulang email aktivasi</button>}
             <button className="secondary" type="button" disabled={pending} onClick={() => { setError(''); setDelivery(''); setCaptchaReady(false); setSetup(true); }}>Aktifkan akun pemberi kerja</button>
             <button className="secondary" type="button" disabled={pending} onClick={() => showRegistration('job-seeker')}>Daftar sebagai pencari kerja</button>
             <button className="secondary" type="button" disabled={pending} onClick={() => showRegistration('employer')}>Daftar sebagai pemberi kerja</button>

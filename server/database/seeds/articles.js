@@ -2401,6 +2401,186 @@ const articles = [
     category: 'awal-karier',
     title: 'Pertama Kali Menerima Barang Titipan Jual di Toko Kerajinan',
     excerpt: 'Pelajari cara memisahkan barang dari dua perajin, mencatat jumlah yang diterima, dan melacak barang yang kembali kepada pemiliknya.'
+  },
+  {
+    slug: 'dari-penjaga-kebun-bibit-ke-petugas-pengadaan-tanaman',
+    category: 'perencanaan-karier',
+    title: 'Dari Penjaga Kebun Bibit ke Petugas Pengadaan Tanaman',
+    excerpt: 'Latih cara menerjemahkan permintaan penata taman menjadi spesifikasi yang bisa dijawab beberapa pemasok.'
+  },
+  {
+    slug: 'menyikapi-lowongan-yang-ditutup-sebelum-tenggat',
+    category: 'pencarian-kerja',
+    title: 'Apa yang Bisa Dilakukan Saat Lowongan Ditutup Lebih Awal?',
+    excerpt: 'Periksa status pendaftaran dan pilih langkah yang sesuai jika iklan menghilang ketika Anda masih menyiapkan lamaran.'
+  },
+  {
+    slug: 'menulis-pengalaman-menguji-aplikasi-sebagai-pengguna',
+    category: 'cv-portofolio',
+    title: 'Menampilkan Pengalaman Uji Coba Aplikasi di Portofolio Pemula',
+    excerpt: 'Susun satu temuan dari latihan menggunakan aplikasi menjadi laporan yang bisa diikuti pembaca lain.'
+  },
+  {
+    slug: 'menjawab-pertanyaan-tentang-hasil-yang-sulit-diukur',
+    category: 'wawancara-seleksi',
+    title: 'Menjelaskan Pekerjaan Pencegahan Saat Pewawancara Meminta Bukti Hasil',
+    excerpt: 'Gunakan jejak pemeriksaan untuk menunjukkan masalah yang sempat Anda temukan tanpa menebak kerugian yang mungkin terjadi.'
+  },
+  {
+    slug: 'bertugas-di-meja-daftar-tunggu-restoran',
+    category: 'awal-karier',
+    title: 'Giliran Pertama Mengelola Daftar Tunggu Restoran',
+    excerpt: 'Pelajari cara mencatat ukuran rombongan, menjelaskan waktu tunggu, dan menangani meja yang tersedia untuk jumlah tamu berbeda.'
+  },
+  {
+    slug: 'latihan-menghitung-kebutuhan-label-dari-gulungan',
+    category: 'pengembangan-skill',
+    title: 'Berapa Gulung Label yang Perlu Disiapkan untuk Satu Giliran?',
+    excerpt: 'Latih cara menghitung kebutuhan label ketika ada sisa gulungan, pencetakan percobaan, dan dua desain yang tidak bisa saling menggantikan.'
+  },
+  {
+    slug: 'menolak-undangan-rapat-yang-hanya-memerlukan-data',
+    category: 'kehidupan-kerja',
+    title: 'Ketika Anda Diundang Rapat Hanya untuk Menyampaikan Satu Angka',
+    excerpt: 'Periksa kebutuhan penyelenggara dan tawarkan cara memberi data tanpa kehilangan kesempatan menjawab pertanyaan penting.'
+  },
+  {
+    slug: 'menanyakan-skema-penggantian-biaya-pameran-profesi',
+    category: 'kompensasi-benefit',
+    title: 'Memakai Fasilitas Konferensi Karyawan untuk Mengikuti Acara Profesi',
+    excerpt: 'Bedakan persetujuan hadir, cakupan biaya, dan tugas setelah acara sebelum memilih tiket konferensi.'
+  },
+  {
+    slug: 'menyelesaikan-perbedaan-definisi-pekerjaan-selesai',
+    category: 'hubungan-kerja',
+    title: 'Saat Rekan Menganggap Tugas Sudah Selesai tetapi Anda Masih Menunggu',
+    excerpt: 'Gunakan satu contoh serah terima untuk menyepakati arti status selesai dan bukti yang dibutuhkan penerima pekerjaan.'
+  },
+  {
+    slug: 'menilai-kandidat-yang-mengajukan-pertanyaan-saat-tes',
+    category: 'rekrutmen',
+    title: 'Cara Menilai Pertanyaan Klarifikasi Kandidat dalam Tes Praktik',
+    excerpt: 'Siapkan jawaban yang konsisten untuk permintaan informasi dan bedakan pertanyaan tentang tujuan tugas dari permintaan bantuan mengerjakannya.'
+  },
+  {
+    slug: 'menulis-keterangan-bahasa-kerja-di-iklan',
+    category: 'employer-branding',
+    title: 'Menjelaskan Kapan Karyawan Perlu Memakai Bahasa Asing di Tempat Kerja',
+    excerpt: 'Ganti syarat bahasa yang sulit dibayangkan dengan contoh percakapan, dokumen, dan frekuensi penggunaan pada satu posisi.'
+  },
+  {
+    slug: 'menata-pengembalian-barang-saat-program-magang-selesai',
+    category: 'operasional-hr',
+    title: 'Mengatur Pengembalian Perlengkapan Saat Satu Angkatan Magang Selesai',
+    excerpt: 'Buat jadwal penerimaan yang memisahkan barang pribadi peserta, pinjaman per orang, dan alat yang digunakan satu kelompok.'
+  },
+  {
+    slug: 'mengukur-kualitas-jawaban-petugas-meja-informasi',
+    category: 'kinerja-talent',
+    title: 'Menilai Petunjuk Arah Petugas Informasi dengan Uji Jalan Singkat',
+    excerpt: 'Coba ikuti penjelasan petugas dari tempat pengunjung berdiri untuk menemukan petunjuk yang hilang di persimpangan gedung.'
+  },
+  {
+    slug: 'menangani-usulan-serupa-dari-dua-cabang',
+    category: 'kepemimpinan-budaya',
+    title: 'Ketika Dua Cabang Mengusulkan Perbaikan yang Hampir Sama',
+    excerpt: 'Bandingkan masalah asal, pilih bagian yang bisa diuji bersama, dan beri tiap cabang ruang untuk mempertahankan kebutuhan setempat.'
+  },
+  {
+    slug: 'menguji-tautan-lowongan-yang-dibagikan-setelah-posisi-ditutup',
+    category: 'teknologi-hr',
+    title: 'Menguji Tautan Lowongan Lama Setelah Posisi Terisi',
+    excerpt: 'Periksa apa yang dilihat pelamar ketika membuka tautan tersimpan dan apakah mereka bisa menemukan posisi lain tanpa tertukar dengan iklan lama.'
+  },
+  {
+    slug: 'membaca-lowongan-pemeriksa-hasil-transkripsi-otomatis',
+    category: 'tren-dunia-kerja',
+    title: 'Apa yang Dikerjakan Pemeriksa Hasil Transkripsi Otomatis?',
+    excerpt: 'Bandingkan tugas memperbaiki kata, menandai pergantian pembicara, dan menyunting naskah akhir sebelum memilih lowongan transkripsi.'
+  },
+  {
+    slug: 'membedakan-lowongan-kantor-pusat-dan-mitra-gerai',
+    category: 'pencarian-kerja',
+    title: 'Mengenali Pihak yang Merekrut Saat Beberapa Gerai Memakai Merek Sama',
+    excerpt: 'Cocokkan nama perusahaan, cabang penempatan, dan kontak seleksi ketika satu merek muncul dalam beberapa iklan dari pengelola berbeda.'
+  },
+  {
+    slug: 'menyajikan-portofolio-pengelola-podcast',
+    category: 'cv-portofolio',
+    title: 'Menyusun Portofolio Produser Podcast dari Satu Episode Percobaan',
+    excerpt: 'Perlihatkan keputusan produksi lewat pertanyaan wawancara, pilihan potongan suara, dan catatan perubahan durasi.'
+  },
+  {
+    slug: 'menjawab-wawancara-saat-hasil-kerja-tim-tidak-tercapai',
+    category: 'wawancara-seleksi',
+    title: 'Menceritakan Target Tim yang Meleset tanpa Menyalahkan Rekan',
+    excerpt: 'Gunakan perbandingan target dan hasil untuk menjelaskan keputusan Anda, tanggung jawab bersama, serta pelajaran yang bisa dipakai pada proyek berikutnya.'
+  },
+  {
+    slug: 'latihan-mengelompokkan-komentar-survei-terbuka',
+    category: 'pengembangan-skill',
+    title: 'Belajar Mengelompokkan Komentar Survei yang Memuat Lebih dari Satu Keluhan',
+    excerpt: 'Gunakan empat jawaban rekaan untuk membedakan jumlah responden, jumlah komentar, dan jumlah topik yang muncul.'
+  },
+  {
+    slug: 'mengubah-skripsi-menjadi-contoh-analisis-untuk-perekrut',
+    category: 'cv-portofolio',
+    title: 'Mengubah Skripsi Menjadi Contoh Analisis Satu Halaman untuk Perekrut',
+    excerpt: 'Pilih satu temuan, tunjukkan cara Anda memeriksanya, dan terangkan batas kesimpulannya lewat contoh penelitian tentang antrean kantin.'
+  },
+  {
+    slug: 'menanyakan-akses-ruang-wawancara-bagi-pengguna-kursi-roda',
+    category: 'pencarian-kerja',
+    title: 'Cara Memastikan Akses Ruang Wawancara bagi Pengguna Kursi Roda',
+    excerpt: 'Gunakan contoh pesan untuk menanyakan rute dari titik turun kendaraan hingga ruang wawancara dan menyepakati pilihan lain jika ada hambatan.'
+  },
+  {
+    slug: 'menjawab-pertanyaan-tentang-pekerjaan-yang-dihentikan',
+    category: 'wawancara-seleksi',
+    title: 'Menjawab Pertanyaan Wawancara tentang Kebiasaan Kerja yang Anda Tinggalkan',
+    excerpt: 'Pakai satu contoh pekerjaan rutin yang Anda hentikan untuk menunjukkan cara memeriksa manfaatnya dan menjaga agar informasi penting tetap sampai.'
+  },
+  {
+    slug: 'mencocokkan-buku-dengan-daftar-pesanan-sekolah',
+    category: 'awal-karier',
+    title: 'Memeriksa Edisi Buku Saat Menyiapkan Pesanan Sekolah',
+    excerpt: 'Pelajari cara mengenali dua buku bersampul mirip dan mencatat kekurangan per edisi sebelum paket kelas ditutup.'
+  },
+  {
+    slug: 'latihan-menghitung-rata-rata-waktu-layanan-dua-loket',
+    category: 'pengembangan-skill',
+    title: 'Mengapa Rata-Rata Waktu Layanan Dua Loket Bisa Menyesatkan?',
+    excerpt: 'Coba hitung rata-rata gabungan dari dua loket dengan jumlah pelanggan berbeda dan lihat bagaimana hasilnya berubah ketika satu loket lebih ramai.'
+  },
+  {
+    slug: 'menyambut-kembali-rekan-setelah-penugasan-panjang',
+    category: 'kepemimpinan-budaya',
+    title: 'Saat Rekan Kembali dari Penugasan Panjang dan Peran Tim Sudah Berubah',
+    excerpt: 'Rancang percakapan pertama untuk menyepakati tugas yang kembali, tanggung jawab yang menetap, dan cara memberi kabar kepada pihak yang dilayani.'
+  },
+  {
+    slug: 'menilai-tes-ketik-dengan-koreksi-nama-dan-angka',
+    category: 'rekrutmen',
+    title: 'Merancang Tes Ketik Saat Ketepatan Nama dan Nomor Lebih Penting dari Kecepatan',
+    excerpt: 'Buat bahan uji yang membedakan kesalahan identitas, kekeliruan format, dan pekerjaan yang belum selesai agar hasil seleksi mudah dijelaskan.'
+  },
+  {
+    slug: 'mengatur-jadwal-pendampingan-saat-pelatih-berbeda-giliran',
+    category: 'operasional-hr',
+    title: 'Menyambungkan Pelatihan Karyawan Baru di Antara Dua Giliran Kerja',
+    excerpt: 'Buat catatan latihan yang membantu pendamping kedua menentukan kapan perlu memberi contoh dan kapan peserta sudah siap mencoba sendiri.'
+  },
+  {
+    slug: 'menyusun-rutinitas-mingguan-di-dua-tempat-kerja',
+    category: 'kehidupan-kerja',
+    title: 'Menyusun Rutinitas Mingguan Saat Punya Dua Tempat Kerja Tetap',
+    excerpt: 'Petakan barang yang perlu dibawa, pekerjaan yang hanya bisa dilakukan di satu lokasi, dan persiapan ketika hari kerja berpindah kantor.'
+  },
+  {
+    slug: 'menjajaki-profesi-pengembang-koleksi-perpustakaan',
+    category: 'perencanaan-karier',
+    title: 'Dari Meja Sirkulasi ke Tim Pemilihan Koleksi Perpustakaan',
+    excerpt: 'Coba susun usulan pembelian tiga buku dengan mempertimbangkan antrean peminjam, kondisi salinan, dan kebutuhan pembaca yang belum terlayani.'
   }
 ];
 

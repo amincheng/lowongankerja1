@@ -22,6 +22,16 @@ export DB_BACKUP_READER_GID=${DB_BACKUP_READER_GID:-1000}
 compose() { docker compose -f compose.production.yaml "$@"; }
 history() { compose exec -T db psql -X -qAt -v ON_ERROR_STOP=1 -U karir -d loker1 "$@"; }
 
+proxy_container=${DEPLOY_MAINTENANCE_PROXY:-}
+if [[ -z $proxy_container && -r .env ]]; then
+  proxy_container=$(sed -n 's/^DEPLOY_MAINTENANCE_PROXY=//p' .env)
+fi
+if [[ -z $proxy_container ]]; then
+  printf 'DEPLOY_MAINTENANCE_PROXY wajib diisi untuk deploy produksi.\n' >&2
+  exit 1
+fi
+docker exec "$proxy_container" test -d /config
+
 compose up -d --no-recreate --wait --wait-timeout 45 db
 history < server/database/schema/maintenance-history.sql >/dev/null
 deployment_id=$(history -v release="$release" <<'SQL'
@@ -34,10 +44,6 @@ previous_image=
 backup_temp=
 switched=0
 maintenance_on=0
-proxy_container=${DEPLOY_MAINTENANCE_PROXY:-}
-if [[ -z $proxy_container && -r .env ]]; then
-  proxy_container=$(sed -n 's/^DEPLOY_MAINTENANCE_PROXY=//p' .env)
-fi
 
 stage() {
   history -v id="$deployment_id" -v stage="$1" <<'SQL'
@@ -104,6 +110,11 @@ if [[ ${DEPLOY_PREBUILT_IMAGE:-} == 1 ]]; then
 else
   compose build web
 fi
+stage 'Aktivasi mode maintenance'
+docker exec "$proxy_container" touch /config/lowongankerja1-maintenance
+maintenance_on=1
+stage 'Menghentikan aplikasi sebelum cadangan'
+compose stop web
 stage 'Cadangan PostgreSQL'
 install -d -m 0750 .database-backups
 chgrp -- "$DB_BACKUP_READER_GID" .database-backups
@@ -114,11 +125,6 @@ chmod 0640 "$backup_temp"
 chgrp -- "$DB_BACKUP_READER_GID" "$backup_temp"
 mv -f -- "$backup_temp" .database-backups/latest.dump
 backup_temp=
-if [[ -n $proxy_container ]]; then
-  stage 'Aktivasi mode maintenance'
-  docker exec "$proxy_container" touch /config/lowongankerja1-maintenance
-  maintenance_on=1
-fi
 stage 'Migrasi database'
 compose run --rm -T -e "RELEASE_VERSION=$release" migrate
 stage 'Pemeriksaan web dan koneksi database'

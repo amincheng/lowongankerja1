@@ -117,7 +117,9 @@ Kode disimpan di memori proses web. Jika proses dimulai ulang, minta gambar baru
 
 ## Email aktivasi dan lowongan
 
-Jalankan migrasi `server/database/schema/email-activation.sql` dan `server/database/schema/email-settings.sql` sebelum memperbarui aplikasi. Migrasi ini juga masuk dalam `npm run db:init`. Pastikan penyedia SMTP mengizinkan pengiriman dari `admin@lowongan1.com` karena email aktivasi selalu menggunakan alamat ini. Jika konfigurasi SMTP tidak lengkap, pendaftaran baru ditolak. Jika SMTP gagal saat mengirim, akun tetap menunggu verifikasi.
+Jalankan migrasi `server/database/schema/email-activation.sql` dan `server/database/schema/email-settings.sql` sebelum memperbarui aplikasi. Migrasi ini juga masuk dalam `npm run db:init`. Mode bawaan `REGISTRATION_ACTIVATION_MODE=email` mewajibkan konfigurasi SMTP untuk pendaftaran baru. Jika SMTP gagal saat mengirim, akun tetap menunggu verifikasi.
+
+Jika SMTP belum siap, pengelola dapat memilih `REGISTRATION_ACTIVATION_MODE=admin` secara eksplisit di konfigurasi server dan membuat ulang kontainer web. Akun baru akan menunggu persetujuan Super Admin di dashboard. Akun yang sudah menunggu verifikasi email tetap mengikuti alur email. Setelah tes pengiriman berhasil, kembalikan mode ke `email` untuk pendaftaran baru. Akun yang menunggu persetujuan admin tetap dapat diproses dari dashboard.
 
 1. Buat kunci sekali dengan `openssl rand -hex 32`. Simpan hasilnya sebagai `SMTP_SETTINGS_KEY` di `.env` privat VPS dan cadangkan terpisah dari database. Semua proses web harus memakai kunci yang sama. Jika kunci hilang, konfigurasi tersimpan tidak dapat dibaca.
 2. Atur `PUBLIC_SITE_URL=https://www.lowongan1.com` dan buat ulang kontainer web agar variabel baru terbaca.
@@ -157,7 +159,7 @@ unset DB_RUNTIME_PASSWORD
 
 ## Riwayat deploy dan pemeliharaan database
 
-Untuk rilis produksi setelah PostgreSQL disiapkan, gunakan `bash scripts/deploy-production.sh <versi-rilis>`. Isi versi dengan tag rilis atau SHA commit sumber. Skrip mencatat deployment, membangun image, menjalankan migrasi, dan memeriksa kesehatan web sebelum mencatat keberhasilan. Jika pergantian web gagal, skrip mencoba menjalankan image web sebelumnya. Migrasi yang sudah berhasil tetap berlaku, jadi perubahan skema harus kompatibel dengan kedua versi web saat rilis.
+Untuk rilis produksi setelah PostgreSQL disiapkan, isi `DEPLOY_MAINTENANCE_PROXY` dengan nama kontainer Caddy. Jalankan `bash scripts/deploy-production.sh <versi-rilis>` dengan tag rilis atau SHA commit sumber. Setelah image siap, skrip menampilkan mode pemeliharaan, menghentikan aplikasi, membuat cadangan PostgreSQL, lalu menjalankan migrasi. Situs dibuka kembali setelah aplikasi sehat. Jika rilis gagal, skrip mencoba menjalankan image web sebelumnya. Migrasi yang sudah berhasil tetap berlaku, jadi perubahan skema harus kompatibel dengan kedua versi web saat rilis.
 
 Untuk mengaktifkan mode maintenance otomatis di VPS, masukkan isi `ops/caddy/maintenance.caddy` ke blok Caddy `www.lowongan1.com` sebelum `reverse_proxy`, lalu validasi dan muat ulang Caddy. Caddy harus memakai volume persisten di `/config`. Tambahkan `DEPLOY_MAINTENANCE_PROXY=krishand-cloud-production-proxy-1` ke `.env` produksi.
 

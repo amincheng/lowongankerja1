@@ -23,6 +23,10 @@ const attemptWindow = 15 * 60 * 1000;
 const attempts = new Map();
 const signupAttempts = new Map();
 const captchaRequests = new Map();
+const registrationActivation = process.env.REGISTRATION_ACTIVATION_MODE ?? 'email';
+if (!['email', 'admin'].includes(registrationActivation)) {
+  throw new Error('REGISTRATION_ACTIVATION_MODE must be email or admin.');
+}
 
 setInterval(() => {
   const now = Date.now();
@@ -130,9 +134,10 @@ auth.post(['/register-employer', '/register-job-seeker'], async (req, res) => {
   }
 
   if (!verifyCaptcha(req, res)) return;
-  const config = await mailConfig();
-  if (!config) return res.status(503).json({ error: mailUnavailable });
-  const token = randomBytes(32).toString('hex');
+  const needsEmail = registrationActivation === 'email';
+  const config = needsEmail ? await mailConfig() : null;
+  if (needsEmail && !config) return res.status(503).json({ error: mailUnavailable });
+  const token = needsEmail ? randomBytes(32).toString('hex') : null;
   const role = req.path.toLowerCase().startsWith('/register-employer') ? 'employer' : 'job_seeker';
   const profile = role === 'employer' ? employerProfile : undefined;
   const seeker = role === 'job_seeker' ? seekerProfile : undefined;
@@ -166,7 +171,7 @@ auth.post(['/register-employer', '/register-job-seeker'], async (req, res) => {
   const { rows: [user] } = await pool.query(
     `WITH created AS (
        INSERT INTO users (email, password_hash, role, active, activation_pending, email_activation_hash, email_activation_sent_at)
-       VALUES ($1, $2, $3, false, true, $10, now())
+       VALUES ($1, $2, $3, false, true, $10, CASE WHEN $10::text IS NOT NULL THEN now() END)
        ON CONFLICT (email) DO NOTHING RETURNING id, email
      ), profile AS (
        INSERT INTO companies (created_by, name, employer_type, industry)
@@ -182,10 +187,11 @@ auth.post(['/register-employer', '/register-job-seeker'], async (req, res) => {
      SELECT email FROM created`,
     [email.trim().toLowerCase(), await hashPassword(password), role,
       profile?.name.trim() ?? null, profile?.employerType ?? 'company', profile?.industry.trim() ?? '',
-      seeker?.name.trim() ?? null, whatsapp, seeker?.countryCode ?? null, digest(token)]
+      seeker?.name.trim() ?? null, whatsapp, seeker?.countryCode ?? null, token && digest(token)]
   );
   if (!user) return res.status(409).json({ error: 'Email sudah terdaftar. Silakan masuk dengan akun tersebut.' });
-  res.status(201).json({ email: user.email, sent: await deliverActivation(config, user.email, token) });
+  res.status(201).json({ email: user.email, activation: registrationActivation,
+    sent: needsEmail && await deliverActivation(config, user.email, token) });
 });
 
 auth.post('/activate-email', async (req, res) => {
