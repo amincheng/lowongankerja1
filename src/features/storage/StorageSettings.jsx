@@ -7,6 +7,7 @@ const statusLabel = item => !item?.configured ? 'Belum dikonfigurasi' : item.con
 export default function StorageSettings() {
   const [status, setStatus] = useState(null);
   const [file, setFile] = useState(null);
+  const [testBucket, setTestBucket] = useState('media');
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState(null);
 
@@ -16,6 +17,9 @@ export default function StorageSettings() {
     try {
       if (action === 'check') {
         setStatus(await requestJson(endpoint));
+      } else if (action === 'test') {
+        const data = await requestJson(endpoint + '/test/' + testBucket, { method: 'POST' });
+        setFeedback({ message: data.message });
       } else {
         const body = action === 'upload' ? file : null;
         const data = await requestJson(endpoint + (body ? '/logo' : '/logo/shipped'), body ? {
@@ -40,6 +44,19 @@ export default function StorageSettings() {
       <li><strong>Media website</strong><span>{statusLabel(status.media)}</span></li>
       <li><strong>Dokumen pribadi</strong><span>{statusLabel(status.documents)}</span></li>
     </ul>}
+    <h3>Tes simpan file</h3>
+    <form className="application account-form" onSubmit={event => { event.preventDefault(); run('test'); }}>
+      <label>Bucket yang diuji
+        <select value={testBucket} onChange={event => setTestBucket(event.target.value)} disabled={busy}>
+          <option value="media">Media website</option>
+          <option value="documents">Dokumen pribadi</option>
+        </select>
+      </label>
+      <p>Sistem menyimpan, membaca kembali, lalu menghapus file teks percobaan.</p>
+      <div className="account-actions">
+        <button className="secondary" disabled={busy}>Tes simpan file ke R2</button>
+      </div>
+    </form>
     <form className="application account-form" onSubmit={event => { event.preventDefault(); if (file) run('upload'); }}>
       <label>Ganti logo (PNG, JPEG, atau WebP, maksimal 4 MB)
         <input type="file" accept="image/png,image/jpeg,image/webp" onChange={event => setFile(event.target.files[0] ?? null)} disabled={busy} />

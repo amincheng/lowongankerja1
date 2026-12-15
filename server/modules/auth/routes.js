@@ -1,8 +1,13 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import { mailConfig } from '../email/settings.js';
+import { normalizeEmail, sendActivationEmail } from '../staff-posting/mail.js';
+import { consumeCaptcha, issueCaptcha } from './captcha.js';
 import { Router } from 'express';
 import { pool } from '../../database/pool.js';
 import { validEmployerType } from '../companies/profile.js';
+import { normalizeIndonesianMobile } from '../../indonesian-mobile.js';
+import { normalizePromotionWhatsApp } from '../promotions/validation.js';
 
 const deriveKey = promisify(scrypt);
 const sessionCookie = 'lowongankerja1_session';
@@ -17,10 +22,11 @@ const invalidPasswordHash = '00000000000000000000000000000000:' + '00'.repeat(32
 const attemptWindow = 15 * 60 * 1000;
 const attempts = new Map();
 const signupAttempts = new Map();
+const captchaRequests = new Map();
 
 setInterval(() => {
   const now = Date.now();
-  for (const entries of [attempts, signupAttempts]) {
+  for (const entries of [attempts, signupAttempts, captchaRequests]) {
     for (const [ip, attempt] of entries) {
       if (attempt.until <= now) entries.delete(ip);
     }
@@ -54,7 +60,7 @@ export async function hashPassword(password) {
   return salt + ':' + key.toString('hex');
 }
 
-async function verifyPassword(password, stored) {
+export async function verifyPassword(password, stored) {
   const [salt, key] = stored.split(':');
   const actual = await deriveKey(password, salt, 32);
   return timingSafeEqual(actual, Buffer.from(key, 'hex'));
@@ -97,20 +103,55 @@ auth.use((_req, res, next) => {
   next();
 });
 
+const mailUnavailable = 'Pengiriman email aktivasi belum tersedia. Coba lagi nanti.';
+
+async function deliverActivation(config, email, token) {
+  try {
+    await sendActivationEmail(config, email, token);
+    return true;
+  } catch (error) {
+    console.error('Pengiriman aktivasi gagal', error.code ?? 'SMTP');
+    return false;
+  }
+}
+
+function verifyCaptcha(req, res) {
+  if (consumeCaptcha(req.ip, req.body)) return true;
+  res.status(400).json({ error: 'CAPTCHA salah atau kedaluwarsa. Masukkan angka pada gambar baru.' });
+  return false;
+}
+
 auth.post(['/register-employer', '/register-job-seeker'], async (req, res) => {
-  const { email, password, employerProfile } = req.body ?? {};
+  const { email, password, employerProfile, seekerProfile } = req.body ?? {};
   if (typeof email !== 'string' || email.length > 254 || email.includes('\0') ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
-      typeof password !== 'string' || password.length < 12 || password.length > 256) {
-    return res.status(400).json({ error: 'Gunakan email yang valid dan kata sandi minimal 12 karakter.' });
+      !normalizeEmail(email) ||
+      typeof password !== 'string' || password.length < 6 || password.length > 256) {
+    return res.status(400).json({ error: 'Gunakan email yang valid dan kata sandi minimal 6 karakter.' });
   }
 
+  if (!verifyCaptcha(req, res)) return;
+  const config = await mailConfig();
+  if (!config) return res.status(503).json({ error: mailUnavailable });
+  const token = randomBytes(32).toString('hex');
   const role = req.path.toLowerCase().startsWith('/register-employer') ? 'employer' : 'job_seeker';
   const profile = role === 'employer' ? employerProfile : undefined;
+  const seeker = role === 'job_seeker' ? seekerProfile : undefined;
   if (profile !== undefined && (!validEmployerType(profile?.employerType) ||
       typeof profile.name !== 'string' || !profile.name.trim() || profile.name.length > 120 || profile.name.includes('\0') ||
       typeof profile.industry !== 'string' || profile.industry.length > 120 || profile.industry.includes('\0'))) {
     return res.status(400).json({ error: 'Pilih jenis pemberi kerja dan isi nama profil yang valid.' });
+  }
+  let whatsapp = null;
+  if (seeker !== undefined) {
+    const country = seeker?.countryCode;
+    if (typeof country !== 'string' || !/^[A-Z]{2}$/.test(country) ||
+        typeof seeker?.name !== 'string' || !seeker.name.trim() || seeker.name.length > 100 || seeker.name.includes('\0')) {
+      return res.status(400).json({ error: 'Isi nama lengkap dan pilih negara.' });
+    }
+    whatsapp = country === 'ID' ? normalizeIndonesianMobile(seeker.whatsapp) :
+      (typeof seeker.whatsapp === 'string' && seeker.whatsapp.trim().startsWith('+') && normalizePromotionWhatsApp(seeker.whatsapp));
+    if (!whatsapp) return res.status(400).json({ error: country === 'ID' ?
+      'Gunakan nomor WhatsApp Indonesia seperti 081234567890.' : 'Gunakan tanda + diikuti kode negara dan nomor WhatsApp.' });
   }
   const attempt = trackAttempt(signupAttempts, req.ip);
   if (attempt.count >= 5) {
@@ -118,10 +159,14 @@ auth.post(['/register-employer', '/register-job-seeker'], async (req, res) => {
     return res.status(429).json({ error: 'Terlalu banyak percobaan daftar. Coba lagi nanti.' });
   }
   attempt.count++;
+  if (seeker && !(await pool.query('SELECT 1 FROM countries WHERE code = $1', [seeker.countryCode])).rowCount) {
+    return res.status(400).json({ error: 'Pilih negara dari daftar yang tersedia.' });
+  }
 
   const { rows: [user] } = await pool.query(
     `WITH created AS (
-       INSERT INTO users (email, password_hash, role, active, activation_pending) VALUES ($1, $2, $3, false, true)
+       INSERT INTO users (email, password_hash, role, active, activation_pending, email_activation_hash, email_activation_sent_at)
+       VALUES ($1, $2, $3, false, true, $10, now())
        ON CONFLICT (email) DO NOTHING RETURNING id, email
      ), profile AS (
        INSERT INTO companies (created_by, name, employer_type, industry)
@@ -130,27 +175,57 @@ auth.post(['/register-employer', '/register-job-seeker'], async (req, res) => {
      ), membership AS (
        INSERT INTO company_memberships (company_id, user_id, role)
        SELECT id, created_by, 'owner' FROM profile
+     ), candidate_profile AS (
+       INSERT INTO job_seeker_profiles (user_id, full_name, whatsapp, signup_country_code)
+       SELECT id, $7, $8, $9 FROM created WHERE $7::text IS NOT NULL
      )
      SELECT email FROM created`,
     [email.trim().toLowerCase(), await hashPassword(password), role,
-      profile?.name.trim() ?? null, profile?.employerType ?? 'company', profile?.industry.trim() ?? '']
+      profile?.name.trim() ?? null, profile?.employerType ?? 'company', profile?.industry.trim() ?? '',
+      seeker?.name.trim() ?? null, whatsapp, seeker?.countryCode ?? null, digest(token)]
   );
   if (!user) return res.status(409).json({ error: 'Email sudah terdaftar. Silakan masuk dengan akun tersebut.' });
-  res.status(201).json({ email: user.email });
+  res.status(201).json({ email: user.email, sent: await deliverActivation(config, user.email, token) });
 });
 
-auth.post('/login', async (req, res) => {
+auth.post('/activate-email', async (req, res) => {
+  const token = req.body?.token;
+  const invalid = 'Tautan aktivasi tidak valid, sudah dipakai, atau kedaluwarsa. Silakan masuk untuk meminta tautan baru.';
+  if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) return res.status(400).json({ error: invalid });
+  const { rows: [user] } = await pool.query(
+    `UPDATE users SET active = true, activation_pending = false, email_verified_at = now(),
+       email_activation_hash = NULL, email_activation_sent_at = NULL
+     WHERE email_activation_hash = $1 AND email_activation_sent_at > now() - interval '24 hours'
+       AND activation_pending AND NOT active AND archived_at IS NULL
+     RETURNING email`, [digest(token)]
+  );
+  if (!user) return res.status(400).json({ error: invalid });
+  res.json(user);
+});
+
+auth.get('/captcha', async (req, res) => {
+  const limit = trackAttempt(captchaRequests, req.ip);
+  if (limit.count >= 60) {
+    res.set('Retry-After', String(Math.ceil((limit.until - Date.now()) / 1000)));
+    return res.status(429).json({ error: 'Terlalu banyak permintaan CAPTCHA. Coba lagi nanti.' });
+  }
+  limit.count++;
+  res.json(await issueCaptcha(req.ip));
+});
+
+auth.post(['/login', '/resend-activation'], async (req, res) => {
   const { email, password } = req.body ?? {};
   if (typeof email !== 'string' || email.length > 254 || !email.trim() ||
       typeof password !== 'string' || !password || password.length > 256) {
     return res.status(400).json({ error: 'Isi email dan kata sandi yang valid.' });
   }
 
+  if (!verifyCaptcha(req, res)) return;
   const attempt = loginAttempt(req, res);
   if (!attempt) return;
 
   const { rows: [user] } = await pool.query(
-    `SELECT users.id, email, role, active, activation_pending,
+    `SELECT users.id, email, role, active, activation_pending, email_activation_hash,
        employer_setups.user_id IS NOT NULL AS setup_pending,
        CASE WHEN employer_setups.user_id IS NULL THEN users.password_hash
             WHEN employer_setups.expires_at > now() THEN employer_setups.temporary_hash END AS password_hash
@@ -160,6 +235,22 @@ auth.post('/login', async (req, res) => {
   const valid = await verifyPassword(password, user?.password_hash ?? invalidPasswordHash);
   if (!user || !valid) return res.status(401).json({ error: 'Email atau kata sandi salah.' });
   attempt.count--;
+  const resend = req.path.toLowerCase().startsWith('/resend-activation');
+  if (user.activation_pending && user.email_activation_hash) {
+    if (!resend) return res.status(403).json({ activationRequired: true, error: 'Aktifkan akun melalui tautan di email Anda.' });
+    const config = await mailConfig();
+    if (!config) return res.status(503).json({ error: mailUnavailable });
+    const token = randomBytes(32).toString('hex');
+    const { rowCount } = await pool.query(
+      `UPDATE users SET email_activation_hash = $2, email_activation_sent_at = now()
+       WHERE id = $1 AND activation_pending AND NOT active AND archived_at IS NULL
+         AND email_activation_hash = $3 AND email_activation_sent_at <= now() - interval '1 minute'`,
+      [user.id, digest(token), user.email_activation_hash]
+    );
+    if (!rowCount) return res.status(429).json({ error: 'Tunggu satu menit sebelum meminta tautan baru.' });
+    return res.json({ email: user.email, sent: await deliverActivation(config, user.email, token) });
+  }
+  if (resend) return res.status(409).json({ error: 'Akun ini tidak memerlukan aktivasi email. Silakan masuk.' });
   if (user.activation_pending) return res.status(403).json({ error: 'Akun masih menunggu aktivasi oleh pengelola situs.' });
   if (!user.active) return res.status(403).json({ error: 'Akun ini dinonaktifkan. Hubungi pengelola situs.' });
   if (user.setup_pending) return res.status(403).json({ setupRequired: true, error: 'Buat kata sandi baru untuk mengaktifkan akun pemberi kerja.' });
@@ -182,8 +273,8 @@ auth.post('/setup-employer', async (req, res) => {
   const { email, temporaryPassword, password } = req.body ?? {};
   if (typeof email !== 'string' || email.length > 254 || !email.trim() || email.includes('\0') ||
       typeof temporaryPassword !== 'string' || !temporaryPassword || temporaryPassword.length > 256 ||
-      typeof password !== 'string' || password.length < 12 || password.length > 256 || password === temporaryPassword) {
-    return res.status(400).json({ error: 'Isi email dan buat kata sandi baru yang berbeda, minimal 12 karakter.' });
+      typeof password !== 'string' || password.length < 6 || password.length > 256 || password === temporaryPassword) {
+    return res.status(400).json({ error: 'Isi email dan buat kata sandi baru yang berbeda, minimal 6 karakter.' });
   }
   const attempt = loginAttempt(req, res);
   if (!attempt) return;

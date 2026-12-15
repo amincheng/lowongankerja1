@@ -4,6 +4,7 @@ import { requestJson } from '../../shared/http.js';
 import { educationLabels, genderLabels } from '../recruitment/fields.jsx';
 import { useLocationList } from '../../shared/LocationRegion.jsx';
 import { cvEndpoint } from '../storage/CandidateCvUpload.jsx';
+import { jobPageHref } from '../../shared/pageTitles.js';
 
 const logos = { shapes: Shapes, code: Code2, megaphone: Megaphone, chart: BarChart3, wallet: Wallet, users: Users };
 
@@ -37,13 +38,16 @@ function CompanyLogo({ job }) {
   </div>;
 }
 
-export function JobCard({ job, saved, onSave }) {
+export function JobCard({ job, saved, onSave, linkCompany = true }) {
   return (
     <article className="job-card">
       <CompanyLogo job={job} />
       <div className="job-content">
         <h3><a href={job.url}>{job.title}</a></h3>
-        <p className="company-name">{job.company}<span className="dot" /><MapPin size={14} />{job.location}</p>
+        <p className="company-name">
+          {linkCompany && job.companyUrl ? <a className="job-company-link" href={job.companyUrl}>{job.company}</a> : job.company}
+          <span className="dot" /><MapPin size={14} />{job.location}
+        </p>
         <div className="tags">{job.premium && <span className="premium-badge">Premium</span>}<span>{job.employment_type}</span><span>{job.arrangement}</span></div>
       </div>
       <div className="job-side">
@@ -94,6 +98,9 @@ function JobDetails({ job, user, checkingSession, onSignIn, onChat }) {
   const seeker = user?.role === 'job_seeker';
   const cv = useLocationList(seeker && applying ? cvEndpoint : '', null);
   const options = job.applicationOptions ?? { system: true };
+  const category = { name: job.category, slug: job.categorySlug };
+  const subcategories = job.subcategoryTaxonomy ??
+    (job.subcategories ?? [job.subcategory]).filter(Boolean).map(name => ({ name }));
   const requirements = job.requirements ?? { skills: [] };
   const criteria = [
     requirements.gender && genderLabels[requirements.gender],
@@ -148,10 +155,18 @@ function JobDetails({ job, user, checkingSession, onSignIn, onChat }) {
       <CompanyLogo job={job} />
       <h1>{job.title} <span className="job-code">({job.code})</span></h1>
       <p className="company-name">{job.company}<span className="dot" /><MapPin size={14} />{job.location}</p>
+      {job.companyUrl && <a className="job-company-link job-company-openings" href={job.companyUrl}>
+        Lihat semua lowongan dari {job.company} <ArrowRight size={16} aria-hidden="true" />
+      </a>}
       <div className="tags">{job.premium && <span className="premium-badge">Premium</span>}
         <span>{job.employment_type}</span><span>{job.arrangement}</span><span>{job.salary}</span>
       </div>
-      <p className="company-name">{[job.category, ...(job.subcategories ?? [job.subcategory])].filter(Boolean).join(' / ')}</p>
+      {category.name && <nav className="categories job-taxonomy" aria-label="Kategori dan subkategori lowongan">
+        {category.slug ? <a href={jobPageHref(category)}>{category.name}</a> : <span>{category.name}</span>}
+        {subcategories.map(item => category.slug && item.slug ?
+          <a key={item.id ?? item.slug} href={jobPageHref(category, item)}>{item.name}</a> :
+          <span key={item.id ?? item.name}>{item.name}</span>)}
+      </nav>}
       {(job.opening || job.contentBlocks?.opening?.length > 0) &&
         <JobContent text={job.opening} blocks={job.contentBlocks?.opening} />}
       {(job.description || job.contentBlocks?.description?.length > 0) &&
@@ -206,7 +221,7 @@ function JobDetails({ job, user, checkingSession, onSignIn, onChat }) {
       {seeker && <>
         <div className="account-actions">
           {options.system && !applying && !success &&
-            <button className="primary" onClick={() => setApplying(true)}>Lamar lewat LowonganKerja1 <ArrowUpRight size={17} /></button>}
+            <button className="primary" onClick={() => setApplying(true)}>Lamar lewat Lowongan1 <ArrowUpRight size={17} /></button>}
           {options.chat && <button className="secondary" disabled={contactPending} onClick={() => openContact(true)}>Chat pemberi kerja</button>}
           {(job.hasApplicationInstructions || options.whatsapp || options.email) && !contact &&
             <button className="secondary" disabled={contactPending} onClick={() => openContact(false)}>

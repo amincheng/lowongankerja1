@@ -17,10 +17,9 @@ const directory = {
 const emptyFields = { name: '', group: '', code: '', sortOrder: '100' };
 const size = 20;
 
-export default function MasterCatalog({ kind, categories, onCatalogChanged, showAllSubcategories = false }) {
+export default function MasterCatalog({ kind, categories, categorySlug, onNavigate, onCatalogChanged, showAllSubcategories = false }) {
   const config = directory[kind];
   const [revision, setRevision] = useState(0);
-  const [parentSlug, setParentSlug] = useState(showAllSubcategories ? '*' : '');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState(null);
@@ -28,10 +27,14 @@ export default function MasterCatalog({ kind, categories, onCatalogChanged, show
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
-  const parent = parentSlug === '*' ? null : categories.find(item => item.slug === parentSlug) ?? categories[0];
+  const parent = showAllSubcategories ? null :
+    categorySlug ? categories.find(item => item.slug === categorySlug) : categories[0];
+  const categoryMissing = Boolean(categorySlug && categories.length && !parent);
   const remote = useLocationList(config.remote ? config.path + '?revision=' + revision : '', 'items');
   const items = kind === 'categories' ? categories : kind === 'subcategories'
-    ? parent?.subcategories ?? categories.flatMap(category => category.subcategories.map(item => ({ ...item, parentName: category.name })))
+    ? showAllSubcategories
+      ? categories.flatMap(category => category.subcategories.map(item => ({ ...item, parentName: category.name })))
+      : parent?.subcategories ?? []
     : remote?.items ?? [];
   const term = query.trim().toLowerCase();
   const matching = items.filter(item => [item.name, item.group, item.parentName, item.slug, item.code].some(value => value?.toLowerCase().includes(term)));
@@ -75,14 +78,11 @@ export default function MasterCatalog({ kind, categories, onCatalogChanged, show
   return <section className="dashboard-panel">
     <h2>{config.title}</h2>
     {kind === 'subcategories' && <label className="master-filter">Kategori induk
-      <select value={parent?.slug ?? (parentSlug === '*' ? '*' : '')} disabled={!categories.length || pending} onChange={event => {
-        setParentSlug(event.target.value);
-        setEditing(null);
-        setPage(1);
-        setError('');
-        setMessage('');
-      }}>
+      <select value={parent?.slug ?? (showAllSubcategories && categories.length ? '*' : '')}
+        disabled={!categories.length || pending} onChange={event =>
+          onNavigate(event.target.value === '*' ? 'subcategories/all' : 'categories/' + event.target.value)}>
         {!categories.length && <option value="">Belum ada kategori lowongan</option>}
+        {categoryMissing && <option value="" disabled>Kategori tidak ditemukan</option>}
         {categories.length > 0 && <option value="*">Semua kategori</option>}
         {categories.map(item => <option key={item.slug} value={item.slug}>{item.name}</option>)}
       </select>
@@ -124,7 +124,15 @@ export default function MasterCatalog({ kind, categories, onCatalogChanged, show
       <>
         <ul className="company-list">
           {matching.slice((selectedPage - 1) * size, selectedPage * size).map(item => <li key={item[config.key]}>
-            <div><strong>{item.name || item.code}</strong>
+            <div>
+              {kind === 'categories' ? <>
+                <a className="dashboard-link" href={'/dashboard/categories/' + item.slug} onClick={event => {
+                  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  event.preventDefault();
+                  onNavigate('categories/' + item.slug);
+                }}>{item.name}</a>
+                <p>{item.subcategories.length} subkategori</p>
+              </> : <strong>{item.name || item.code}</strong>}
               {item.group && <p>{item.group}</p>}
               {item.parentName && <p>{item.parentName}</p>}
               {item.code && <p>{item.code} · Urutan {item.sortOrder}</p>}

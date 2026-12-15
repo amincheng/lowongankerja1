@@ -1,6 +1,6 @@
 export const defaultSiteContent = {
   "/tentang-kami": {
-    "intro": "LowonganKerja1 mempertemukan orang yang sedang mencari pekerjaan dengan pemberi kerja di Indonesia. Kami ingin membuat pencarian kerja lebih terarah dan penerbitan lowongan lebih mudah dikelola.",
+    "intro": "Lowongan1 mempertemukan orang yang sedang mencari pekerjaan dengan pemberi kerja di Indonesia. Kami ingin membuat pencarian kerja lebih terarah dan penerbitan lowongan lebih mudah dikelola.",
     "sections": [
       {
         "id": "tujuan",
@@ -10,7 +10,7 @@ export const defaultSiteContent = {
       {
         "id": "pencari-kerja",
         "title": "Untuk pencari kerja",
-        "body": "Jelajahi lowongan sesuai bidang, lokasi, atau cara kerja yang Anda inginkan. Anda bisa menyimpan iklan untuk dibaca kembali. Setelah memiliki akun aktif, lengkapi profil, skill, dan riwayat kerja untuk membantu menjelaskan pengalaman Anda. Pada iklan yang mendukungnya, Anda bisa melamar atau menghubungi perekrut dari situs.\n\nAnda dapat memilih apakah profil profesional Anda dapat ditemukan oleh perekrut yang berwenang. Pilihan berbagi riwayat kerja diatur dari profil.\n\n[Jelajahi lowongan](/#lowongan) · [Baca artikel dunia kerja](/artikel)\n\nJika sedang terbuka untuk peluang kerja, Anda juga bisa [menerbitkan promosi diri](/promosikan-diri). Tampilkan posisi yang Anda incar, pengalaman yang relevan, dan foto pilihan Anda di beranda."
+        "body": "Jelajahi lowongan sesuai bidang, lokasi, atau cara kerja yang Anda inginkan. Anda bisa menyimpan iklan untuk dibaca kembali. Setelah memiliki akun aktif, lengkapi profil, skill, dan riwayat kerja untuk membantu menjelaskan pengalaman Anda. Pada iklan yang mendukungnya, Anda bisa melamar atau menghubungi perekrut dari situs.\n\nAnda dapat memilih apakah profil profesional Anda dapat ditemukan oleh perekrut yang berwenang. Pilihan berbagi riwayat kerja diatur dari profil.\n\n[Jelajahi lowongan](/#lowongan) · [Baca artikel dunia kerja](/artikel)\n\nJika sedang terbuka untuk peluang kerja, Anda juga bisa [menerbitkan iklan Cari Kerja](/pasang-iklan-cari-kerja). Tampilkan posisi yang Anda incar, pengalaman yang relevan, dan foto pilihan Anda di beranda."
       },
       {
         "id": "pemberi-kerja",
@@ -25,7 +25,7 @@ export const defaultSiteContent = {
     ]
   },
   "/kebijakan-privasi": {
-    "intro": "Kebijakan ini menjelaskan data yang diproses oleh pengelola LowonganKerja1 ketika Anda menggunakan situs, pihak yang dapat menerima data tersebut, dan pilihan yang tersedia bagi Anda.",
+    "intro": "Kebijakan ini menjelaskan data yang diproses oleh pengelola Lowongan1 ketika Anda menggunakan situs, pihak yang dapat menerima data tersebut, dan pilihan yang tersedia bagi Anda.",
     "sections": [
       {
         "id": "data-yang-diproses",
@@ -40,12 +40,12 @@ export const defaultSiteContent = {
       {
         "id": "akses-dan-berbagi",
         "title": "Siapa yang dapat mengakses data",
-        "body": "Ketika Anda melamar melalui situs, data lamaran dan CV yang Anda sertakan dapat diakses oleh pemberi kerja tujuan dan anggota tim yang berwenang. Jika Anda mengaktifkan penemuan profil, perekrut berwenang dapat melihat informasi profesional tertentu. Anda dapat mengatur berbagi riwayat kerja, pendidikan, dan pengalaman di profil.\n\nPesan chat dapat dilihat oleh peserta percakapan. Super Admin dapat mengakses pesan untuk menangani laporan dan melakukan moderasi. Tim pengelola lain mendapat akses sesuai izin untuk tugasnya. Penyedia infrastruktur, penyimpanan file, dan email dapat memproses data sesuai layanan yang digunakan. Data juga dapat diungkapkan jika diwajibkan oleh hukum.\n\nInformasi yang diterbitkan pada iklan atau profil perusahaan dapat terlihat oleh pengunjung. Jika Anda melanjutkan lamaran melalui email, WhatsApp, atau situs pihak lain, pihak penerima atau penyedia layanan tersebut menangani data di kanalnya sendiri.\n\nJika Anda menerbitkan promosi diri, nama tampil, posisi yang dicari, lokasi, ringkasan, dan foto yang dipilih dapat dilihat pengunjung. Anda dapat menyembunyikan promosi dari situs. Pemberi kerja yang berwenang dapat menghubungi Anda melalui chat."
+        "body": "Ketika Anda melamar melalui situs, data lamaran dan CV yang Anda sertakan dapat diakses oleh pemberi kerja tujuan dan anggota tim yang berwenang. Jika Anda mengaktifkan penemuan profil, perekrut berwenang dapat melihat informasi profesional tertentu. Anda dapat mengatur berbagi riwayat kerja, pendidikan, dan pengalaman di profil.\n\nPesan chat dapat dilihat oleh peserta percakapan. Super Admin dapat mengakses pesan untuk menangani laporan dan melakukan moderasi. Tim pengelola lain mendapat akses sesuai izin untuk tugasnya. Penyedia infrastruktur, penyimpanan file, dan email dapat memproses data sesuai layanan yang digunakan. Data juga dapat diungkapkan jika diwajibkan oleh hukum.\n\nInformasi yang diterbitkan pada iklan atau profil perusahaan dapat terlihat oleh pengunjung. Jika Anda melanjutkan lamaran melalui email, WhatsApp, atau situs pihak lain, pihak penerima atau penyedia layanan tersebut menangani data di kanalnya sendiri.\n\nJika Anda menerbitkan iklan Cari Kerja, pengunjung dapat melihat nama tampil, posisi, kategori, kota, dan foto pilihan Anda. Beberapa informasi profesional dipakai sebagai filter pencarian. Perekrut berwenang perlu meminta persetujuan terpisah untuk membuka detail atau nomor WhatsApp terverifikasi. Anda juga dapat mengizinkan chat atau menyertakan CV dalam akses detail. Iklan dapat disembunyikan kapan saja."
       },
       {
         "id": "cookie-dan-penyimpanan",
         "title": "Cookie, penyimpanan, dan pengamanan",
-        "body": "Cookie sesi menjaga akun tetap masuk sampai sesi berakhir atau Anda keluar. Menghapus data browser dapat mengeluarkan Anda dari akun dan menghapus daftar lowongan tersimpan di perangkat tersebut.\n\nData dapat disimpan selama diperlukan untuk menjalankan layanan, menangani riwayat transaksi atau sengketa, dan memenuhi kewajiban hukum. Mengganti CV di profil tidak mengganti salinan yang telah Anda sertakan pada lamaran sebelumnya. LowonganKerja1 menggunakan pembatasan akses berdasarkan peran dan akses terbatas untuk unduhan CV."
+        "body": "Cookie sesi menjaga akun tetap masuk sampai sesi berakhir atau Anda keluar. Menghapus data browser dapat mengeluarkan Anda dari akun dan menghapus daftar lowongan tersimpan di perangkat tersebut.\n\nData dapat disimpan selama diperlukan untuk menjalankan layanan, menangani riwayat transaksi atau sengketa, dan memenuhi kewajiban hukum. Mengganti CV di profil tidak mengganti salinan yang telah Anda sertakan pada lamaran sebelumnya. Lowongan1 menggunakan pembatasan akses berdasarkan peran dan akses terbatas untuk unduhan CV."
       },
       {
         "id": "hak-dan-kontak",
@@ -60,12 +60,12 @@ export const defaultSiteContent = {
     ]
   },
   "/syarat-ketentuan": {
-    "intro": "Syarat ini berlaku saat Anda menggunakan LowonganKerja1 untuk mencari pekerjaan, menerbitkan iklan, menggunakan chat rekrutmen, atau mengelola paket iklan.",
+    "intro": "Syarat ini berlaku saat Anda menggunakan Lowongan1 untuk mencari pekerjaan, menerbitkan iklan, menggunakan chat rekrutmen, atau mengelola paket iklan.",
     "sections": [
       {
         "id": "peran-platform",
-        "title": "Peran LowonganKerja1",
-        "body": "LowonganKerja1 menyediakan sarana untuk menampilkan peluang kerja dan memfasilitasi komunikasi antara pencari kerja dan pemberi kerja. Keputusan seleksi, penawaran kerja, dan perjanjian kerja berada pada pihak yang menjalani proses rekrutmen. Pemberi kerja bertanggung jawab atas isi iklan dan proses rekrutmennya, termasuk saat meminta pengelola membantu menerbitkan iklan."
+        "title": "Peran Lowongan1",
+        "body": "Lowongan1 menyediakan sarana untuk menampilkan peluang kerja dan memfasilitasi komunikasi antara pencari kerja dan pemberi kerja. Keputusan seleksi, penawaran kerja, dan perjanjian kerja berada pada pihak yang menjalani proses rekrutmen. Pemberi kerja bertanggung jawab atas isi iklan dan proses rekrutmennya, termasuk saat meminta pengelola membantu menerbitkan iklan."
       },
       {
         "id": "akun",
@@ -80,7 +80,7 @@ export const defaultSiteContent = {
       {
         "id": "lamaran-dan-chat",
         "title": "Lamaran dan komunikasi",
-        "body": "Untuk melamar lewat sistem, masuk dengan akun pencari kerja yang aktif. Periksa kembali isi lamaran dan dokumen sebelum mengirimnya. Gunakan chat untuk komunikasi terkait pekerjaan dan hormati privasi pengguna lain. Pesan berisi penipuan, ancaman, pelecehan, atau spam dapat dimoderasi. Jika diarahkan ke kanal lain, periksa identitas penerima sebelum mengirim dokumen.\n\nSaat menerbitkan promosi diri, gunakan informasi dan foto yang berhak Anda tampilkan. Cantumkan informasi yang relevan dengan pencarian kerja. Anda dapat menyembunyikan promosi saat tidak lagi ingin dicantumkan di beranda."
+        "body": "Untuk melamar lewat sistem, masuk dengan akun pencari kerja yang aktif. Periksa kembali isi lamaran dan dokumen sebelum mengirimnya. Gunakan chat untuk komunikasi terkait pekerjaan dan hormati privasi pengguna lain. Pesan berisi penipuan, ancaman, pelecehan, atau spam dapat dimoderasi. Jika diarahkan ke kanal lain, periksa identitas penerima sebelum mengirim dokumen.\n\nSaat menerbitkan iklan Cari Kerja, gunakan informasi dan foto yang berhak Anda tampilkan. Cantumkan informasi yang relevan dengan pencarian kerja. Anda dapat menyembunyikan iklan kapan saja. Iklan aktif selama 30 hari dan dapat diperpanjang."
       },
       {
         "id": "paket-iklan",

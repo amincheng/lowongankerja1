@@ -43,18 +43,36 @@ function locationErrors(res, error) {
   throw error;
 }
 
-adminTags.get('/', async (req, res) => {
-  const { q = '', before = '' } = req.query;
+function tagSearchParameters({ q = '', before = '' }) {
   const cursor = before === '' ? null : positiveId(before);
   if (typeof q !== 'string' || q.length > 120 || q.includes('\0') || (before !== '' && !cursor)) {
-    return res.status(400).json({ error: 'Pencarian tag tidak valid.' });
+    return null;
   }
+  return [q.trim(), cursor];
+}
+
+adminTags.get('/', async (req, res) => {
+  const params = tagSearchParameters(req.query);
+  if (!params) return res.status(400).json({ error: 'Pencarian tag tidak valid.' });
   const { rows } = await pool.query(
     `SELECT ${tagFields}, ${coverageFields} FROM location_tags
      JOIN location_tag_types ON location_tag_types.code = type_code
      WHERE ($2::integer IS NULL OR location_tags.id < $2)
        AND strpos(lower(concat_ws(' ', location_tags.name, location_tag_types.name)), lower($1)) > 0
-     ORDER BY location_tags.id DESC LIMIT 26`, [q.trim(), cursor]
+     ORDER BY location_tags.id DESC LIMIT 26`, params
+  );
+  res.json({ tags: rows.slice(0, 25), next: rows.length > 25 ? rows[24].id : null });
+});
+
+adminTags.get('/options', async (req, res) => {
+  const params = tagSearchParameters(req.query);
+  if (!params) return res.status(400).json({ error: 'Pencarian tag tidak valid.' });
+  const { rows } = await pool.query(
+    `SELECT ${tagFields} FROM location_tags
+     JOIN location_tag_types ON location_tag_types.code = type_code
+     WHERE active AND ($2::integer IS NULL OR location_tags.id < $2)
+       AND strpos(lower(location_tags.name), lower($1)) > 0
+     ORDER BY location_tags.id DESC LIMIT 26`, params
   );
   res.json({ tags: rows.slice(0, 25), next: rows.length > 25 ? rows[24].id : null });
 });

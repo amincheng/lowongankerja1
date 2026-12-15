@@ -6,7 +6,7 @@ import { recruitmentOptions, validId } from '../recruitment/rules.js';
 import { hasWebsitePermission, requireWebsitePermission } from './publication.js';
 import { readJobContent, serializeJobContent } from './content.js';
 import { readSchedule } from './schedule.js';
-import { editWorkLocations } from './edit-locations.js';
+import { editWorkLocations, suggestWorkLocations } from './edit-locations.js';
 import { jobCodePath } from './public-url.js';
 import { hasEmploymentType, validEmploymentTypeName } from './employment-types.js';
 
@@ -34,15 +34,19 @@ jobEditor.get('/:jobId', async (req, res) => {
          'education', min_education, 'experience', min_experience_months,
          'skillIds', COALESCE((SELECT json_agg(skill_id ORDER BY skill_id) FROM job_required_skills WHERE job_id = jobs.id), '[]')) AS recruitment,
        COALESCE((SELECT json_agg(json_build_object('id', work.id, 'countryCode', country_code, 'provinceCode', province_code,
-         'cityCode', city_code, 'districtCode', COALESCE(district_code, ''), 'address', work.address, 'tagIds',
-         COALESCE((SELECT json_agg(tag_id ORDER BY tag_id) FROM job_work_location_tags WHERE work_location_id = work.id), '[]'))
+         'cityCode', city_code, 'districtCode', COALESCE(district_code, ''), 'address', work.address,
+         'tagIds', COALESCE((SELECT json_agg(tag_id ORDER BY tag_id) FROM job_work_location_tags WHERE work_location_id = work.id), '[]'),
+         'selectedTags', COALESCE((SELECT json_agg(json_build_object('id', tag_id, 'name', label) ORDER BY tag_id)
+          FROM job_work_location_tags WHERE work_location_id = work.id), '[]'))
          ORDER BY work.id) FROM job_work_locations AS work WHERE job_id = jobs.id), '[]') AS locations
      FROM jobs LEFT JOIN companies ON companies.id = jobs.company_id
      LEFT JOIN staff_job_postings ON staff_job_postings.job_id = jobs.id
      WHERE jobs.id = $1 AND jobs.deleted_at IS NULL AND ($2::integer IS NULL OR staff_job_postings.posted_by = $2)`, [id, editorOwner(res)]
   );
   if (!job) return res.status(404).json({ error: 'Lowongan tidak ditemukan.' });
-  res.json({ ...job, canEditAdditionalSubcategories: res.locals.websiteUser.role === 'super_admin', url: jobCodePath(job.id) });
+  const suggestedLocations = job.locations.length ? [] : await suggestWorkLocations(pool, id, job.location);
+  const superAdmin = res.locals.websiteUser.role === 'super_admin';
+  res.json({ ...job, suggestedLocations, canEditAdditionalSubcategories: superAdmin, canSearchAllTags: superAdmin, url: jobCodePath(job.id) });
 });
 
 class EditError extends Error {
@@ -67,13 +71,14 @@ jobEditor.put('/:jobId', async (req, res) => {
   const subcategoryId = replaceSubcategories ? subcategoryIds[0] ?? null : data.subcategoryId;
   const description = readJobContent(data.descriptionBlocks, undefined, 3000, false);
   const requirements = readJobContent(data.requirementsBlocks, undefined, 2000, false);
+  const opening = readJobContent(data.openingBlocks, data.opening, 1000, false);
   const settings = recruitmentOptions(data.recruitment);
   if (!id || !Number.isInteger(revision) || revision < 0 ||
       !validText(title, 120) || !title.trim() || !validText(category, 120) || !category.trim() ||
       (subcategoryId !== null && !positiveId(String(subcategoryId))) || !validText(salary, 80) ||
       !validEmploymentTypeName(employmentType) ||
       !['Di kantor', 'Hibrida', 'Remote'].includes(arrangement) || data.descriptionBlocks === undefined ||
-      !description || !requirements || !settings) {
+      !description || !requirements || !opening || !settings) {
     return res.status(400).json({ error: 'Periksa kembali isi lowongan dan persyaratan kandidat.' });
   }
   const client = await pool.connect();
@@ -82,6 +87,7 @@ jobEditor.put('/:jobId', async (req, res) => {
     if (!await hasEmploymentType(employmentType, client)) throw new EditError('Pilih tipe kerja dari master data.');
     const { rows: [job] } = await client.query(
       `SELECT jobs.company_id, jobs.category, jobs.subcategory_id, listing_starts_at, listing_expires_at, premium_until, content_revision,
+         jobs.content_blocks->'opening' AS opening_blocks,
          EXISTS (SELECT 1 FROM job_additional_subcategories WHERE job_id = jobs.id) AS has_additional_subcategories,
          staff_job_postings.job_id IS NOT NULL AS staff
        FROM jobs LEFT JOIN staff_job_postings ON staff_job_postings.job_id = jobs.id
@@ -90,7 +96,6 @@ jobEditor.put('/:jobId', async (req, res) => {
     );
     if (!job) throw new EditError('Lowongan tidak ditemukan.', 404);
     if (job.content_revision !== revision) throw new EditError('Lowongan sudah diedit. Buka ulang detail sebelum menyimpan.', 409);
-    if (!job.staff && !description.text) throw new EditError('Isi deskripsi pekerjaan.');
     if (!replaceSubcategories && job.has_additional_subcategories &&
         (category !== job.category || (subcategoryId === null ? null : Number(subcategoryId)) !== job.subcategory_id)) {
       throw new EditError('Perubahan kategori iklan dengan beberapa subkategori perlu dilakukan oleh Super Admin.', 403);
@@ -114,18 +119,17 @@ jobEditor.put('/:jobId', async (req, res) => {
     if (skillCount !== settings.skillIds.length) throw new EditError('Ada skill yang sudah tidak tersedia.');
     let display = null;
     if (data.locations !== undefined) {
-      const locations = await editWorkLocations(client, id, job.company_id, data.locations);
+      const locations = await editWorkLocations(client, id, job.company_id, data.locations,
+        { allowAnyRegion: res.locals.websiteUser.role === 'super_admin' });
       if (locations.error) throw new EditError(locations.error, locations.status);
       display = locations.display;
     }
-    let opening;
+    const hasOpening = data.openingBlocks !== undefined || typeof data.opening === 'string';
     let companyProfile;
     if (job.staff) {
       const { applicationInstructions } = data;
-      opening = readJobContent(data.openingBlocks, data.opening, 1000, false);
       companyProfile = readJobContent(data.companyProfileBlocks, data.companyProfile, 3000, false);
-      if (!opening || !companyProfile || !validText(applicationInstructions, 1500) ||
-          (data.openingBlocks === undefined && data.opening === undefined) ||
+      if (!companyProfile || !validText(applicationInstructions, 1500) || !hasOpening ||
           (data.companyProfileBlocks === undefined && data.companyProfile === undefined)) {
         throw new EditError('Periksa pembukaan, profil pemberi kerja, dan petunjuk lamaran.');
       }
@@ -146,7 +150,8 @@ jobEditor.put('/:jobId', async (req, res) => {
          min_age = $18, max_age = $19, min_education = $20, min_experience_months = $21, content_revision = content_revision + 1
        WHERE id = $1`,
       [id, title.trim(), category, subcategoryId, employmentType, arrangement, salary.trim(), description.text,
-        serializeJobContent(description, requirements, opening, companyProfile), schedule.start, schedule.end, display,
+        serializeJobContent(description, requirements, hasOpening ? opening : { blocks: job.opening_blocks }, companyProfile),
+        schedule.start, schedule.end, display,
         settings.systemApply, settings.chatEnabled, settings.whatsapp, settings.applicationEmail, settings.gender, settings.minAge,
         settings.maxAge, settings.education, settings.experience]
     );

@@ -115,10 +115,10 @@ export default function AdminAccounts({ onChat, accountsRevision, onAccountUpdat
               previous.filter(item => item.id !== user.id));
           }} /></td>
         <th scope="row">{user.email}</th><td>{roleLabels[user.role]}</td>
-        <td>{user.activationPending ? 'Menunggu aktivasi' : user.active ? 'Aktif' : 'Nonaktif'}
+        <td>{user.emailPending ? 'Menunggu verifikasi email' : user.activationPending ? 'Menunggu aktivasi' : user.active ? 'Aktif' : 'Nonaktif'}
           {user.chatEnabled === false && <span>Chat nonaktif</span>}</td>
         <td><div className="account-actions">
-          <button className="secondary" type="button" disabled={pending || (user.isSelf && user.active)} onClick={() => changeStatus(user)}>
+          <button className="secondary" type="button" disabled={pending || user.emailPending || (user.isSelf && user.active)} onClick={() => changeStatus(user)}>
             {user.active ? 'Nonaktifkan akun' : 'Aktifkan akun'}
           </button>
           {['employer', 'job_seeker'].includes(user.role) && <button className="secondary" type="button" disabled={pending}

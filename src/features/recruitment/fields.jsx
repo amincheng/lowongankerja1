@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
+import { educationLabels } from '../../shared/candidateEducation.js';
 
 export const genderLabels = { male: 'Laki-laki', female: 'Perempuan' };
-export const educationLabels = {
-  1: 'SMP atau sederajat', 2: 'SMA/SMK atau sederajat', 3: 'Diploma', 4: 'Sarjana/D4', 5: 'Magister', 6: 'Doktor'
-};
+export { educationLabels };
 
 export function SelectOptions({ labels, empty }) {
   return <>
@@ -33,8 +32,8 @@ export function RecruitmentFields({ catalog, skillIds, onSkillsChange, initial }
   return <>
     <fieldset className="profile-fields">
       <legend>Cara melamar dan menghubungi</legend>
-      <label className="recruitment-checkbox"><input type="checkbox" name="systemApply" defaultChecked={initial?.systemApply ?? true} /> Lamar lewat LowonganKerja1</label>
-      <label className="recruitment-checkbox"><input type="checkbox" name="chatEnabled" defaultChecked={initial?.chatEnabled ?? false} /> Izinkan chat lewat LowonganKerja1</label>
+      <label className="recruitment-checkbox"><input type="checkbox" name="systemApply" defaultChecked={initial?.systemApply ?? true} /> Lamar lewat Lowongan1</label>
+      <label className="recruitment-checkbox"><input type="checkbox" name="chatEnabled" defaultChecked={initial?.chatEnabled ?? false} /> Izinkan chat lewat Lowongan1</label>
       <label className="recruitment-checkbox"><input type="checkbox" checked={whatsapp} onChange={event => setWhatsapp(event.target.checked)} /> Izinkan WhatsApp</label>
       {whatsapp && <label>Nomor WhatsApp (contoh 6281234567890)
         <input name="whatsapp" type="tel" pattern="[1-9][0-9]{7,14}" maxLength={15} defaultValue={initial?.whatsapp} required />

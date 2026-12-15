@@ -86,7 +86,7 @@ export default function ArticlePage({ slug, categoryCode }) {
   useEffect(() => {
     if ((slug && !article) || (category && !slug && !categoryName)) return;
     const previous = document.title;
-    document.title = (article?.title ?? (categoryName ? 'Artikel tentang ' + categoryName : 'Artikel Dunia Kerja & HRD')) + ' | LowonganKerja1';
+    document.title = (article?.title ?? (categoryName ? 'Artikel tentang ' + categoryName : 'Artikel Dunia Kerja & HRD')) + ' | Lowongan1';
     return () => { document.title = previous; };
   }, [article, slug, category, categoryName]);
 

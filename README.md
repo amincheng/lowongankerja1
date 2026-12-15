@@ -1,4 +1,4 @@
-# LowonganKerja1
+# Lowongan1
 
 Situs lowongan kerja berbahasa Indonesia dengan React dan Vite, Express di Node.js, serta PostgreSQL. Pengunjung bisa mencari dan memfilter lowongan, menyimpan lowongan di browser, dan mengirim lamaran demo yang disimpan di database.
 
@@ -29,10 +29,10 @@ docker compose exec -T postgres psql -U karir -d postgres -c 'ALTER DATABASE kar
 
 | Peran | Email | Kata sandi |
 | --- | --- | --- |
-| Super Admin | admin@lowongankerja1.com | `AdminDemo!2026` |
-| Pencari Kerja | pelamar@lowongankerja1.com | `PelamarDemo!2026` |
-| Pemberi Kerja | rekruter@lowongankerja1.com | `RekruterDemo!2026` |
-| User Support | support@lowongankerja1.com | `SupportDemo!2026` |
+| Super Admin | admin@lowongan1.com | `AdminDemo!2026` |
+| Pencari Kerja | pelamar@lowongan1.com | `PelamarDemo!2026` |
+| Pemberi Kerja | rekruter@lowongan1.com | `RekruterDemo!2026` |
+| User Support | support@lowongan1.com | `SupportDemo!2026` |
 
 Setelah masuk, buka **Akun → Dashboard**. Super Admin melihat statistik, mengaktifkan atau menonaktifkan keanggotaan perusahaan, serta membuat akun dan mengatur izin User Support. User Support dapat melihat bagian dashboard yang diizinkan, yaitu operasi lowongan dan lamaran, ringkasan perusahaan, atau ringkasan status keanggotaan. Pemberi kerja mengakses perusahaan sesuai keanggotaan dan izinnya. Pencari kerja dapat membuka data diri, skill, dan lowongan tersimpan. Setel `COOKIE_SECURE=true` jika situs disajikan lewat HTTPS.
 
@@ -44,7 +44,7 @@ Di dashboard Super Admin, panel **Master lokasi** dapat menambah dan memperbarui
 
 Saat memilih **Pasang lowongan**, lokasi dan tag aktif dari profil perusahaan menjadi isian awal. Wilayah bisa disesuaikan dan satu iklan bisa memuat beberapa lokasi serta beberapa tag master. Provinsi dan kabupaten/kota wajib untuk tiap lokasi. Kecamatan dan tag opsional. Tabel `job_work_locations` dan `job_work_location_tags` menyimpan wilayah dan salinan data tag saat iklan terbit. Lowongan lama dengan lokasi teks atau data `job_locations` tetap bisa dibaca.
 
-Pemberi kerja baru bisa memilih **Masuk → Daftar sebagai pemberi kerja**. Pendaftaran meminta email, kata sandi minimal 12 karakter, dan konfirmasi kata sandi. Pendaftar pemberi kerja dan pencari kerja masuk ke **Akun menunggu aktivasi**. Super Admin atau User Support dengan izin aktivasi dapat mengaktifkan akun. Untuk menerbitkan lowongan, akun harus menjadi pemilik atau anggota perusahaan yang dipilih. Pendaftaran saat ini belum memverifikasi kepemilikan email.
+Pemberi kerja baru bisa memilih **Masuk → Daftar sebagai pemberi kerja**. Pendaftaran meminta email, kata sandi minimal 6 karakter, dan konfirmasi kata sandi. Pendaftar baru wajib membuka tautan dari admin@lowongan1.com dan memilih **Aktifkan akun**. Tautan berlaku 24 jam dan hanya bisa dipakai sekali. Untuk meminta tautan baru, masuk dengan email dan kata sandi lalu pilih **Kirim ulang email aktivasi**. Jeda pengiriman satu menit. Antrean aktivasi manual tetap berlaku untuk pendaftaran lama. Untuk menerbitkan lowongan, akun harus menjadi pemilik atau anggota perusahaan yang dipilih.
 
 Pencari kerja perlu membuat akun dan masuk sebelum melamar atau membuka kontak lamaran. Saat membuat lowongan, pemberi kerja bisa mengaktifkan formulir situs, chat, WhatsApp, dan email tujuan secara terpisah. WhatsApp dan email membuka aplikasi pengguna. Lamaran yang dikirim lewat formulir situs muncul di **Lamaran saya**. Pemberi kerja dapat menentukan jenis kelamin, rentang usia, pendidikan minimum, skill wajib, dan beberapa lokasi penempatan. Filter **Hanya kandidat yang memenuhi persyaratan lowongan** menggunakan data profil pada saat lamaran dikirim. Lamaran dengan profil yang belum lengkap tetap masuk dan bisa ditinjau.
 
@@ -85,6 +85,8 @@ R2_SECRET_ACCESS_KEY=
 
 Setelah migrasi database dan deploy, buka **Dashboard Super Admin → Penyimpanan Cloudflare R2** untuk mengecek koneksi dan menyalin logo bawaan atau mengunggah logo baru. Jika R2 belum dikonfigurasi, situs memakai logo bawaan. Pencari kerja dapat mengunggah CV PDF hingga 8 MB dari profil dan memilih versi CV yang aktif saat mengirim lamaran. Pemberi kerja dapat mengunduh lampiran dari lamaran perusahaan yang berhak ia kelola. Mengganti atau melepas CV dari profil tetap mempertahankan dokumen yang sudah dilampirkan pada lamaran lama.
 
+Gunakan **Tes simpan file ke R2** untuk menguji bucket media atau dokumen. Sistem memverifikasi bahwa file percobaan berhasil ditulis, dibaca kembali dengan isi yang sama, dan dihapus.
+
 Logo pemberi kerja memakai bucket media yang sama. Pemilik profil atau editor dapat mengunggah logo setelah akun aktif. Super Admin atau support berizin dapat mengunggahnya saat memposting lowongan atas nama pemberi kerja. Logo PNG, JPEG, atau WebP hingga 4 MB tampil di daftar dan detail lowongan.
 
 ### Cadangan PostgreSQL ke R2
@@ -99,14 +101,35 @@ bash scripts/backup-r2.sh
 
 Skrip memeriksa arsip dump, mengenkripsinya, dan memeriksa ukuran objek setelah unggah. Jika unggah gagal, skrip menampilkan lokasi salinan terenkripsi di VPS. Uji pemulihan dengan mengunduh objek, mendekripsi menggunakan `age -d -i` dan kunci privat, lalu jalankan `pg_restore` ke database terpisah. Jalankan skrip sesuai jadwal yang dipilih setelah uji pemulihan. [Siklus hidup objek R2](https://developers.cloudflare.com/r2/buckets/object-lifecycles/)
 
-## Pengiriman email lowongan dari dashboard
+### Cadangan harian di VPS
 
-Tambahkan pengaturan berikut di `.env` privat pada VPS. Isi `SMTP_FROM` dengan alamat pengirim yang disetujui penyedia SMTP. Enkode karakter khusus dalam nama pengguna dan kata sandi agar dapat dipakai di URL. Gunakan `smtp://` dengan STARTTLS atau `smtps://` dengan TLS langsung.
+Unit di `ops/systemd/` menjadwalkan `scripts/backup-postgres-local.sh` setiap pukul 02.00 WIB. Skrip menyimpan arsip terverifikasi ke `/var/backups/lowongan1` dengan akses root dan retensi 14 hari. Dashboard Super Admin mengunduh arsip yang dibuat saat deploy setelah Super Admin mengonfirmasi kata sandinya.
+
+### Alamat klien di produksi
+
+Aktifkan `TRUST_CADDY_PROXY=true` saat kontainer web hanya menerima trafik melalui Caddy dan Caddy menimpa `X-Forwarded-For` dengan alamat klien yang telah diperiksa. Konfigurasi `ops/caddy/lowongan1.caddy` hanya membaca `CF-Connecting-IP` dari jaringan Cloudflare. Sesuaikan daftar jaringan tersebut dengan [daftar IP Cloudflare](https://www.cloudflare.com/ips/) saat membuat rilis baru.
+
+## CAPTCHA login dan pendaftaran
+
+Login, pendaftaran pencari kerja (termasuk lewat Cari Kerja), pendaftaran pemberi kerja, dan kirim ulang email aktivasi memerlukan lima angka dari gambar CAPTCHA. Kode dibuat lokal, berlaku lima menit untuk IP yang meminta, dan habis setelah satu percobaan. Tombol **Ganti gambar** meminta kode baru. Jalankan `node --test test/login-captcha.test.js` untuk menguji masa berlaku dan pemakaian ulang.
+
+Kode disimpan di memori proses web. Jika proses dimulai ulang, minta gambar baru. Jika memakai beberapa proses web, arahkan permintaan gambar dan login pengguna ke proses yang sama atau gunakan penyimpanan bersama.
+
+## Email aktivasi dan lowongan
+
+Jalankan migrasi `server/database/schema/email-activation.sql` dan `server/database/schema/email-settings.sql` sebelum memperbarui aplikasi. Migrasi ini juga masuk dalam `npm run db:init`. Pastikan penyedia SMTP mengizinkan pengiriman dari `admin@lowongan1.com` karena email aktivasi selalu menggunakan alamat ini. Jika konfigurasi SMTP tidak lengkap, pendaftaran baru ditolak. Jika SMTP gagal saat mengirim, akun tetap menunggu verifikasi.
+
+1. Buat kunci sekali dengan `openssl rand -hex 32`. Simpan hasilnya sebagai `SMTP_SETTINGS_KEY` di `.env` privat VPS dan cadangkan terpisah dari database. Semua proses web harus memakai kunci yang sama. Jika kunci hilang, konfigurasi tersimpan tidak dapat dibaca.
+2. Atur `PUBLIC_SITE_URL=https://www.lowongan1.com` dan buat ulang kontainer web agar variabel baru terbaca.
+3. Buka **Dashboard → Pengaturan → Pengaturan Email**. Isi host SMTP publik, port, username, dan kata sandi dari penyedia email. Untuk konfigurasi awal, simpan dengan pengiriman nonaktif, lalu kirim email percobaan. Setelah diterima, aktifkan pengiriman dan simpan lagi. Menonaktifkan pengiriman juga menghentikan pendaftaran baru.
+4. Perubahan dashboard berlaku untuk pengiriman berikutnya. Kredensial tersimpan terenkripsi dengan AES-256-GCM. Masukkan ulang kata sandi jika mengganti host, port, atau username.
+
+Sebelum penyimpanan pertama di dashboard, aplikasi dapat memakai pengaturan berikut di `.env` privat pada VPS. Isi `SMTP_FROM` dengan alamat pengirim yang disetujui penyedia SMTP. Enkode karakter khusus dalam nama pengguna dan kata sandi agar dapat dipakai di URL. Gunakan `smtp://` dengan STARTTLS atau `smtps://` dengan TLS langsung.
 
 ```dotenv
-PUBLIC_SITE_URL=https://www.lowongankerja1.com
+PUBLIC_SITE_URL=https://www.lowongan1.com
 SMTP_URL=
-SMTP_FROM=
+SMTP_FROM=admin@lowongan1.com
 ```
 
 Super Admin dapat memberi User Support izin **Posting lowongan dan kirim email atas nama perusahaan**. Dashboard menampilkan konfirmasi pengiriman setelah iklan terbit. Jika alamat penerima berbeda dari akun pemberi kerja, pesannya ditandai sebagai tes dan sandi yang ditampilkan berupa contoh. Kata sandi sementara dari undangan asli berlaku selama 24 jam dan harus diganti sebelum pemberi kerja bisa masuk.
@@ -136,7 +159,7 @@ unset DB_RUNTIME_PASSWORD
 
 Untuk rilis produksi setelah PostgreSQL disiapkan, gunakan `bash scripts/deploy-production.sh <versi-rilis>`. Isi versi dengan tag rilis atau SHA commit sumber. Skrip mencatat deployment, membangun image, menjalankan migrasi, dan memeriksa kesehatan web sebelum mencatat keberhasilan. Jika pergantian web gagal, skrip mencoba menjalankan image web sebelumnya. Migrasi yang sudah berhasil tetap berlaku, jadi perubahan skema harus kompatibel dengan kedua versi web saat rilis.
 
-Untuk mengaktifkan mode maintenance otomatis di VPS, masukkan isi `ops/caddy/maintenance.caddy` ke blok Caddy `www.lowongankerja1.com` sebelum `reverse_proxy`, lalu validasi dan muat ulang Caddy. Caddy harus memakai volume persisten di `/config`. Tambahkan `DEPLOY_MAINTENANCE_PROXY=krishand-cloud-production-proxy-1` ke `.env` produksi.
+Untuk mengaktifkan mode maintenance otomatis di VPS, masukkan isi `ops/caddy/maintenance.caddy` ke blok Caddy `www.lowongan1.com` sebelum `reverse_proxy`, lalu validasi dan muat ulang Caddy. Caddy harus memakai volume persisten di `/config`. Tambahkan `DEPLOY_MAINTENANCE_PROXY=krishand-cloud-production-proxy-1` ke `.env` produksi.
 
 Build berjalan saat website masih aktif. Setelah build selesai, Caddy mengembalikan halaman maintenance dengan HTTP `503` dan `Retry-After` selama migrasi dan pergantian image. Halaman normal kembali setelah web dan database sehat atau setelah versi web sebelumnya berhasil dipulihkan. Jika pemulihan gagal, halaman maintenance tetap aktif. Setelah memperbaiki dan memeriksa kesehatan web, operator dapat menonaktifkannya dengan `docker exec krishand-cloud-production-proxy-1 rm -f /config/lowongankerja1-maintenance`.
 
@@ -158,3 +181,17 @@ Jalankan skrip SQL yang telah diperiksa. Untuk beberapa perintah yang harus berh
 - `src/app/` merakit navigasi dan halaman publik. `src/features/` memuat antarmuka per fitur dan `src/shared/` memuat utilitas bersama.
 
 Lowongan dan perusahaan contoh bersifat fiktif. Gunakan data contoh saat menguji formulir. Lamaran disimpan di tabel `applications`. User Support dapat membaca ringkasan atau memposting atas nama pemberi kerja sesuai izin. Pengiriman email dari dashboard memakai SMTP.
+
+## Cari Kerja
+
+Jalankan `npm run db:init` sebelum menjalankan versi web ini. Data iklan promosi diri lama dipertahankan sebagai draf agar pemiliknya dapat melengkapi isian baru dan memverifikasi nomor WhatsApp. Satu akun pencari kerja dapat mengelola satu iklan.
+
+Isi `TWILIO_VERIFY_SERVICE_SID`, `TWILIO_API_KEY_SID`, dan `TWILIO_API_KEY_SECRET` di konfigurasi server dengan kredensial dari Twilio Verify dan aktifkan kanal WhatsApp pada layanan tersebut. Tanpa konfigurasi ini, pengguna dapat menyimpan draf. Penerbitan mensyaratkan verifikasi nomor WhatsApp melalui OTP. [Dokumentasi Twilio Verify WhatsApp](https://www.twilio.com/docs/verify/whatsapp)
+
+Setiap iklan aktif selama 30 hari. Pengingat email menggunakan pengaturan SMTP dan URL situs yang sama dengan email posting lowongan. Dengan konfigurasi SMTP tersebut, proses web memeriksa pengingat secara berkala dan mengirimnya dalam tiga hari terakhir masa tayang. Foto dan CV menggunakan pengaturan penyimpanan R2 yang sudah ada.
+
+## Domain Lowongan1 dan pemindahan VPS
+
+Konfigurasi [Caddy](ops/caddy/lowongan1.caddy) melayani `www.lowongan1.com` dan mengalihkan `lowongan1.com` ke domain tersebut. Simpan `lowongan1.caddy` dan `maintenance.caddy` berdampingan di konfigurasi Caddy. Hubungkan proxy ke jaringan ingress yang sama dengan aplikasi dan arahkan DNS domain ke VPS tujuan.
+
+Pulihkan cadangan PostgreSQL produksi ke database `loker1` di host tujuan sebelum menjalankan migrasi versi baru. Gunakan nilai `PUBLIC_SITE_URL=https://www.lowongan1.com` dan kredensial server untuk setiap layanan yang dipakai. Pindahkan file konfigurasi melalui jalur privat. Simpan akses bucket R2 yang sudah digunakan bila dokumen, foto, dan cadangan tetap memakai bucket tersebut. Alamat akun pengguna berasal dari database dan dapat terus dipakai untuk masuk. Alamat kontak situs dapat diubah melalui pengaturan isi halaman setelah kotak surat baru siap dipakai.

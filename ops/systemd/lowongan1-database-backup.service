@@ -1,0 +1,10 @@
+[Unit]
+Description=Cadangan PostgreSQL Lowongan1
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/lowongan1
+ExecStart=/bin/bash /opt/lowongan1/scripts/backup-postgres-local.sh
+UMask=0077

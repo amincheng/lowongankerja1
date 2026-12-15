@@ -14,7 +14,7 @@ import JobEditDialog from './JobEditDialog.jsx';
 const endpoint = '/api/auth/management/staff-postings';
 const json = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
-function PostingForm({ categories, logoEnabled, onSaved, onPending }) {
+function PostingForm({ categories, logoEnabled, canSearchAllTags, onSaved, onPending }) {
   const requestKey = useRef(null);
   const sequence = useRef(1);
   const [category, setCategory] = useState('');
@@ -97,7 +97,8 @@ function PostingForm({ categories, logoEnabled, onSaved, onPending }) {
       </div>
       <label>Gaji (opsional)<input name="salary" maxLength={80} /></label>
       {locations.map((location, index) => (
-        <JobLocationField key={location.key} index={index} location={location}
+        <JobLocationField key={location.key} index={index} location={location} canSelectTags
+          canSearchAllTags={canSearchAllTags}
           onChange={values => setLocations(previous => previous.map(item => item.key === location.key ? { ...item, ...values } : item))}
           onRemove={locations.length > 1 ? () => setLocations(previous => previous.filter(item => item.key !== location.key)) : undefined} />
       ))}
@@ -163,7 +164,7 @@ function EmailConfirmation({ job, mailEnabled, onSent, onPending, disabled }) {
   </form>;
 }
 
-function PostingDialog({ categories, initialJob, configured, logoEnabled, onChange, onClose }) {
+function PostingDialog({ categories, initialJob, configured, logoEnabled, canSearchAllTags, onChange, onClose }) {
   const dialog = useRef(null);
   const [job, setJob] = useState(initialJob);
   const [mailEnabled, setMailEnabled] = useState(configured);
@@ -174,7 +175,7 @@ function PostingDialog({ categories, initialJob, configured, logoEnabled, onChan
   useEffect(() => { dialog.current.showModal(); }, []);
 
   return <dialog ref={dialog} onClose={onClose} onCancel={event => { if (pending) event.preventDefault(); }}
-    className={job ? undefined : 'job-posting-dialog'} aria-labelledby="staff-posting-title">
+    className={job ? undefined : 'job-posting-dialog job-posting-fullscreen'} aria-labelledby="staff-posting-title">
     <div className="dialog-heading">
       <h2 id="staff-posting-title">{job ? 'Konfirmasi pengiriman email' : 'Posting lowongan atas nama perusahaan'}</h2>
       <button className="save-icon" type="button" disabled={pending} aria-label="Tutup" onClick={() => dialog.current.close()}><X size={20} /></button>
@@ -190,7 +191,7 @@ function PostingDialog({ categories, initialJob, configured, logoEnabled, onChan
       <button className="secondary more-jobs" type="button" disabled={pending} onClick={() => dialog.current.close()}>
         {job.notifiedAt ? 'Selesai' : 'Tutup dan kirim nanti'}
       </button>
-    </> : <PostingForm categories={categories} logoEnabled={canUploadLogo} onPending={setPending} onSaved={data => {
+    </> : <PostingForm categories={categories} logoEnabled={canUploadLogo} canSearchAllTags={canSearchAllTags} onPending={setPending} onSaved={data => {
       setJob(data.job);
       setMailEnabled(data.mailEnabled);
       setLogoAvailable(data.logoEnabled);
@@ -200,7 +201,7 @@ function PostingDialog({ categories, initialJob, configured, logoEnabled, onChan
   </dialog>;
 }
 
-export default function StaffPosting({ categories }) {
+export default function StaffPosting({ categories, canSearchAllTags = false }) {
   const [dialog, setDialog] = useState(null);
   const [editId, setEditId] = useState(null);
   const [revision, setRevision] = useState(0);
@@ -221,7 +222,7 @@ export default function StaffPosting({ categories }) {
       </li>)}
     </ul>}
     {dialog && <PostingDialog categories={categories} initialJob={dialog.job} configured={data?.items?.mailEnabled}
-      logoEnabled={data?.items?.logoEnabled}
+      logoEnabled={data?.items?.logoEnabled} canSearchAllTags={canSearchAllTags}
       onChange={() => setRevision(value => value + 1)} onClose={() => setDialog(null)} />}
     {notice && <p role="status">{notice}</p>}
     {editId && <JobEditDialog id={editId} categories={categories} onClose={() => setEditId(null)} onSaved={() => {

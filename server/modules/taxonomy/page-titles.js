@@ -4,7 +4,7 @@ import { sendPage } from '../../render-page.js';
 import { positiveId } from '../access/policy.js';
 import { requireSuperAdmin } from '../auth/routes.js';
 
-const homeTitle = 'Lowongan Kerja Terbaru & Terpercaya | LowonganKerja1';
+const homeTitle = 'Lowongan Kerja Terbaru & Terpercaya | Lowongan1';
 export const pageTitles = Router();
 export const pageTitleAdmin = Router();
 
@@ -20,7 +20,7 @@ function target({ kategori = '', subkategori = '' }) {
 }
 
 function titleResult(row) {
-  const defaultTitle = row.name ? 'Lowongan ' + row.name + ' | LowonganKerja1' : homeTitle;
+  const defaultTitle = row.name ? 'Lowongan ' + row.name + ' | Lowongan1' : homeTitle;
   return { title: row.customTitle ?? defaultTitle, customTitle: row.customTitle, defaultTitle };
 }
 
@@ -62,7 +62,7 @@ export async function renderJobPage(req, res) {
   try {
     if (friendly || legacy) {
       const page = await findJobTaxonomy(req, legacy);
-      if (!page) return sendPage(res.status(404), 'Kategori lowongan tidak ditemukan | LowonganKerja1');
+      if (!page) return sendPage(res.status(404), 'Kategori lowongan tidak ditemukan | Lowongan1');
       if (legacy || req.path.endsWith('/')) {
         const path = '/lowongan/kategori/' + page.categorySlug + (page.subcategorySlug ? '/' + page.subcategorySlug : '');
         const params = new URL(req.originalUrl, 'http://localhost').searchParams;
@@ -76,7 +76,7 @@ export async function renderJobPage(req, res) {
     }
   } catch (error) {
     console.error('Judul halaman lowongan belum dapat dimuat.', error.code ?? '');
-    if (friendly || legacy) return sendPage(res.status(503), 'Kategori lowongan belum dapat dimuat | LowonganKerja1');
+    if (friendly || legacy) return sendPage(res.status(503), 'Kategori lowongan belum dapat dimuat | Lowongan1');
   }
   await sendPage(res, title);
 }

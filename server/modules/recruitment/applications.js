@@ -7,7 +7,9 @@ import { workHistoryFields } from '../job-seekers/work-history.js';
 
 export const candidateApplications = Router();
 export const employerRecruitment = Router();
-
+const reviewStatuses = ['new', 'reviewing', 'shortlisted', 'interview', 'accepted', 'rejected'];
+const profileEducation = `COALESCE(profile.education_level,
+  CASE WHEN profile.education IS NOT NULL THEN LEAST(profile.education + 1, 6) END)`;
 
 candidateApplications.get('/jobs/:slug/contact', async (req, res) => {
   const { rows: [contact] } = await pool.query(
@@ -45,7 +47,7 @@ candidateApplications.post('/jobs/:slug/applications', async (req, res) => {
          candidate_gender, candidate_age, candidate_education, candidate_skills, candidate_experience_months, cv_file_id)
        SELECT target.id, users.id, $3, users.email, $4, $6, $5, profile.gender,
          EXTRACT(YEAR FROM age((now() AT TIME ZONE 'Asia/Jakarta')::date, profile.birthday))::smallint,
-         profile.education, ARRAY(SELECT skill_id FROM job_seeker_skills WHERE user_id = users.id),
+         ${profileEducation}, ARRAY(SELECT skill_id FROM job_seeker_skills WHERE user_id = users.id),
          COALESCE(history.months, profile.experience_months), (SELECT id FROM current_cv)
        FROM target JOIN users ON users.id = $2 AND users.active AND users.role = 'job_seeker'
        LEFT JOIN job_seeker_profiles AS profile ON profile.user_id = users.id
@@ -104,10 +106,11 @@ employerRecruitment.get('/recruitment/jobs', async (req, res) => {
 
 employerRecruitment.get('/jobs/:jobId/applications', async (req, res) => {
   const job = positiveId(req.params.jobId);
-  const { match = '', location = '', before = '' } = req.query;
+  const { match = '', marked = '', location = '', before = '', status = '' } = req.query;
   const locationId = location === '' ? null : positiveId(location);
   const cursor = before === '' ? null : positiveId(before);
-  if (!job || !['', 'yes'].includes(match) || (location !== '' && !locationId) || (before !== '' && !cursor)) {
+  if (!job || !['', ...reviewStatuses].includes(status) || !['', 'yes'].includes(match) || !['', 'yes'].includes(marked) ||
+      (location !== '' && !locationId) || (before !== '' && !cursor)) {
     return res.status(400).json({ error: 'Filter lamaran tidak valid.' });
   }
   const { rows: [result] } = await pool.query(
@@ -126,6 +129,7 @@ employerRecruitment.get('/jobs/:jobId/applications', async (req, res) => {
          candidate_gender AS gender, candidate_age AS age, candidate_education AS education, applicant_id AS "applicantId",
          candidate_experience_months AS "experienceMonths",
          ARRAY(SELECT skills.name FROM skills WHERE skills.id = ANY(applications.candidate_skills) ORDER BY skills.name) AS skills,
+         applications.review_status AS status, applications.marked_suitable AS "markedSuitable",
          applications.created_at AS "createdAt", (applications.cv_file_id IS NOT NULL) AS "hasCv",
          COALESCE((allowed.required_gender IS NULL OR allowed.required_gender = candidate_gender)
            AND (allowed.min_age IS NULL OR candidate_age >= allowed.min_age)
@@ -139,22 +143,60 @@ employerRecruitment.get('/jobs/:jobId/applications', async (req, res) => {
        WHERE ($3::integer IS NULL OR applications.work_location_id IS NULL OR applications.work_location_id = $3)
          AND ($5::integer IS NULL OR applications.id < $5)
      ), page AS (
-       SELECT * FROM screened WHERE NOT $4 OR matches ORDER BY id DESC LIMIT 26
+       SELECT * FROM screened WHERE (NOT $4 OR matches) AND ($6 = '' OR status = $6) AND (NOT $7 OR "markedSuitable")
+       ORDER BY id DESC LIMIT 26
      )
      SELECT allowed.title, COALESCE((SELECT json_agg(placements ORDER BY name) FROM placements), '[]') AS placements,
        COALESCE((SELECT json_agg(page ORDER BY id DESC) FROM page), '[]') AS entries
-     FROM allowed`, [job, res.locals.employerId, locationId, match === 'yes', cursor]
+     FROM allowed`, [job, res.locals.employerId, locationId, match === 'yes', cursor, status, marked === 'yes']
   );
   if (!result) return res.status(404).json({ error: 'Lowongan tidak tersedia untuk tim Anda.' });
   const { entries, ...jobData } = result;
   res.json({ ...jobData, entries: entries.slice(0, 25), next: entries.length > 25 ? entries[24].id : null });
 });
 
+employerRecruitment.put('/jobs/:jobId/applications/:applicationId/status', async (req, res) => {
+  const job = positiveId(req.params.jobId);
+  const application = positiveId(req.params.applicationId);
+  const { status } = req.body ?? {};
+  if (!job || !application || !reviewStatuses.includes(status)) {
+    return res.status(400).json({ error: 'Status lamaran tidak valid.' });
+  }
+  const { rowCount } = await pool.query(
+    `UPDATE applications AS application
+     SET review_status = $4, reviewed_by = $3, reviewed_at = now()
+     FROM jobs JOIN company_memberships AS membership ON membership.company_id = jobs.company_id
+     WHERE application.id = $2 AND application.job_id = jobs.id AND jobs.id = $1
+       AND membership.user_id = $3 AND ${recruiterMembership}`,
+    [job, application, res.locals.employerId, status]
+  );
+  if (!rowCount) return res.status(404).json({ error: 'Lamaran tidak tersedia untuk tim Anda.' });
+  res.json({ status });
+});
+
+employerRecruitment.put('/jobs/:jobId/applications/:applicationId/suitable', async (req, res) => {
+  const job = positiveId(req.params.jobId);
+  const application = positiveId(req.params.applicationId);
+  const { marked } = req.body ?? {};
+  if (!job || !application || typeof marked !== 'boolean') {
+    return res.status(400).json({ error: 'Pilihan kandidat tidak valid.' });
+  }
+  const { rowCount } = await pool.query(
+    `UPDATE applications AS application SET marked_suitable = $4
+     FROM jobs JOIN company_memberships AS membership ON membership.company_id = jobs.company_id
+     WHERE application.id = $2 AND application.job_id = jobs.id AND jobs.id = $1
+       AND membership.user_id = $3 AND ${recruiterMembership}`,
+    [job, application, res.locals.employerId, marked]
+  );
+  if (!rowCount) return res.status(404).json({ error: 'Lamaran tidak tersedia untuk tim Anda.' });
+  res.json({ markedSuitable: marked });
+});
+
 const visibleExperience = `CASE WHEN profile.share_work_history THEN COALESCE(
   (SELECT months FROM job_seeker_work_experience WHERE user_id = profile.user_id), profile.experience_months
 ) END`;
 const directoryFields = `profile.user_id AS id, profile.full_name AS name, profile.headline, profile.location, profile.summary,
-  CASE WHEN profile.share_work_history THEN profile.education END AS education,
+  CASE WHEN profile.share_work_history THEN ${profileEducation} END AS education,
   profile.share_work_history AS "shareWorkHistory", ${visibleExperience} AS "experienceMonths",
   ARRAY(SELECT skills.name FROM job_seeker_skills JOIN skills ON skills.id = skill_id
         WHERE user_id = profile.user_id ORDER BY skills.name) AS skills`;
@@ -167,7 +209,7 @@ function numberFilter(value, min, max) {
 }
 
 employerRecruitment.get('/recruitment/candidates', async (req, res) => {
-  const { companyId, q = '', before = '', jobId = '', education = '', experience = '', location = '', skills = '' } = req.query;
+  const { companyId, q = '', before = '', jobId = '', education = '', experience = '', location = '', skills = '', marked = '' } = req.query;
   const company = positiveId(companyId);
   const cursor = before === '' ? null : positiveId(before);
   const job = jobId === '' ? null : positiveId(jobId);
@@ -176,7 +218,7 @@ employerRecruitment.get('/recruitment/candidates', async (req, res) => {
   const skillIds = skills === '' ? [] : typeof skills === 'string' && skills.length <= 330 ? skills.split(',').map(positiveId) : null;
   if (!company || [q, location].some(value => typeof value !== 'string' || value.length > 120 || value.includes('\0')) ||
       (before !== '' && !cursor) || (jobId !== '' && !job) || Number.isNaN(educationLevel) || Number.isNaN(experienceMonths) ||
-      !skillIds || skillIds.length > 30 || skillIds.includes(null)) {
+      !skillIds || skillIds.length > 30 || skillIds.includes(null) || !['', 'yes'].includes(marked)) {
     return res.status(400).json({ error: 'Pilih perusahaan dan filter kandidat yang valid.' });
   }
   const { rows: [result] } = await pool.query(
@@ -189,14 +231,16 @@ employerRecruitment.get('/recruitment/candidates', async (req, res) => {
        SELECT skill_id FROM unnest($9::integer[]) AS picked(skill_id)
        UNION SELECT skill_id FROM job_required_skills JOIN target ON job_id = target.id
      ), page AS (
-       SELECT ${directoryFields}
+       SELECT ${directoryFields}, (shortlist.seeker_id IS NOT NULL) AS "markedSuitable"
        FROM allowed CROSS JOIN job_seeker_profiles AS profile JOIN users ON users.id = profile.user_id
+       LEFT JOIN company_candidate_shortlist AS shortlist ON shortlist.company_id = allowed.company_id AND shortlist.seeker_id = profile.user_id
        LEFT JOIN target ON true
        WHERE users.active AND users.role = 'job_seeker' AND profile.discoverable
+         AND (NOT $10 OR shortlist.seeker_id IS NOT NULL)
          AND ($4::integer IS NULL OR profile.user_id < $4)
          AND ($5::integer IS NULL OR target.id IS NOT NULL)
          AND (GREATEST($6::integer, target.min_education) IS NULL OR
-           (profile.share_work_history AND profile.education >= GREATEST($6::integer, target.min_education)))
+           (profile.share_work_history AND ${profileEducation} >= GREATEST($6::integer, target.min_education)))
          AND (GREATEST($7::integer, target.min_experience_months, 0) = 0 OR
            ${visibleExperience} >= GREATEST($7::integer, target.min_experience_months, 0))
          AND strpos(lower(profile.location), lower($8)) > 0
@@ -214,7 +258,7 @@ employerRecruitment.get('/recruitment/candidates', async (req, res) => {
      )
      SELECT ($5::integer IS NULL OR EXISTS (SELECT FROM target)) AS "validJob",
        COALESCE((SELECT json_agg(page ORDER BY id DESC) FROM page), '[]') AS entries FROM allowed`,
-    [company, res.locals.employerId, q.trim(), cursor, job, educationLevel, experienceMonths, location.trim(), skillIds]
+    [company, res.locals.employerId, q.trim(), cursor, job, educationLevel, experienceMonths, location.trim(), skillIds, marked === 'yes']
   );
   if (!result) return res.status(403).json({ error: 'Anda belum memiliki izin rekrutmen pada perusahaan ini.' });
   if (!result.validJob) return res.status(404).json({ error: 'Lowongan tidak ditemukan di perusahaan ini.' });
@@ -227,6 +271,7 @@ employerRecruitment.get('/recruitment/candidates/:userId', async (req, res) => {
   if (!company || !userId) return res.status(400).json({ error: 'Perusahaan atau kandidat tidak valid.' });
   const { rows: [candidate] } = await pool.query(
     `SELECT ${directoryFields},
+       CASE WHEN profile.share_work_history THEN profile.education_background END AS "educationBackground",
        CASE WHEN profile.share_work_history THEN COALESCE((
          SELECT json_agg(work ORDER BY "startMonth" DESC, id DESC) FROM (
            SELECT ${workHistoryFields} FROM job_seeker_work_history WHERE user_id = profile.user_id
@@ -239,4 +284,34 @@ employerRecruitment.get('/recruitment/candidates/:userId', async (req, res) => {
   );
   if (!candidate) return res.status(404).json({ error: 'Profil kandidat tidak tersedia.' });
   res.json(candidate);
+});
+
+employerRecruitment.put('/recruitment/candidates/:userId/suitable', async (req, res) => {
+  const { companyId, marked } = req.body ?? {};
+  const company = validId(companyId) ? companyId : null;
+  const userId = positiveId(req.params.userId);
+  if (!company || !userId || typeof marked !== 'boolean') {
+    return res.status(400).json({ error: 'Perusahaan atau pilihan kandidat tidak valid.' });
+  }
+  const { rows: [result] } = await pool.query(
+    `WITH allowed AS (
+       SELECT company_id FROM company_memberships AS membership
+       WHERE company_id = $1 AND user_id = $2 AND ${recruiterMembership}
+     ), visible AS (
+       SELECT profile.user_id FROM job_seeker_profiles AS profile JOIN users ON users.id = profile.user_id
+       WHERE profile.user_id = $3 AND users.active AND users.role = 'job_seeker' AND profile.discoverable
+     ), added AS (
+       INSERT INTO company_candidate_shortlist (company_id, seeker_id)
+       SELECT company_id, user_id FROM allowed CROSS JOIN visible WHERE $4::boolean
+       ON CONFLICT DO NOTHING
+     ), removed AS (
+       DELETE FROM company_candidate_shortlist AS shortlist USING allowed
+       WHERE shortlist.company_id = allowed.company_id AND seeker_id = $3 AND NOT $4
+     )
+     SELECT EXISTS (SELECT FROM visible) AS visible FROM allowed`,
+    [company, res.locals.employerId, userId, marked]
+  );
+  if (!result) return res.status(403).json({ error: 'Anda belum memiliki izin rekrutmen pada perusahaan ini.' });
+  if (marked && !result.visible) return res.status(404).json({ error: 'Profil kandidat tidak tersedia.' });
+  res.json({ markedSuitable: marked });
 });

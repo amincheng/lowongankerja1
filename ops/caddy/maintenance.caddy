@@ -15,7 +15,7 @@ handle @lowongan_maintenance {
 		<head>
 		  <meta charset="utf-8">
 		  <meta name="viewport" content="width=device-width, initial-scale=1">
-		  <title>Pemeliharaan · LowonganKerja1</title>
+		  <title>Pemeliharaan · Lowongan1</title>
 		  <style>
 		    * { box-sizing: border-box; }
 		    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
@@ -28,7 +28,7 @@ handle @lowongan_maintenance {
 		</head>
 		<body>
 		  <main>
-		    <strong>LowonganKerja1</strong>
+		    <strong>Lowongan1</strong>
 		    <h1>Situs sedang dalam pemeliharaan</h1>
 		    <p>Kami sedang memasang pembaruan. Silakan coba lagi beberapa menit lagi.</p>
 		  </main>

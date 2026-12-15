@@ -1,0 +1,61 @@
+import { validGender, validId } from '../recruitment/rules.js';
+import { normalizeIndonesianMobile } from '../../indonesian-mobile.js';
+
+const experiences = ['none', 'under-1', '1-3', '3-5', 'over-5'];
+const availabilityOptions = ['now', 'week', 'month'];
+const text = (value, limit) => typeof value === 'string' && value.length <= limit && !value.includes('\0');
+const limitedList = (input, limit, predicate) => Array.isArray(input) && input.length <= limit &&
+  input.every(predicate) && new Set(input).size === input.length;
+const money = value => value === null || Number.isInteger(value) && value >= 0 && value <= 1000000000;
+const regionParts = /^[A-Za-z0-9.-]{1,30}$/;
+const contactInText = /(?:https?:\/\/|wa\.me|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\+?\d[\s().-]*){8,})/iu;
+export const containsContact = value => contactInText.test(value.normalize('NFKC'));
+
+export function regionKey(key, districtAllowed = true) {
+  if (!text(key, 115)) return null;
+  const [kind, country, province, city, district, ...extra] = key.split(':');
+  if (extra.length || !/^[A-Z]{2}$/.test(country ?? '') || !regionParts.test(province ?? '') || !regionParts.test(city ?? '')) return null;
+  if (kind === 'city' && district === undefined) return [country, province, city, null];
+  if (districtAllowed && kind === 'district' && regionParts.test(district ?? '')) return [country, province, city, district];
+  return null;
+}
+
+export function normalizeWhatsApp(value) {
+  if (!text(value, 35) || !/^[+\d\s().-]+$/.test(value)) return null;
+  const number = value.replace(/[\s().-]/g, '').replace(/^0/, '+62').replace(/^(?!\+)/, '+');
+  return /^\+[1-9]\d{7,14}$/.test(number) ? number : null;
+}
+
+export function normalizePromotionWhatsApp(value) {
+  const number = normalizeWhatsApp(value);
+  return number?.startsWith('+62') ? normalizeIndonesianMobile(value) : number;
+}
+
+export function adInput(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  const { displayName = '', headline = '', summary = '', category = '', subcategoryId = null,
+    domicile = '', preferredCities = [], relocate = false, liveIn = false, employmentTypes = [],
+    experience = '', education = null, salaryMin = null, salaryMax = null, negotiable = false, skillIds = [],
+    availability = '', age = null, gender = null, whatsapp = '', whatsappVisible = false,
+    chatAllowed = true, contactEmail, shareCv = false, publish } = input;
+  const phone = whatsapp ? normalizePromotionWhatsApp(whatsapp) : null;
+  const email = typeof contactEmail === 'string' ? contactEmail.trim() : contactEmail;
+  if (!text(displayName, 100) || !text(headline, 150) || !text(summary, 2500) ||
+      [displayName, headline, summary].some(containsContact) ||
+      !text(category, 150) || (subcategoryId !== null && (!category || !validId(subcategoryId))) ||
+      (domicile !== '' && !regionKey(domicile)) || !limitedList(preferredCities, 12, key => regionKey(key, false)) ||
+      !limitedList(employmentTypes, 12, name => text(name, 80) && name.trim()) ||
+      (experience !== '' && !experiences.includes(experience)) ||
+      (education !== null && (!Number.isInteger(education) || education < 1 || education > 6)) ||
+      !money(salaryMin) || !money(salaryMax) || (salaryMin !== null && salaryMax !== null && salaryMin > salaryMax) ||
+      !limitedList(skillIds, 20, validId) || (availability !== '' && !availabilityOptions.includes(availability)) ||
+      (age !== null && (!Number.isInteger(age) || age < 15 || age > 100)) || (gender !== null && !validGender(gender)) ||
+      (whatsapp !== '' && !phone) || (whatsappVisible && !phone) ||
+      (email != null && (!text(email, 254) || (email && !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(email)))) ||
+      [relocate, liveIn, negotiable, whatsappVisible, chatAllowed, shareCv, publish]
+        .some(value => typeof value !== 'boolean')) return null;
+  const details = { domicile, preferredCities, relocate, liveIn, employmentTypes, experience, education,
+    salaryMin, salaryMax, negotiable, skillIds, availability, age, gender };
+  return { displayName: displayName.trim(), headline: headline.trim(), summary: summary.trim(), category: category || null,
+    subcategoryId, details, phone, whatsappVisible, chatAllowed, email: email === undefined ? undefined : email || null, shareCv, publish };
+}

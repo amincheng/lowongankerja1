@@ -22,8 +22,13 @@ import SiteCopySettings from './SiteCopySettings.jsx';
 import AdminRecords from './AdminRecords.jsx';
 import RecentChats from './RecentChats.jsx';
 import DatabaseBackup from './DatabaseBackup.jsx';
-import { promotionEditorPath } from '../promotions/PromotionPages.jsx';
+import PromotionAdmin from '../promotions/PromotionAdmin.jsx';
+import { directoryPath, promotionEditorPath } from '../promotions/PromotionFields.jsx';
+import { PromotionAccessInbox } from '../promotions/PromotionAccess.jsx';
 import { ApplicationHistory, CandidateDirectory, HiringInbox } from '../recruitment/RecruitmentDashboard.jsx';
+import ChatDialog from '../recruitment/ChatDialog.jsx';
+
+const EmailSettings = React.lazy(() => import('./EmailSettings.jsx'));
 
 const dateFormat = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
 
@@ -76,7 +81,8 @@ function AdminOverview({ data, onOpen, onChat }) {
     <Metrics onOpen={onOpen} items={[
       ['Akun', totals.users, 'accounts'], ['Lowongan', totals.jobs, 'moderation'], ['Lamaran', totals.applications, 'applications'],
       ['Perusahaan', totals.companies, 'companies'], ['Kategori', totals.categories, 'categories'],
-      ['Subkategori', totals.subcategories, 'subcategories/all'], ['Master skill', totals.skills, 'skills']
+      ['Subkategori', totals.subcategories, 'subcategories/all'], ['Master skill', totals.skills, 'skills'],
+      ['Tag lokasi', totals.locationTags, 'location-tags']
     ]} />
     <section className="dashboard-panel">
       <h2>Akun berdasarkan peran</h2>
@@ -92,7 +98,7 @@ const adminMenu = [
     ['premium', 'Iklan Premium'], ['premium-requests', 'Permintaan Premium'],
     ['employers', 'Daftar pemberi kerja'], ['seekers', 'Daftar pencari kerja'],
     ['accounts', 'Akun pengguna'], ['companies', 'Daftar perusahaan'], ['applications', 'Daftar lamaran'],
-    ['chats', 'Chat terbaru'], ['team', 'Tim support dan izin']
+    ['chats', 'Chat terbaru'], ['promotions', 'Cari Kerja'], ['team', 'Tim support dan izin']
   ]],
   ['Master data', [
     ['categories', 'Kategori lowongan'], ['subcategories', 'Subkategori lowongan'], ['employment-types', 'Tipe kerja'], ['skills', 'Master skill'],
@@ -100,27 +106,32 @@ const adminMenu = [
     ['region-groups', 'Grup wilayah pencarian'], ['packages', 'Paket iklan dan kuota']
   ]],
   ['Pengaturan', [
-    ['page-titles', 'Judul halaman'], ['site-copy', 'Isi halaman dan copyright'], ['storage', 'Penyimpanan R2'],
+    ['page-titles', 'Judul halaman'], ['site-copy', 'Isi halaman dan copyright'], ['email', 'Pengaturan Email'], ['storage', 'Penyimpanan R2'],
     ['backup', 'Cadangan PostgreSQL'], ['history', 'Riwayat deploy dan database']
   ]]
 ];
 
-function SuperAdminSections({ data, categories, onUpdated, onCatalogChanged, onChat, siteSettings, onSiteCopySaved }) {
-  const [target, setActive] = useState('overview');
-  const [active, initialRole] = target.split('/');
+function SuperAdminSections({ data, categories, section, onNavigate, onUpdated, onCatalogChanged, onChat, siteSettings, onSiteCopySaved }) {
+  const [requested, detail] = section.split('/');
+  const categorySlug = requested === 'categories' ? detail : undefined;
+  const active = categorySlug ? 'subcategories' :
+    adminMenu.some(([, entries]) => entries.some(([key]) => key === requested)) ? requested : 'overview';
+  const initialRole = active === 'accounts' && Object.hasOwn(roleLabels, detail) ? detail : undefined;
+  const showAllSubcategories = active === 'subcategories' && detail === 'all';
   const [accountsRevision, setAccountsRevision] = useState(0);
   const refreshAccounts = () => setAccountsRevision(value => value + 1);
 
   function content() {
     switch (active) {
-      case 'overview': return <AdminOverview data={data} onOpen={setActive} onChat={onChat} />;
-      case 'postings': return <StaffPosting categories={categories} />;
+      case 'promotions': return <PromotionAdmin />;
+      case 'overview': return <AdminOverview data={data} onOpen={onNavigate} onChat={onChat} />;
+      case 'postings': return <StaffPosting categories={categories} canSearchAllTags />;
       case 'moderation': return <PublicationManagement key={active} website canEdit canDelete categories={categories} onUpdated={onUpdated} />;
       case 'premium': return <PublicationManagement key={active} website premiumOnly canEdit canDelete categories={categories} onUpdated={onUpdated} />;
       case 'premium-requests': return <PremiumRequests categories={categories} />;
       case 'accounts': return <>
         <PendingAccounts accountsRevision={accountsRevision} onUpdated={refreshAccounts} />
-        <AdminAccounts key={target} initialRole={initialRole} onChat={onChat} accountsRevision={accountsRevision}
+        <AdminAccounts key={initialRole ?? 'all'} initialRole={initialRole} onChat={onChat} accountsRevision={accountsRevision}
           onAccountUpdated={() => { refreshAccounts(); onUpdated(); }} />
       </>;
       case 'companies':
@@ -130,15 +141,17 @@ function SuperAdminSections({ data, categories, onUpdated, onCatalogChanged, onC
       case 'employers':
       case 'seekers': return <PeopleDirectory key={active} role={active} />;
       case 'locations': return <LocationMaster />;
-      case 'location-tags': return <LocationTagCatalog />;
+      case 'location-tags': return <LocationTagCatalog onTotalChanged={onUpdated} />;
       case 'region-groups': return <RegionGroups />;
       case 'packages': return <PackageAdministration />;
       case 'page-titles': return <PageTitleSettings categories={categories} />;
       case 'site-copy': return <SiteCopySettings settings={siteSettings} onSaved={onSiteCopySaved} />;
+      case 'email': return <React.Suspense fallback={<p>Memuat pengaturan…</p>}><EmailSettings /></React.Suspense>;
       case 'storage': return <StorageSettings />;
       case 'backup': return <DatabaseBackup />;
       case 'history': return <MaintenanceHistory />;
-      default: return <MasterCatalog key={target} kind={active} categories={categories} showAllSubcategories={initialRole === 'all'} onCatalogChanged={() => {
+      default: return <MasterCatalog key={section} kind={active} categories={categories}
+        categorySlug={categorySlug} showAllSubcategories={showAllSubcategories} onNavigate={onNavigate} onCatalogChanged={() => {
         onCatalogChanged();
         onUpdated();
       }} />;
@@ -150,7 +163,7 @@ function SuperAdminSections({ data, categories, onUpdated, onCatalogChanged, onC
       {adminMenu.map(([group, entries]) => <div key={group} className="admin-menu-group">
         <p>{group}</p>
         <ul>{entries.map(([key, label]) => <li key={key}>
-          <button type="button" aria-current={key === active ? 'page' : undefined} onClick={() => setActive(key)}>{label}</button>
+          <button type="button" aria-current={key === active ? 'page' : undefined} onClick={() => onNavigate(key)}>{label}</button>
         </li>)}</ul>
       </div>)}
     </nav>
@@ -180,18 +193,42 @@ function SupportOverview({ data, categories }) {
   </>;
 }
 
-function EmployerOverview({ data, revision, onCompany, onPost, onChat }) {
+function EmployerOverview({ data, revision, section, onNavigate, onCompany, onPost, onChat }) {
   const { companies, totals, jobs } = data;
   const [packageRevision, setPackageRevision] = useState(0);
+  const canRecruit = companies.some(company => canUseCompany(company, 'manage_recruitment'));
+  const canPublish = companies.some(company => canUseCompany(company, 'publish_jobs'));
+  const current = section === 'jobs' || (canRecruit && ['applications', 'access', 'chat'].includes(section)) ? section : 'overview';
   return <>
     <div className="dashboard-actions">
       <button className="primary" onClick={() => onPost()}><Plus size={18} /> Pasang lowongan</button>
       <button className="secondary" onClick={() => onCompany()}><Building2 size={18} /> Tambah perusahaan</button>
-      <button className="secondary" onClick={() => onChat()}>Chat rekrutmen</button>
     </div>
-    <Metrics items={[
-      ['Perusahaan saya', companies.length], ['Lowongan tim', totals.jobs],
-      ...(totals.applications === null ? [] : [['Lamaran masuk', totals.applications]])
+    <nav className="dashboard-actions recruitment-tabs" aria-label="Menu pemberi kerja">
+      <button className="secondary" type="button" aria-pressed={current === 'overview'}
+        onClick={() => onNavigate('overview')}>Ringkasan</button>
+      <button className="secondary" type="button" aria-pressed={current === 'jobs'}
+        onClick={() => onNavigate('jobs')}>Kelola lowongan kerja</button>
+      {canRecruit && <>
+        <button className="secondary" type="button" aria-pressed={current === 'applications'}
+          onClick={() => onNavigate('applications')}>Kelola lamaran kerja</button>
+        <button className="secondary" type="button" aria-pressed={current === 'chat'}
+          onClick={() => onNavigate('chat')}>Kelola chat</button>
+        <button className="secondary" type="button" aria-pressed={current === 'access'}
+          onClick={() => onNavigate('access')}>Permintaan akses Cari Kerja</button>
+        <a className="secondary" href={directoryPath}>Cari kandidat dari iklan</a>
+      </>}
+    </nav>
+    {current === 'applications' && <HiringInbox />}
+    {current === 'access' && <PromotionAccessInbox employer />}
+    {current === 'chat' && <ChatDialog onClose={() => onNavigate('overview')} />}
+    {current === 'jobs' && (canPublish ?
+      <PublicationManagement revisionKey={revision} onCreditUpdated={() => setPackageRevision(value => value + 1)} /> :
+      <JobSummary jobs={jobs} showApplications={totals.applications !== null} heading="Lowongan tim" empty="Belum ada lowongan untuk perusahaan yang dapat kamu akses." />)}
+    {(current === 'overview' || current === 'chat') && <>
+    <Metrics onOpen={onNavigate} items={[
+      ['Perusahaan saya', companies.length], ['Lowongan tim', totals.jobs, 'jobs'],
+      ...(totals.applications === null ? [] : [['Lamaran masuk', totals.applications, canRecruit ? 'applications' : null]])
     ]} />
     <section className="dashboard-panel">
       <h2>Profil pemberi kerja</h2>
@@ -213,12 +250,9 @@ function EmployerOverview({ data, revision, onCompany, onPost, onChat }) {
         </li>)}
       </ul> : <p>Tambahkan perusahaan sendiri atau minta pemilik perusahaan menambahkan akunmu ke tim.</p>}
     </section>
-    <JobSummary jobs={jobs} showApplications={totals.applications !== null} heading="Lowongan tim" empty="Belum ada lowongan untuk perusahaan yang dapat kamu akses." />
     <CompanyCredits companies={companies} revision={revision + '-' + packageRevision} />
-    {companies.some(company => canUseCompany(company, 'publish_jobs')) &&
-      <PublicationManagement revisionKey={revision} onCreditUpdated={() => setPackageRevision(value => value + 1)} />}
-    {companies.some(company => canUseCompany(company, 'manage_recruitment')) && <HiringInbox />}
     <CandidateDirectory companies={companies} onChat={onChat} />
+    </>}
   </>;
 }
 
@@ -226,7 +260,7 @@ function SeekerOverview({ data, savedCount, onProfile, onSaved, onBrowse, onChat
   return <>
     <div className="dashboard-actions">
       <button className="primary" onClick={onProfile}><UserRound size={18} /> Data diri &amp; skill</button>
-      <a className="secondary" href={promotionEditorPath}>Promosikan diri</a>
+      <a className="secondary" href={promotionEditorPath}>Pasang Iklan Cari Kerja</a>
       <button className="secondary" onClick={onBrowse}><BriefcaseBusiness size={18} /> Jelajahi lowongan</button>
       <button className="secondary" onClick={onSaved}><Bookmark size={18} /> Lowongan tersimpan</button>
       <button className="secondary" onClick={() => onChat()}>Chat rekrutmen</button>
@@ -236,11 +270,12 @@ function SeekerOverview({ data, savedCount, onProfile, onSaved, onBrowse, onChat
       <h2>Profil pencari kerja</h2>
       <p>{data.fullName || 'Isi data diri dan skill untuk melengkapi profilmu.'}</p>
     </section>
+    <PromotionAccessInbox />
     <ApplicationHistory />
   </>;
 }
 
-export default function Dashboard({ user, categories, revision, savedCount, onBrowse, onSaved, onProfile, onCompany, onPost, onChat,
+export default function Dashboard({ user, section, onNavigate, categories, revision, savedCount, onBrowse, onSaved, onProfile, onCompany, onPost, onChat,
   onCatalogChanged, siteSettings, onSiteCopySaved }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -269,10 +304,12 @@ export default function Dashboard({ user, categories, revision, savedCount, onBr
       {data?.role === 'support' && data.permissions.includes('post_employer_jobs') &&
         <StaffPosting categories={categories} />}
       {data?.role === 'super_admin' && <SuperAdminSections data={data} categories={categories} onChat={onChat}
+        section={section} onNavigate={onNavigate}
         onUpdated={() => setRetry(value => value + 1)} onCatalogChanged={onCatalogChanged} siteSettings={siteSettings}
         onSiteCopySaved={onSiteCopySaved} />}
       {data?.role === 'support' && <SupportOverview data={data} categories={categories} />}
-      {data?.role === 'employer' && <EmployerOverview data={data} revision={revision} onCompany={onCompany} onPost={onPost} onChat={onChat} />}
+      {data?.role === 'employer' && <EmployerOverview data={data} revision={revision} section={section} onNavigate={onNavigate}
+        onCompany={onCompany} onPost={onPost} onChat={onChat} />}
       {data?.role === 'job_seeker' && <SeekerOverview data={data} savedCount={savedCount} onProfile={onProfile} onSaved={onSaved} onBrowse={onBrowse} onChat={onChat} />}
     </main>
   );

@@ -32,7 +32,7 @@ export function useLocationList(url, key) {
   return result?.url === url ? result : null;
 }
 
-export default function LocationRegion({ region, onChange, disabled, showDistrict = true, required = true, cityOptional = false }) {
+export default function LocationRegion({ region, onChange, disabled, showDistrict = true, required = true, cityOptional = false, districtRequired = false }) {
   const { countryCode, provinceCode, cityCode, districtCode } = region;
   const provincePath = countryCode && countriesPath + '/' + countryCode + '/provinces';
   const cityListPath = provinceCode && provincePath + '/' + provinceCode + '/cities';
@@ -57,12 +57,14 @@ export default function LocationRegion({ region, onChange, disabled, showDistric
     {select('Negara', countryCode, countries, code => onChange({ countryCode: code, provinceCode: '', cityCode: '', districtCode: '' }))}
     <div className="form-columns">
       {select('Provinsi', provinceCode, provinces, code => onChange({ provinceCode: code, cityCode: '', districtCode: '' }))}
-      {select('Kabupaten/Kota', cityCode, cities, code => onChange({ cityCode: code, districtCode: '' }), {
+      {select('Kabupaten/Kota', cityCode, cities, code => onChange({ cityCode: code, districtCode: '' },
+        cities?.items?.find(city => city.code === code)?.name), {
         fieldRequired: required && !cityOptional, empty: cityOptional ? 'Seluruh provinsi' : undefined
       })}
     </div>
-    {showDistrict && select('Kecamatan (opsional)', districtCode, districts, code => onChange({ districtCode: code }), {
-      fieldRequired: false, empty: cityOptional ? 'Seluruh kabupaten/kota' : 'Tanpa kecamatan'
+    {showDistrict && select(districtRequired ? 'Kecamatan' : 'Kecamatan (opsional)', districtCode, districts, code => onChange({ districtCode: code }), {
+      fieldRequired: districtRequired,
+      empty: districtRequired ? 'Pilih kecamatan' : cityOptional ? 'Seluruh kabupaten/kota' : 'Tanpa kecamatan'
     })}
     {error && <p className="error" role="alert">{error}</p>}
   </>;

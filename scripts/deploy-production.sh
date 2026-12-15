@@ -14,7 +14,10 @@ if ! flock -n 9; then
   exit 1
 fi
 
-export DB_BACKUP_READER_GID=${DB_BACKUP_READER_GID:-$(id -g)}
+if [[ -z ${DB_BACKUP_READER_GID:-} && -r .env ]]; then
+  DB_BACKUP_READER_GID=$(sed -n 's/^DB_BACKUP_READER_GID=//p' .env)
+fi
+export DB_BACKUP_READER_GID=${DB_BACKUP_READER_GID:-1000}
 
 compose() { docker compose -f compose.production.yaml "$@"; }
 history() { compose exec -T db psql -X -qAt -v ON_ERROR_STOP=1 -U karir -d loker1 "$@"; }
@@ -103,10 +106,12 @@ else
 fi
 stage 'Cadangan PostgreSQL'
 install -d -m 0750 .database-backups
+chgrp -- "$DB_BACKUP_READER_GID" .database-backups
 backup_temp=$(mktemp .database-backups/.loker1.XXXXXXXX)
 compose exec -T db pg_dump -U karir -Fc loker1 > "$backup_temp"
 compose exec -T db pg_restore --list < "$backup_temp" >/dev/null
 chmod 0640 "$backup_temp"
+chgrp -- "$DB_BACKUP_READER_GID" "$backup_temp"
 mv -f -- "$backup_temp" .database-backups/latest.dump
 backup_temp=
 if [[ -n $proxy_container ]]; then

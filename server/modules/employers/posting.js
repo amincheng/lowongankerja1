@@ -9,12 +9,13 @@ import { findUsage, readAvailableCredit, readChoice, recordUsage, validRequestKe
 const validId = id => Number.isInteger(id) && id > 0 && id <= 2147483647;
 export const validText = (text, limit) => typeof text === 'string' && text.length <= limit && !text.includes('\0');
 
-export function prepareLocations(locations) {
+export function prepareLocations(locations, { allowSubmittedTags = true } = {}) {
   if (!Array.isArray(locations) || !locations.length) return null;
   const keys = new Set();
   const prepared = [];
   for (const item of locations) {
-    const { countryCode, provinceCode, cityCode, districtCode = null, address = '', tagIds = [] } = item ?? {};
+    const { countryCode, provinceCode, cityCode, districtCode = null, address = '', tagIds: submittedTags = [] } = item ?? {};
+    const tagIds = allowSubmittedTags ? submittedTags : [];
     if (!regionCodes(countryCode, provinceCode, cityCode) ||
         (districtCode !== null && districtCode !== '' && !isDistrictCode(districtCode)) ||
         !validText(address, 300) || !Array.isArray(tagIds) || tagIds.some(id => !validId(id)) ||
@@ -43,7 +44,17 @@ const insertPosting = `WITH allowed_company AS (
     gender text, "minAge" smallint, "maxAge" smallint, education smallint, experience smallint
   )
 ), requested AS (
-  SELECT * FROM jsonb_to_recordset($4::jsonb) AS places(
+  SELECT places.country_code, places.province_code, places.city_code, places.district_code, places.address,
+    CASE WHEN $18::boolean THEN ARRAY(
+      SELECT DISTINCT tag.id FROM allowed_company
+      JOIN company_locations AS location ON location.company_id = allowed_company.id AND location.active
+      JOIN location_tags AS tag ON tag.id = location.master_tag_id AND tag.active
+      WHERE (location.country_code, location.province_code, location.city_code) =
+        (places.country_code, places.province_code, places.city_code)
+        AND location.district_code IS NOT DISTINCT FROM places.district_code
+        AND ${tagCoversRegion('tag.id', 'places.country_code', 'places.province_code', 'places.city_code', 'places.district_code')}
+    ) ELSE places.tag_ids END AS tag_ids
+  FROM jsonb_to_recordset($4::jsonb) AS places(
     country_code text, province_code text, city_code text, district_code text, address text, tag_ids integer[]
   )
 ), valid_places AS (
@@ -59,8 +70,8 @@ const insertPosting = `WITH allowed_company AS (
     location_tags.id, location_tags.name, location_tags.type_code
   FROM valid_places CROSS JOIN LATERAL unnest(valid_places.tag_ids) AS chosen(id)
   JOIN location_tags ON location_tags.id = chosen.id AND location_tags.active
-    AND ${tagCoversRegion('location_tags.id', 'valid_places.country_code', 'valid_places.province_code',
-      'valid_places.city_code', 'valid_places.district_code')}
+    AND ($19::boolean OR ${tagCoversRegion('location_tags.id', 'valid_places.country_code', 'valid_places.province_code',
+      'valid_places.city_code', 'valid_places.district_code')})
   FOR SHARE OF location_tags
 ), checks AS (
   SELECT
@@ -95,6 +106,8 @@ const insertPosting = `WITH allowed_company AS (
     COALESCE((SELECT company_locations.address FROM company_locations
       WHERE company_locations.company_id = published.company_id AND company_locations.active
         AND company_locations.master_tag_id = gathered_tags.id
+        AND (company_locations.country_code, company_locations.province_code, company_locations.city_code) =
+          (places_saved.country_code, places_saved.province_code, places_saved.city_code)
         AND company_locations.district_code IS NOT DISTINCT FROM places_saved.district_code
       ORDER BY company_locations.id LIMIT 1), '')
   FROM places_saved JOIN gathered_tags
@@ -112,21 +125,21 @@ FROM checks`;
 
 export async function insertJob(client, { companyId, title, prepared, employmentType, arrangement,
   salary, description, requirements, opening, companyProfile, userId, subcategoryId, settings, schedule,
-  listingDays = null, premiumDays = null }) {
+  listingDays = null, premiumDays = null, inheritCompanyTags = false, allowAnyTagRegion = false }) {
   if (!await hasEmploymentType(employmentType, client)) return { allowed: true, invalidEmploymentType: true };
   const blocks = serializeJobContent(description, requirements, opening, companyProfile);
   const { rows: [posting] } = await client.query(insertPosting, [
     randomUUID(), companyId, title.trim(), JSON.stringify(prepared), employmentType, arrangement,
     salary.trim(), description.text, userId, subcategoryId, JSON.stringify(settings), settings.skillIds,
-    listingDays, premiumDays, blocks, schedule.start, schedule.end
+    listingDays, premiumDays, blocks, schedule.start, schedule.end, inheritCompanyTags, allowAnyTagRegion
   ]);
   return posting;
 }
 
-export function postingError(posting) {
+export function postingError(posting, { allowAnyTagRegion = false } = {}) {
   if (posting.invalidEmploymentType) return 'Pilih tipe kerja dari master data.';
   if (!posting.validLocations) return 'Provinsi, kabupaten/kota, atau kecamatan tidak cocok.';
-  if (!posting.validTags) return 'Gunakan tag master yang aktif dan sesuai dengan wilayah iklan.';
+  if (!posting.validTags) return allowAnyTagRegion ? 'Gunakan tag master yang aktif.' : 'Gunakan tag master yang aktif dan sesuai dengan wilayah iklan.';
   if (!posting.validSkills) return 'Pilih skill dari katalog yang tersedia.';
   if (!posting.job) return 'Subkategori tidak ditemukan.';
   return null;
@@ -134,13 +147,20 @@ export function postingError(posting) {
 
 export async function publishJob(req, res) {
   const { title, companyId, locations, employmentType, arrangement, salary, subcategoryId,
-    descriptionBlocks, requirementsBlocks,
+    descriptionBlocks, requirementsBlocks, openingBlocks,
     packageChoice = 'default', requestKey = null } = req.body ?? {};
   const choice = readChoice(packageChoice);
-  const description = readJobContent(descriptionBlocks, req.body?.description, 3000);
-  const requirements = readJobContent(requirementsBlocks, undefined, 2000, false);
-  if (!description || !requirements) {
-    return res.status(400).json({ error: 'Isi deskripsi pekerjaan hingga 3.000 karakter dan persyaratan hingga 2.000 karakter.' });
+  const description = readJobContent(descriptionBlocks, req.body?.description, 3000, false);
+  const requirements = readJobContent(requirementsBlocks, undefined, 2000);
+  const opening = readJobContent(openingBlocks, undefined, 1000, false);
+  if (!requirements) {
+    return res.status(400).json({ error: 'Isi persyaratan lowongan dengan maksimal 2.000 karakter.' });
+  }
+  if (!description) {
+    return res.status(400).json({ error: 'Deskripsi pekerjaan maksimal 3.000 karakter.' });
+  }
+  if (!opening) {
+    return res.status(400).json({ error: 'Periksa isi paragraf pembuka. Panjang maksimal 1.000 karakter.' });
   }
   const fields = [[title, 120], [salary, 80]];
   if (fields.some(([value, limit]) => !validText(value, limit) || !value.trim()) ||
@@ -150,7 +170,7 @@ export async function publishJob(req, res) {
     return res.status(400).json({ error: 'Periksa kembali semua kolom lowongan.' });
   }
 
-  const prepared = prepareLocations(locations);
+  const prepared = prepareLocations(locations, { allowSubmittedTags: false });
   if (!prepared) return res.status(400).json({ error: 'Isi provinsi dan kabupaten/kota untuk setiap lokasi yang berbeda.' });
   const settings = recruitmentOptions(req.body.recruitment);
   if (!settings) return res.status(400).json({ error: 'Periksa pilihan melamar, kontak, dan persyaratan lowongan.' });
@@ -172,8 +192,8 @@ export async function publishJob(req, res) {
       if (!valid) return { invalidSchedule: true };
     }
     const posting = await insertJob(client, { companyId, title, prepared, employmentType, arrangement,
-      salary, description, requirements, userId, subcategoryId, settings, schedule,
-      listingDays: credit.listingDays, premiumDays: credit.premiumDays });
+      salary, description, requirements, opening, userId, subcategoryId, settings, schedule,
+      listingDays: credit.listingDays, premiumDays: credit.premiumDays, inheritCompanyTags: true });
     if (posting.job) await recordUsage(client, companyId, posting.job.id, userId, credit, 'publish', requestKey);
     return { posting };
   });

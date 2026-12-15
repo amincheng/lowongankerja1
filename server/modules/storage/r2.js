@@ -1,4 +1,5 @@
 import { DeleteObjectCommand, GetObjectCommand, HeadBucketCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { randomUUID } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 
 const endpoint = process.env.R2_ENDPOINT;
@@ -50,6 +51,40 @@ export function getObject(kind, key) {
 
 export function deleteObject(kind, key) {
   return clientCommand(new DeleteObjectCommand({ Bucket: bucket(kind), Key: key }), 8000);
+}
+
+export async function testStorage(kind) {
+  const key = 'diagnostics/' + randomUUID() + '.txt';
+  const sample = Buffer.from('Lowongan1 R2 storage test\n' + key + '\n');
+  let failedStage = 'upload';
+  let cleanupFailed = false;
+  let body;
+  try {
+    await putObject(kind, key, sample, 'text/plain');
+    failedStage = 'read';
+    const object = await getObject(kind, key);
+    body = object.Body;
+    if (!body || object.ContentLength !== sample.length) throw new Error('Unexpected test object size');
+    let offset = 0;
+    for await (const chunk of body) {
+      const end = offset + chunk.length;
+      if (end > sample.length || !sample.subarray(offset, end).equals(chunk)) throw new Error('Test object differs');
+      offset = end;
+    }
+    if (offset !== sample.length) throw new Error('Incomplete test object');
+    failedStage = null;
+  } catch (error) {
+    console.error('Uji file R2 gagal.', kind, failedStage, error.name);
+  } finally {
+    body?.destroy?.();
+    try {
+      await deleteObject(kind, key);
+    } catch (error) {
+      cleanupFailed = true;
+      console.error('Pembersihan file uji R2 gagal.', kind, key, error.name);
+    }
+  }
+  return { failedStage, cleanupFailed, key };
 }
 
 function clientCommand(command, timeout) {

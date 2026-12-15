@@ -41,6 +41,10 @@ export default function CandidateDetails({ companyId, userId, onClose, onChat })
       {candidate.summary && <p className="recruitment-message">{candidate.summary}</p>}
       {candidate.skills.length > 0 && <p>Skill {candidate.skills.join(', ')}</p>}
       {candidate.education && <p>Pendidikan {educationLabels[candidate.education]}</p>}
+      {candidate.educationBackground && <section>
+        <h3>Latar belakang pendidikan</h3>
+        <p className="recruitment-message">{candidate.educationBackground}</p>
+      </section>}
       {candidate.experienceMonths != null && <p>Pengalaman kerja {candidate.experienceMonths} bulan</p>}
       {candidate.workHistory != null && <section className="work-history">
         <h3>Riwayat kerja</h3>

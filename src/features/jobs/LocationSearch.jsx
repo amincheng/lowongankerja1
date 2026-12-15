@@ -2,7 +2,7 @@ import React, { useEffect, useId, useState } from 'react';
 import { MapPin } from 'lucide-react';
 import { requestJson } from '../../shared/http.js';
 
-export default function LocationSearch({ value, selectedKey, onChange, onSelect }) {
+export default function LocationSearch({ value, selectedKey, onChange, onSelect, describedBy, scope = '', label = 'Lokasi atau remote' }) {
   const listId = useId();
   const [focused, setFocused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -17,7 +17,7 @@ export default function LocationSearch({ value, selectedKey, onChange, onSelect 
     if (!searching) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      requestJson('/api/locations/search?' + new URLSearchParams({ q: term }), { signal: controller.signal })
+      requestJson('/api/locations/search?' + new URLSearchParams({ q: term, scope }), { signal: controller.signal })
         .then(({ locations }) => {
           if (!controller.signal.aborted) setResult({ term, locations });
         })
@@ -27,7 +27,7 @@ export default function LocationSearch({ value, selectedKey, onChange, onSelect 
       clearTimeout(timer);
       controller.abort();
     };
-  }, [searching, term]);
+  }, [searching, term, scope]);
 
   useEffect(() => {
     if (expanded && activeIndex >= 0) {
@@ -63,10 +63,10 @@ export default function LocationSearch({ value, selectedKey, onChange, onSelect 
     <div className="location-search">
       <label>
         <MapPin size={20} aria-hidden="true" />
-        <input type="text" role="combobox" aria-label="Lokasi atau remote" aria-autocomplete="list"
+        <input type="text" role="combobox" aria-label={label} aria-describedby={describedBy} aria-autocomplete="list"
           aria-expanded={expanded} aria-controls={expanded ? listId : undefined}
           aria-activedescendant={expanded && activeIndex >= 0 ? listId + '-' + activeIndex : undefined}
-          autoComplete="off" placeholder="Lokasi atau remote" value={value} maxLength={120}
+          autoComplete="off" placeholder={label} value={value} maxLength={120}
           onFocus={() => { setFocused(true); setDismissed(false); }}
           onBlur={() => { setFocused(false); setActiveIndex(-1); }}
           onChange={event => { setDismissed(false); setActiveIndex(-1); onChange(event.target.value); }}

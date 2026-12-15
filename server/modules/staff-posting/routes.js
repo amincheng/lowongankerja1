@@ -14,7 +14,8 @@ import { jobCodePath } from '../jobs/public-url.js';
 import { recruitmentOptions, validId } from '../recruitment/rules.js';
 import { companyLogoBody, companyLogoUrl, uploadCompanyLogo } from '../storage/company-logo.js';
 import { storageEnabled } from '../storage/r2.js';
-import { mailEnabled, normalizeEmail, sendPostingEmail } from './mail.js';
+import { mailConfig } from '../email/settings.js';
+import { normalizeEmail, sendPostingEmail } from './mail.js';
 
 export const staffPosting = Router();
 staffPosting.use(requireWebsitePermission('post_employer_jobs'));
@@ -53,7 +54,7 @@ staffPosting.get('/', async (_req, res) => {
   const { rows } = await pool.query(
     postings + ' WHERE jobs.deleted_at IS NULL AND ' + visiblePostings + ' ORDER BY jobs.id DESC LIMIT 20', [actorFilter(res.locals.websiteUser)]
   );
-  res.json({ posts: rows.map(displayPosting), mailEnabled, logoEnabled: storageEnabled('media') });
+  res.json({ posts: rows.map(displayPosting), mailEnabled: Boolean(await mailConfig()), logoEnabled: storageEnabled('media') });
 });
 
 async function employerForPosting(client, email) {
@@ -126,6 +127,7 @@ staffPosting.post('/', async (req, res) => {
     return res.status(400).json({ error: 'Periksa lokasi kerja, persyaratan kandidat, dan pilihan melamar.' });
   }
   const actor = res.locals.websiteUser;
+  const allowAnyTagRegion = actor.role === 'super_admin';
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -145,10 +147,10 @@ staffPosting.post('/', async (req, res) => {
       });
       const posting = await insertJob(client, {
         companyId, title, prepared, employmentType, arrangement, salary, description, requirements, opening, companyProfile,
-        userId, subcategoryId, settings, schedule
+        userId, subcategoryId, settings, schedule, allowAnyTagRegion
       });
       if (!posting.allowed) throw new PostingError(403, 'Izin perusahaan belum aktif.');
-      const error = postingError(posting);
+      const error = postingError(posting, { allowAnyTagRegion });
       if (error) throw new PostingError(400, error);
       jobId = posting.job.id;
       await client.query(
@@ -160,7 +162,7 @@ staffPosting.post('/', async (req, res) => {
     }
     const job = await readPosting(client, actor, jobId);
     await client.query('COMMIT');
-    res.status(previous ? 200 : 201).json({ job: displayPosting(job), mailEnabled, logoEnabled: storageEnabled('media') });
+    res.status(previous ? 200 : 201).json({ job: displayPosting(job), mailEnabled: Boolean(await mailConfig(client)), logoEnabled: storageEnabled('media') });
   } catch (error) {
     await client.query('ROLLBACK');
     if (error instanceof PostingError) return res.status(error.status).json({ error: error.message });
@@ -193,7 +195,8 @@ staffPosting.post('/:id/email', async (req, res) => {
   const id = positiveId(req.params.id);
   const to = normalizeEmail(req.body?.to);
   if (!id || !to) return res.status(400).json({ error: 'Periksa iklan dan alamat email penerima.' });
-  if (!mailEnabled) return res.status(503).json({ error: 'SMTP belum dikonfigurasi. Iklan tetap tersimpan.' });
+  const config = await mailConfig();
+  if (!config) return res.status(503).json({ error: 'SMTP belum dikonfigurasi. Iklan tetap tersimpan.' });
 
   const actor = res.locals.websiteUser;
   const client = await pool.connect();
@@ -232,7 +235,7 @@ staffPosting.post('/:id/email', async (req, res) => {
       }
     }
     try {
-      await sendPostingEmail({ job, to, test, password });
+      await sendPostingEmail(config, { job, to, test, password });
     } catch (error) {
       if (issuedHash) await client.query(
         'UPDATE employer_setups SET expires_at = NULL WHERE user_id = $1 AND temporary_hash = $2', [job.employerId, issuedHash]

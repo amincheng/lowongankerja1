@@ -1,13 +1,13 @@
 import { raw, Router } from 'express';
 import { readFile } from 'node:fs/promises';
 import { requireSuperAdmin } from '../auth/routes.js';
-import { checkStorage, getObject, putObject, sendObject, storageEnabled } from './r2.js';
+import { checkStorage, getObject, putObject, sendObject, storageEnabled, testStorage } from './r2.js';
 import { detectImage, imageTypes, resizedImageType, shrinkImage } from './image.js';
 
 export const storageAdmin = Router();
-const key = 'site/logo';
-const logoFile = new URL('../../../dist/lowongankerja1-logo.png', import.meta.url);
-const localLogo = new URL('../../../public/lowongankerja1-logo.png', import.meta.url);
+const key = 'site/logo-lowongan1';
+const logoFile = new URL('../../../dist/lowongan1-logo.png', import.meta.url);
+const localLogo = new URL('../../../public/lowongan1-logo.png', import.meta.url);
 
 async function shippedLogo() {
   try {
@@ -39,6 +39,22 @@ storageAdmin.use(requireSuperAdmin);
 storageAdmin.get('/', async (_req, res) => {
   const [media, documents] = await Promise.all([checkStorage('media'), checkStorage('documents')]);
   res.json({ media, documents });
+});
+
+storageAdmin.post('/test/:kind', async (req, res) => {
+  const { kind } = req.params;
+  if (kind !== 'media' && kind !== 'documents') return res.status(400).json({ error: 'Pilih bucket media atau dokumen.' });
+  if (!storageEnabled(kind)) return res.status(503).json({ error: 'Bucket R2 ini belum dikonfigurasi di server.' });
+
+  const { failedStage, cleanupFailed, key } = await testStorage(kind);
+  const message = failedStage === 'upload' ? 'File uji gagal disimpan. Periksa kredensial dan izin tulis bucket.' :
+    failedStage === 'read' ? 'File uji gagal dibaca kembali atau isinya berbeda. Periksa izin baca bucket.' :
+      'File uji berhasil disimpan dan dibaca kembali.';
+  if (cleanupFailed) {
+    return res.status(502).json({ error: message + ' Penghapusan tidak terkonfirmasi. Periksa izin hapus dan objek ' + key + '.' });
+  }
+  if (failedStage) return res.status(502).json({ error: message });
+  res.json({ message: message + ' File sementara sudah dihapus.' });
 });
 
 async function replaceLogo(res, data) {

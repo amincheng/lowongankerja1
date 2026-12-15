@@ -69,6 +69,7 @@ candidateCv.put('/', raw({ type: 'application/pdf', limit: '8mb' }), async (req,
   const filename = pdfName(req.get('X-File-Name'));
   if (!filename || !isPdf(req.body)) return res.status(400).json({ error: 'Pilih berkas CV dalam format PDF.' });
   const userId = res.locals.userId;
+  await res.locals.ensureCvProfile?.(userId);
   const { rowCount } = await pool.query('SELECT user_id FROM job_seeker_profiles WHERE user_id = $1', [userId]);
   if (!rowCount) return res.status(409).json({ error: 'Simpan data diri sebelum mengunggah CV.' });
 
@@ -103,7 +104,7 @@ candidateCv.delete('/', async (_req, res) => {
   res.json({ document: null });
 });
 
-async function downloadCv(res, document) {
+export async function downloadCv(res, document) {
   if (!document) return res.status(404).json({ error: 'CV tidak ditemukan.' });
   if (!storageEnabled('documents')) return res.status(503).json({ error: 'Penyimpanan dokumen R2 belum dikonfigurasi.' });
   let object;

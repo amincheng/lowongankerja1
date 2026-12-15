@@ -1,55 +1,60 @@
-import nodemailer from 'nodemailer';
+import { activationSender, createMailer, site } from '../email/settings.js';
 import { jobCodePath } from '../jobs/public-url.js';
+import { promotionEditorPath } from '../../site-pages.js';
 
 export function normalizeEmail(value) {
   const email = typeof value === 'string' ? value.trim().toLowerCase() : '';
   return email.length <= 254 && /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(email) ? email : null;
 }
 
-const from = normalizeEmail(process.env.SMTP_FROM);
-const site = URL.parse(process.env.PUBLIC_SITE_URL ?? '');
-const smtp = URL.parse(process.env.SMTP_URL ?? '');
-const mailer = createMailer();
-
-function createMailer() {
-  if (!from || site?.protocol !== 'https:' || site.username || site.password ||
-      !smtp?.hostname || !['smtp:', 'smtps:'].includes(smtp.protocol)) return null;
-  try {
-    return nodemailer.createTransport({
-      host: smtp.hostname,
-      port: Number(smtp.port) || (smtp.protocol === 'smtps:' ? 465 : 587),
-      secure: smtp.protocol === 'smtps:',
-      requireTLS: smtp.protocol === 'smtp:',
-      auth: smtp.username ? { user: decodeURIComponent(smtp.username), pass: decodeURIComponent(smtp.password) } : undefined,
-      connectionTimeout: 8000,
-      greetingTimeout: 8000,
-      socketTimeout: 12000
-    });
-  } catch {
-    return null;
-  }
+export async function sendPromotionReminder(config, to, expiry) {
+  const until = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' }).format(expiry);
+  const mailer = await createMailer(config);
+  const result = await mailer.sendMail({
+    from: { name: config.name, address: config.from }, to: { name: '', address: to },
+    subject: 'Iklan Cari Kerja Anda segera berakhir',
+    text: 'Iklan Anda tayang sampai ' + until + ' (WIB). Masih mencari kerja? Perpanjang di ' +
+      new URL(promotionEditorPath, site).href
+  });
+  if (!result.accepted?.length) throw new Error('Email pengingat belum diterima oleh SMTP.');
 }
 
-export const mailEnabled = Boolean(mailer);
-
-export async function sendPostingEmail({ job, to, test, password }) {
+export async function sendPostingEmail(config, { job, to, test, password }) {
   const jobUrl = new URL(jobCodePath(job.id), site).href;
   const accountUrl = new URL(password ? '/?setup-employer=1' : '/', site).href;
   const subject = job.title.replace(/\s+/g, ' ');
   const text = [
     test ? 'Ini email uji coba.' : null,
     'Yth. tim ' + job.company + ',',
-    'Lowongan “' + job.title + '” sudah terbit di LowonganKerja1.',
+    'Lowongan “' + job.title + '” sudah terbit di Lowongan1.',
     'Lihat iklan ' + jobUrl,
     'Email akun ' + job.email,
     password ? 'Kata sandi sementara ' + password : null,
     password ? 'Buat kata sandi baru melalui ' + accountUrl + ' dalam 24 jam.' :
       'Masuk di ' + accountUrl + ' untuk melihat lowongan dan lamaran dari dashboard pemberi kerja.',
-    'LowonganKerja1'
+    'Lowongan1'
   ].filter(Boolean).join('\n\n');
+  const mailer = await createMailer(config);
   const result = await mailer.sendMail({
-    from: { name: 'LowonganKerja1', address: from }, to: { name: '', address: to },
+    from: { name: config.name, address: config.from }, to: { name: '', address: to },
     subject: (test ? '[TES] ' : '') + 'Lowongan sudah terbit: ' + subject, text
   });
   if (!result.accepted?.length) throw new Error('Tidak ada penerima yang diterima oleh SMTP.');
+}
+
+export async function sendActivationEmail(config, to, token) {
+  const url = new URL('/#aktivasi=' + token, site);
+  const mailer = await createMailer(config);
+  const result = await mailer.sendMail({
+    from: { name: config.name, address: activationSender },
+    to: { name: '', address: to },
+    subject: 'Aktifkan akun Lowongan1 Anda',
+    text: [
+      'Buka tautan berikut dan pilih “Aktifkan akun” untuk menyelesaikan pendaftaran di Lowongan1.',
+      url.href,
+      'Tautan ini berlaku selama 24 jam dan hanya bisa digunakan sekali. Jangan bagikan tautan ini.',
+      'Jika Anda tidak mendaftar, abaikan email ini.'
+    ].join('\n\n')
+  });
+  if (!result.accepted?.length) throw new Error('SMTP menolak email aktivasi.');
 }

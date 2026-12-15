@@ -9,12 +9,17 @@ import { companyLogoUrl } from '../storage/company-logo.js';
 export const jobs = Router();
 
 const publicJobQuery = (includeContent = false) => `SELECT ${includeContent ? `jobs.content_blocks AS "contentBlocks",
-       array_remove(ARRAY[subcategories.name], NULL) || ARRAY(
-         SELECT extra_category.name FROM job_additional_subcategories AS extra
+       (SELECT slug FROM categories WHERE name = jobs.category) AS "categorySlug",
+       (CASE WHEN subcategories.id IS NULL THEN '[]'::jsonb
+         ELSE jsonb_build_array(jsonb_build_object('id', subcategories.id, 'name', subcategories.name, 'slug', subcategories.slug)) END)
+       || COALESCE((
+         SELECT jsonb_agg(jsonb_build_object('id', extra_category.id, 'name', extra_category.name, 'slug', extra_category.slug)
+           ORDER BY extra.position)
+         FROM job_additional_subcategories AS extra
          JOIN subcategories AS extra_category ON extra_category.id = extra.subcategory_id
-         WHERE extra.job_id = jobs.id ORDER BY extra.position
-       ) AS subcategories,` : ''}
-       jobs.id, jobs.slug, title, COALESCE(NULLIF(companies.name, ''), jobs.company) AS company,
+         WHERE extra.job_id = jobs.id
+       ), '[]'::jsonb) AS "subcategoryTaxonomy",` : ''}
+       jobs.id, jobs.slug, title, companies.id AS "companyId", COALESCE(NULLIF(companies.name, ''), jobs.company) AS company,
        jobs.location, jobs.category, subcategories.name AS subcategory, ${companyLogoUrl} AS "logoUrl",
        employment_type, arrangement, salary, jobs.description, logo, color, posted_at, jobs.employer_id IS NULL AS demo,
        COALESCE(jobs.premium_until > now(), false) AS premium,
@@ -84,6 +89,11 @@ function slugText(value, limit) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, limit).replace(/-+$/, '');
 }
 
+function companyListingPath(name, id, jobId) {
+  const reference = id ? (slugText(name, 80) || 'perusahaan') + '-' + id : 'iklan--' + jobId;
+  return '/lowongan/perusahaan/' + reference;
+}
+
 function publicJob(row) {
   const code = jobCode(row.id);
   const cities = [...new Set([...row.workLocations, ...row.locations].map(place => place.city).filter(Boolean))];
@@ -95,8 +105,10 @@ function publicJob(row) {
   const title = [row.title, employer].filter(Boolean).join(' – ');
   return {
     ...row, code,
+    ...(row.subcategoryTaxonomy && { subcategories: row.subcategoryTaxonomy.map(item => item.name) }),
+    companyUrl: companyListingPath(row.company, row.companyId, row.id),
     url: '/lowongan/' + (prefix ? prefix + '-' : '') + code.toLowerCase(),
-    pageTitle: title + ' (' + code + ') | LowonganKerja1'
+    pageTitle: title + ' (' + code + ') | Lowongan1'
   };
 }
 
@@ -113,13 +125,77 @@ async function findPublicJob(reference) {
 
 export async function renderJobDetail(req, res) {
   const job = await findPublicJob(req.params.reference);
-  if (!job) return sendPage(res.status(404), 'Lowongan tidak ditemukan | LowonganKerja1');
+  if (!job) return sendPage(res.status(404), 'Lowongan tidak ditemukan | Lowongan1');
   if (req.path !== job.url) {
     const { search } = new URL(req.originalUrl, 'http://localhost');
     return res.redirect(301, job.url + search);
   }
   return sendPage(res, job.pageTitle);
 }
+
+async function readLegacyCompanyListing(id) {
+  const { rows: [company] } = await pool.query(
+    `SELECT NULL::integer AS id, jobs.company AS name, jobs.id AS "jobId", jobs.employer_id AS "employerId"
+     FROM jobs WHERE jobs.id = $1 AND jobs.company_id IS NULL AND ${publicListing}`, [id]
+  );
+  return company ?? null;
+}
+
+async function readCompanyListing(reference) {
+  if (reference.length > 100) return null;
+  const legacy = reference.match(/^iklan--([0-9]+)$/i);
+  const companyRef = reference.match(/^(?:[a-z0-9]+(?:-[a-z0-9]+)*-)?([0-9]+)$/i);
+  const id = positiveId((legacy ?? companyRef)?.[1]);
+  if (!id) return null;
+  if (legacy) return readLegacyCompanyListing(id);
+
+  const { rows: [company] } = await pool.query(
+    `SELECT companies.id, COALESCE(NULLIF(companies.name, ''), listing.company) AS name
+     FROM companies JOIN LATERAL (
+       SELECT jobs.company FROM jobs WHERE jobs.company_id = companies.id AND ${publicListing}
+       ORDER BY jobs.posted_at DESC, jobs.id DESC LIMIT 1
+     ) AS listing ON true WHERE companies.id = $1`, [id]
+  );
+  // The former fallback can also be a real company slug when the company is named Iklan.
+  if (/^iklan-[0-9]+$/i.test(reference) && (!company || slugText(company.name, 80) !== 'iklan')) {
+    return (await readLegacyCompanyListing(id)) ?? company ?? null;
+  }
+  return company ?? null;
+}
+
+const companyListingTitle = company => 'Lowongan di ' + company.name + ' | Lowongan1';
+
+export async function renderCompanyListing(req, res) {
+  const company = await readCompanyListing(req.params.reference);
+  res.set('Cache-Control', 'no-cache');
+  if (!company) return sendPage(res.status(404), 'Lowongan pemberi kerja tidak ditemukan | Lowongan1');
+  const path = companyListingPath(company.name, company.id, company.jobId);
+  if (req.path !== path) {
+    const { search } = new URL(req.originalUrl, 'http://localhost');
+    return res.redirect(301, path + search);
+  }
+  return sendPage(res, companyListingTitle(company));
+}
+
+jobs.get('/company/:reference', async (req, res) => {
+  const { page = '1' } = req.query;
+  const pageNumber = positiveId(page);
+  if (!pageNumber || pageNumber > 10000) return res.status(400).json({ error: 'Halaman lowongan tidak valid.' });
+  const company = await readCompanyListing(req.params.reference);
+  if (!company) return res.status(404).json({ error: 'Lowongan pemberi kerja tidak ditemukan atau sudah ditutup.' });
+
+  const limit = 25;
+  const { rows } = await pool.query(
+    `${publicJobQuery()} WHERE ${publicListing} AND (
+       jobs.company_id = $1 OR ($1::integer IS NULL AND jobs.company_id IS NULL AND (
+         jobs.id = $2 OR (jobs.employer_id = $3 AND jobs.company = $4)
+       ))
+     ) ORDER BY jobs.posted_at DESC, jobs.id DESC LIMIT $5 OFFSET $6`,
+    [company.id, company.jobId ?? null, company.employerId ?? null, company.name, limit + 1, (pageNumber - 1) * limit]
+  );
+  res.set('Cache-Control', 'no-cache').json({ name: company.name, title: companyListingTitle(company),
+    jobs: rows.slice(0, limit).map(publicJob), next: rows.length > limit });
+});
 
 jobs.get('/skills', async (_req, res) => {
   const { rows } = await pool.query('SELECT id, name, skill_group AS "group" FROM skills ORDER BY name, id');

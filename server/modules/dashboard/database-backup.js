@@ -4,7 +4,7 @@ import { open, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { pool } from '../../database/pool.js';
-import { requireSuperAdmin } from '../auth/routes.js';
+import { requireSuperAdmin, verifyPassword } from '../auth/routes.js';
 
 export const databaseBackup = Router();
 databaseBackup.use(requireSuperAdmin);
@@ -12,6 +12,8 @@ databaseBackup.use(requireSuperAdmin);
 const folder = process.env.PG_BACKUP_DIRECTORY;
 const path = folder && resolve(folder, 'latest.dump');
 const filename = time => 'loker1-' + time.toISOString().replace(/[:.]/g, '-') + '.dump';
+const confirmationAttempts = new Map();
+const confirmationWindowMs = 15 * 60 * 1000;
 
 databaseBackup.get('/', async (_req, res) => {
   if (!path) return res.json({ backup: null });
@@ -26,7 +28,32 @@ databaseBackup.get('/', async (_req, res) => {
   }
 });
 
-databaseBackup.get('/download', async (_req, res) => {
+databaseBackup.post('/download', async (req, res) => {
+  const password = req.body?.password;
+  if (typeof password !== 'string' || !password || password.length > 256) {
+    return res.status(400).json({ error: 'Masukkan kata sandi Super Admin.' });
+  }
+  const { adminId } = res.locals;
+  const now = Date.now();
+  const attempts = confirmationAttempts.get(adminId) ?? { count: 0, until: now + confirmationWindowMs };
+  if (attempts.until <= now) {
+    attempts.count = 0;
+    attempts.until = now + confirmationWindowMs;
+  }
+  if (attempts.count >= 5) {
+    res.set('Retry-After', String(Math.ceil((attempts.until - now) / 1000)));
+    return res.status(429).json({ error: 'Terlalu banyak percobaan. Coba lagi nanti.' });
+  }
+  attempts.count++;
+  confirmationAttempts.set(adminId, attempts);
+  const { rows: [admin] } = await pool.query(
+    "SELECT password_hash FROM users WHERE id = $1 AND role = 'super_admin' AND active", [adminId]
+  );
+  if (!admin || !await verifyPassword(password, admin.password_hash)) {
+    return res.status(403).json({ error: 'Kata sandi tidak cocok.' });
+  }
+  confirmationAttempts.delete(adminId);
+
   if (!path) return res.status(404).json({ error: 'Cadangan PostgreSQL belum tersedia.' });
   let file;
   try {

@@ -13,20 +13,21 @@ companies.get('/', async (_req, res) => {
 });
 
 companies.post('/', async (req, res) => {
-  const { error, values, employerType = 'company' } = companyValues(req.body ?? {}, true);
+  const { error, values, address, email, openingTemplate, employerType = 'company' } = companyValues(req.body ?? {}, true);
   if (error) return res.status(400).json({ error });
 
   const { rows: [company] } = await pool.query(
     `WITH created AS (
-       INSERT INTO companies (created_by, name, industry, location, website, description, employer_type)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING id, name, industry, location, website, description, employer_type AS "employerType", ${companyLogoUrl} AS "logoUrl"
+       INSERT INTO companies (created_by, name, industry, location, website, description, employer_type, address, email, opening_template)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8, ''), COALESCE($9, ''), COALESCE($10, ''))
+       RETURNING id, name, industry, location, website, description, address, email, opening_template AS "openingTemplate",
+         employer_type AS "employerType", ${companyLogoUrl} AS "logoUrl"
      ), membership AS (
        INSERT INTO company_memberships (company_id, user_id, role)
        SELECT id, $1, 'owner' FROM created RETURNING role, status, permissions
      )
      SELECT created.*, membership.* FROM created CROSS JOIN membership`,
-    [res.locals.employerId, ...values, employerType]
+    [res.locals.employerId, ...values, employerType, address, email, openingTemplate]
   );
   res.status(201).json({
     company,
@@ -40,8 +41,8 @@ companies.use('/:companyId', async (req, res, next) => {
     return res.status(404).json({ error: 'Perusahaan tidak ditemukan.' });
   }
   const { rows: [company] } = await pool.query(
-    `SELECT companies.id, companies.name, industry, location, website, description,
-       companies.employer_type AS "employerType", ${companyLogoUrl} AS "logoUrl",
+    `SELECT companies.id, companies.name, industry, location, website, description, companies.address, companies.email,
+       companies.employer_type AS "employerType", companies.opening_template AS "openingTemplate", ${companyLogoUrl} AS "logoUrl",
        company_memberships.role, company_memberships.status, company_memberships.permissions
      FROM companies JOIN company_memberships ON company_memberships.company_id = companies.id
      WHERE companies.id = $1 AND company_memberships.user_id = $2`,
@@ -101,7 +102,7 @@ companies.get('/:companyId', async (_req, res) => {
 });
 
 companies.put('/:companyId', requireEditor, async (req, res) => {
-  const { error, values, employerType } = companyValues(req.body ?? {}, true);
+  const { error, values, address, email, openingTemplate, employerType } = companyValues(req.body ?? {}, true);
   if (error) return res.status(400).json({ error });
 
   const { rows: [company] } = await pool.query(
@@ -112,11 +113,13 @@ companies.put('/:companyId', requireEditor, async (req, res) => {
        FOR SHARE
      )
      UPDATE companies SET name = $2, industry = $3, location = $4, website = $5, description = $6,
-       employer_type = COALESCE($8, companies.employer_type)
+       employer_type = COALESCE($8, companies.employer_type),
+       address = COALESCE($9, companies.address), email = COALESCE($10, companies.email),
+       opening_template = COALESCE($11, companies.opening_template)
      FROM allowed WHERE companies.id = allowed.company_id
-     RETURNING companies.id, name, industry, location, website, description, companies.employer_type AS "employerType",
-       ${companyLogoUrl} AS "logoUrl", allowed.role, allowed.status, allowed.permissions`,
-    [res.locals.company.id, ...values, res.locals.employerId, employerType ?? null]
+     RETURNING companies.id, name, industry, location, website, description, companies.address, companies.email, companies.employer_type AS "employerType",
+       companies.opening_template AS "openingTemplate", ${companyLogoUrl} AS "logoUrl", allowed.role, allowed.status, allowed.permissions`,
+    [res.locals.company.id, ...values, res.locals.employerId, employerType ?? null, address, email, openingTemplate]
   );
   if (!company) return res.status(403).json({ error: 'Izin mengedit profil perusahaan belum aktif.' });
   res.json({ company });

@@ -8,7 +8,7 @@ const coverageLabel = region => [region.districtName, region.cityName, region.pr
 const sameCoverage = (a, b) => a.countryCode === b.countryCode && a.provinceCode === b.provinceCode &&
   (a.cityCode || '') === (b.cityCode || '') && (a.districtCode || '') === (b.districtCode || '');
 
-function TagEditor({ initialTag, types, onClose, onChanged }) {
+function TagEditor({ initialTag, types, onClose, onChanged, onTotalChanged }) {
   const [tag, setTag] = useState(initialTag);
   const [draft, setDraft] = useState({ name: initialTag.name, typeCode: initialTag.typeCode, active: initialTag.active });
   const [region, setRegion] = useState(emptyRegion);
@@ -26,6 +26,7 @@ function TagEditor({ initialTag, types, onClose, onChanged }) {
       if (result.tag) setTag(result.tag);
       setFeedback({ message });
       onChanged();
+      if (method === 'POST' && url === endpoint) onTotalChanged();
       return true;
     } catch (error) {
       setFeedback({ error: error.message });
@@ -84,7 +85,7 @@ function TagEditor({ initialTag, types, onClose, onChanged }) {
   </div>;
 }
 
-export default function LocationTagCatalog() {
+export default function LocationTagCatalog({ onTotalChanged }) {
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
   const [before, setBefore] = useState('');
@@ -105,6 +106,7 @@ export default function LocationTagCatalog() {
       if (editing?.id === tag.id) setEditing(null);
       setBefore('');
       refresh();
+      onTotalChanged();
     } catch (error) {
       setError(error.message);
     } finally {
@@ -115,19 +117,18 @@ export default function LocationTagCatalog() {
   return <section className="dashboard-panel">
     <h2>Tag lokasi</h2>
     <p>Simpan nama dan jenis tag terlebih dahulu. Setelah itu, tambahkan satu atau beberapa provinsi, kabupaten/kota, atau kecamatan.</p>
-    <form className="application" onSubmit={event => {
+    <form className="application location-tag-toolbar" onSubmit={event => {
       event.preventDefault();
       setQ(search);
       setBefore('');
       refresh();
     }}>
       <label>Cari tag lokasi<input type="search" value={search} maxLength={120} onChange={event => setSearch(event.target.value)} /></label>
-      <div className="account-actions">
-        <button className="secondary">Cari</button>
-        <button className="primary" type="button" disabled={deleting || Boolean(editing)} onClick={() => setEditing(emptyTag)}>Tambah tag lokasi</button>
-      </div>
+      <button className="secondary" type="submit">Cari</button>
+      <button className="primary" type="button" disabled={deleting || Boolean(editing)} onClick={() => setEditing(emptyTag)}>Tambah tag lokasi</button>
     </form>
-    {editing && <TagEditor key={editing.id ?? 'new'} initialTag={editing} types={types} onChanged={refresh} onClose={() => setEditing(null)} />}
+    {editing && <TagEditor key={editing.id ?? 'new'} initialTag={editing} types={types} onChanged={refresh}
+      onTotalChanged={onTotalChanged} onClose={() => setEditing(null)} />}
     {list?.items && (list.items.tags.length ? <ul className="company-list">{list.items.tags.map(tag => <li key={tag.id}>
       <div><strong>{tag.name}</strong><p>{tag.typeName} · {tag.active ? 'Aktif' : 'Nonaktif'}</p>
         <p>{tag.regions.length ? tag.regions.map(coverageLabel).join(' · ') : 'Belum memiliki cakupan wilayah'}</p>

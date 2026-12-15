@@ -49,7 +49,7 @@ WITH first_run AS (
   INSERT INTO schema_migrations (name) VALUES ('homepage_title_terbaru_terpercaya_v1')
   ON CONFLICT DO NOTHING RETURNING name
 )
-UPDATE home_page_settings SET page_title = 'Lowongan Kerja Terbaru & Terpercaya | LowonganKerja1'
+UPDATE home_page_settings SET page_title = 'Lowongan Kerja Terbaru & Terpercaya | Lowongan1'
 WHERE singleton AND EXISTS (SELECT 1 FROM first_run);
 
 COMMIT;

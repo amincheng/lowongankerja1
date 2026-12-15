@@ -14,6 +14,7 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
   const dialog = useRef(null);
   const locationKeys = useRef(0);
   const requestKey = useRef(null);
+  const [title, setTitle] = useState('');
   const [category, setCategory] = useState('');
   const [subcategory, setSubcategory] = useState('');
   const [error, setError] = useState('');
@@ -21,6 +22,7 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
   const [published, setPublished] = useState(null);
   const [companies, setCompanies] = useState(null);
   const [companyId, setCompanyId] = useState('');
+  const [openingDrafts, setOpeningDrafts] = useState({});
   const [locations, setLocations] = useState(null);
   const [locationError, setLocationError] = useState('');
   const [skillIds, setSkillIds] = useState([]);
@@ -33,6 +35,17 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
   const availableChoice = options.some(item => item.key === packageChoice) ? packageChoice :
     (!packageChoice && options.some(item => item.key === 'default') ? 'default' : '');
   const subcategories = categories.find(item => item.name === category)?.subcategories ?? [];
+  const company = companies?.find(item => String(item.id) === companyId);
+  const template = company?.openingTemplate ?? '';
+  const openingValues = {
+    nama_perusahaan: company?.name,
+    judul_posisi: title.trim(),
+    lokasi_kerja: [...new Set((locations ?? []).map(location => location.cityName).filter(Boolean))].join(', ')
+  };
+  const renderOpening = text => text.replace(/\{(nama_perusahaan|judul_posisi|lokasi_kerja)\}/g,
+    (placeholder, field) => openingValues[field] || placeholder);
+  const openingDraft = openingDrafts[companyId];
+  const opening = openingDraft ?? renderOpening(template);
 
   useEffect(() => {
     dialog.current.showModal();
@@ -87,6 +100,12 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
       return;
     }
     const fields = Object.fromEntries(new FormData(event.currentTarget));
+    const openingLines = renderOpening(openingDraft ?? template).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    if (openingLines.join('\n').length > 1000) {
+      setError('Paragraf pembuka maksimal 1.000 karakter setelah isian otomatis.');
+      return;
+    }
+    const openingBlocks = openingLines.length ? [{ type: 'paragraph', lines: openingLines }] : [];
     requestKey.current ??= globalThis.crypto?.randomUUID?.() ?? null;
     setPending(true);
     setError('');
@@ -96,7 +115,9 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...fields, ...content, companyId: Number(companyId), locations: locations.map(({ key, ...location }) => location),
+          ...fields, ...content, openingBlocks, companyId: Number(companyId),
+          locations: locations.map(({ countryCode, provinceCode, cityCode, districtCode, address }) =>
+            ({ countryCode, provinceCode, cityCode, districtCode, address })),
           subcategoryId: Number(subcategory), packageChoice: availableChoice, requestKey: requestKey.current,
           recruitment: recruitmentFormValues(fields, skillIds)
         })
@@ -121,7 +142,7 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
   }
 
   return (
-    <dialog ref={dialog} onClose={close} className={published ? undefined : 'job-posting-dialog'} aria-labelledby="post-title">
+    <dialog ref={dialog} onClose={close} className={published ? undefined : 'job-posting-dialog job-posting-fullscreen'} aria-labelledby="post-title">
       <div className="dialog-heading">
         <span className="company-logo"><BriefcaseBusiness size={24} /></span>
         <button className="save-icon" onClick={() => dialog.current.close()} aria-label="Tutup formulir lowongan"><X size={20} /></button>
@@ -136,7 +157,7 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
         </>
       ) : companies?.length ? (
         <form className="application account-form" onSubmit={publish}>
-          <label>Judul lowongan<input name="title" maxLength={120} required /></label>
+          <label>Judul lowongan<input name="title" maxLength={120} value={title} onChange={event => setTitle(event.target.value)} required /></label>
           <label><span id="post-company-label">Perusahaan</span>
             <select aria-labelledby="post-company-label" value={companyId} disabled={pending} onChange={event => {
               setCompanyId(event.target.value);
@@ -197,8 +218,20 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
             </label>
           </div>
           <label>Kisaran gaji<input name="salary" placeholder="Rp5–8 juta per bulan" maxLength={80} required /></label>
-          <JobContentEditor label="Deskripsi pekerjaan" name="descriptionBlocks" limit={3000} required disabled={pending} />
-          <JobContentEditor label="Persyaratan" name="requirementsBlocks" limit={2000} disabled={pending} />
+          <label>Paragraf pembuka (opsional)
+            <textarea rows={4} maxLength={1000} value={opening} disabled={pending || !company}
+              onChange={event => {
+                const { value } = event.target;
+                setOpeningDrafts(previous => ({ ...previous, [companyId]: value }));
+              }} />
+          </label>
+          {template && openingDraft != null &&
+            <div className="account-actions">
+              <button className="secondary" type="button" disabled={pending}
+                onClick={() => setOpeningDrafts(previous => ({ ...previous, [companyId]: null }))}>Pakai ulang template</button>
+            </div>}
+          <JobContentEditor label="Persyaratan" name="requirementsBlocks" limit={2000} required disabled={pending} />
+          <JobContentEditor label="Deskripsi pekerjaan" name="descriptionBlocks" limit={3000} disabled={pending} />
           <JobScheduleFields listingDays={options.find(item => item.key === availableChoice)?.listingDays} />
           <RecruitmentFields catalog={skillCatalog} skillIds={skillIds} onSkillsChange={setSkillIds} />
           {error && <p className="error" role="alert">{error}</p>}

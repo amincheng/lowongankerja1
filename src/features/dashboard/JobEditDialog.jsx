@@ -16,7 +16,9 @@ const subcategoryLabels = ['Subkategori utama', 'Subkategori kedua (opsional)', 
 function EditForm({ job, categories, skills, onSaved, onPending }) {
   const [category, setCategory] = useState(job.category);
   const [subcategoryIds, setSubcategoryIds] = useState(() => job.subcategoryIds ?? [job.subcategoryId].filter(Boolean));
-  const [locations, setLocations] = useState(job.locations);
+  const [locations, setLocations] = useState(() => job.locations.length ? job.locations :
+    (job.suggestedLocations?.length ? job.suggestedLocations : [emptyWorkLocation])
+      .map((location, index) => ({ ...location, key: 'suggested-' + index })));
   const [locationsChanged, setLocationsChanged] = useState(false);
   const [skillIds, setSkillIds] = useState(job.recruitment.skillIds);
   const [pending, setPending] = useState(false);
@@ -63,7 +65,10 @@ function EditForm({ job, categories, skills, onSaved, onPending }) {
           ...(canEditAdditional ? { subcategoryIds } : { subcategoryId: subcategoryIds[0] ?? null }),
           recruitment: recruitmentFormValues(fields, skillIds),
           ...(Object.keys(schedule).length ? { schedule } : {}),
-          ...(locationsChanged ? { locations } : {})
+          ...(locationsChanged ? {
+            locations: locations.map(({ countryCode, provinceCode, cityCode, districtCode, address, tagIds }) =>
+              ({ countryCode, provinceCode, cityCode, districtCode, address, tagIds }))
+          } : {})
         })
       });
       onSaved();
@@ -113,31 +118,36 @@ function EditForm({ job, categories, skills, onSaved, onPending }) {
       </div>
       {taxonomyLocked && <p>Super Admin dapat mengubah pilihan subkategori pada iklan ini.</p>}
       <label>Gaji (opsional)<input name="salary" maxLength={80} defaultValue={job.salary} /></label>
-      {staffPosting && <>
-        <JobContentEditor label="Kata-kata pembukaan" name="openingBlocks" limit={1000} disabled={pending}
-          initialBlocks={job.contentBlocks?.opening} initialText={job.opening} />
-        <JobContentEditor label="Profil pemberi kerja pada iklan" name="companyProfileBlocks" limit={3000} disabled={pending}
-          initialBlocks={job.contentBlocks?.companyProfile} initialText={job.companyProfile} />
-      </>}
+    </fieldset>
+    <fieldset className="profile-fields" disabled={pending}>
+      <legend>Lokasi penempatan dan tag lokasi</legend>
+      {!job.locations.length && job.location && <p>Lokasi pada iklan saat ini: {job.location}</p>}
+      {locations.map((location, index) => <JobLocationField key={location.id ?? location.key} index={index} location={location} canSelectTags
+        canSearchAllTags={job.canSearchAllTags}
+        disabled={pending} required={locationsChanged || job.locations.length > 0}
+        onChange={values => changeLocations(previous => previous.map((item, i) => i === index ? { ...item, ...values } : item))}
+        onRemove={locations.length > 1 ? () => changeLocations(previous => previous.filter((_item, i) => i !== index)) : undefined} />)}
+      <div className="account-actions">
+        <button className="secondary" type="button" disabled={locations.length >= 20} onClick={() => {
+          const location = { ...emptyWorkLocation, key: 'new-' + ++locationSequence.current };
+          changeLocations(previous => [...previous, location]);
+        }}>Tambah lokasi kerja</button>
+      </div>
+    </fieldset>
+    <fieldset className="profile-fields" disabled={pending}>
+      <legend>Isi dan publikasi lowongan</legend>
+      <JobContentEditor label="Paragraf pembuka" name="openingBlocks" limit={1000} disabled={pending}
+        initialBlocks={job.contentBlocks?.opening} initialText={job.opening} />
+      {staffPosting && <JobContentEditor label="Profil pemberi kerja pada iklan" name="companyProfileBlocks" limit={3000} disabled={pending}
+        initialBlocks={job.contentBlocks?.companyProfile} initialText={job.companyProfile} />}
       <JobContentEditor label="Persyaratan" name="requirementsBlocks" limit={2000} disabled={pending}
         initialBlocks={job.contentBlocks?.requirements} initialText={job.requirementsText} />
-      <JobContentEditor label="Deskripsi pekerjaan" name="descriptionBlocks" limit={3000} required={!staffPosting} disabled={pending}
+      <JobContentEditor label="Deskripsi pekerjaan" name="descriptionBlocks" limit={3000} disabled={pending}
         initialBlocks={job.contentBlocks?.description} initialText={job.description} />
       {job.applicationInstructions !== null && <label>Petunjuk cara melamar
         <textarea name="applicationInstructions" rows={3} maxLength={1500} defaultValue={job.applicationInstructions} />
       </label>}
       <JobScheduleFields startsAt={startsAt} endsAt={endsAt} />
-      <fieldset className="profile-fields">
-        <legend>Lokasi penempatan</legend>
-        {!locations.length && job.location && <p>Lokasi saat ini: {job.location}</p>}
-        {locations.map((location, index) => <JobLocationField key={location.id ?? location.key} index={index} location={location}
-          disabled={pending} onChange={values => changeLocations(previous => previous.map((item, i) => i === index ? { ...item, ...values } : item))}
-          onRemove={locations.length > 1 ? () => changeLocations(previous => previous.filter((_item, i) => i !== index)) : undefined} />)}
-        <button className="secondary" type="button" disabled={locations.length >= 20} onClick={() => {
-          const location = { ...emptyWorkLocation, key: 'new-' + ++locationSequence.current };
-          changeLocations(previous => [...previous, location]);
-        }}>Tambah lokasi kerja</button>
-      </fieldset>
       <RecruitmentFields catalog={skills} skillIds={skillIds} onSkillsChange={setSkillIds} initial={job.recruitment} />
     </fieldset>
     {error && <p className="error" role="alert">{error}</p>}

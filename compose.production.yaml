@@ -1,12 +1,12 @@
 services:
   db:
-    image: postgres:17-bookworm
+    image: ${POSTGRES_IMAGE:-postgres:17-bookworm}
     environment:
       POSTGRES_DB: loker1
       POSTGRES_USER: karir
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD wajib diisi}
     volumes:
-      - loker1-data:/var/lib/postgresql/data
+      - loker1-data:${POSTGRES_DATA_MOUNT:-/var/lib/postgresql/data}
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "karir", "-d", "loker1"]
       interval: 5s
@@ -28,6 +28,7 @@ services:
     environment:
       PORT: 3001
       COOKIE_SECURE: "true"
+      TRUST_CADDY_PROXY: "${TRUST_CADDY_PROXY:-false}"
       PGHOST: lowongankerja1-db
       PGDATABASE: loker1
       PGUSER: loker1_app
@@ -38,8 +39,12 @@ services:
       R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
       R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
       PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
+      SMTP_SETTINGS_KEY: ${SMTP_SETTINGS_KEY:-}
       SMTP_URL: ${SMTP_URL:-}
       SMTP_FROM: ${SMTP_FROM:-}
+      TWILIO_VERIFY_SERVICE_SID: ${TWILIO_VERIFY_SERVICE_SID:-}
+      TWILIO_API_KEY_SID: ${TWILIO_API_KEY_SID:-}
+      TWILIO_API_KEY_SECRET: ${TWILIO_API_KEY_SECRET:-}
       PG_BACKUP_DIRECTORY: /var/lib/lowongankerja1/backups
     depends_on:
       db:
@@ -55,6 +60,11 @@ services:
       timeout: 4s
       retries: 6
       start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     restart: unless-stopped
 
   migrate:

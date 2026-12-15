@@ -4,10 +4,14 @@ import { positiveId } from '../access/policy.js';
 import { requireSuperAdmin, sessionUser } from '../auth/routes.js';
 import { recruiterMembership, validDate, validId } from './rules.js';
 import { publicListing } from '../job-packages/credits.js';
-import { validPromotionCode } from '../promotions/routes.js';
+import { promotionVisible, validPromotionCode } from '../promotions/visibility.js';
 
 export const recruitment = Router();
 export const chatAdmin = Router();
+
+const seekerName = `COALESCE(CASE WHEN conversation.job_id IS NULL THEN
+  (SELECT COALESCE(NULLIF(display_name, ''), 'Pencari kerja') FROM candidate_promotions WHERE user_id = conversation.seeker_id)
+  END, NULLIF(profile.full_name, ''), 'Pencari kerja')`;
 
 const chatAccess = `($2 OR conversation.seeker_id = $1 OR EXISTS (
   SELECT FROM company_memberships AS membership WHERE membership.company_id = conversation.company_id
@@ -36,7 +40,7 @@ function listThreads(admin) {
     }
     const { rows } = await pool.query(
       `SELECT conversation.id, companies.name AS company, jobs.title AS job,
-         COALESCE(profile.full_name, 'Pencari kerja') AS seeker,
+         ${seekerName} AS seeker,
          CASE WHEN $2 THEN users.email END AS email, conversation.created_at AS "createdAt"
        FROM recruitment_conversations AS conversation JOIN companies ON companies.id = conversation.company_id
        JOIN users ON users.id = conversation.seeker_id
@@ -44,7 +48,7 @@ function listThreads(admin) {
        LEFT JOIN job_seeker_profiles AS profile ON profile.user_id = conversation.seeker_id
        WHERE ${chatAccess}
          AND ($4::integer IS NULL OR conversation.id < $4)
-         AND strpos(lower(concat_ws(' ', companies.name, jobs.title, profile.full_name, CASE WHEN $2 THEN users.email END)), lower($3)) > 0
+         AND strpos(lower(concat_ws(' ', companies.name, jobs.title, ${seekerName}, CASE WHEN $2 THEN users.email END)), lower($3)) > 0
        ORDER BY conversation.id DESC LIMIT 26`,
       [admin ? res.locals.adminId : res.locals.recruitmentUser.id, admin, q.trim(), cursor]
     );
@@ -61,7 +65,7 @@ function readThread(admin) {
     const { rows: [result] } = await pool.query(
       `WITH allowed AS (
          SELECT conversation.*, companies.name AS company, jobs.title AS job,
-           COALESCE(profile.full_name, 'Pencari kerja') AS seeker
+           ${seekerName} AS seeker
          FROM recruitment_conversations AS conversation JOIN companies ON companies.id = conversation.company_id
          LEFT JOIN jobs ON jobs.id = conversation.job_id
          LEFT JOIN job_seeker_profiles AS profile ON profile.user_id = conversation.seeker_id
@@ -91,6 +95,7 @@ function readThread(admin) {
       [admin ? res.locals.adminId : res.locals.recruitmentUser.id, admin, thread, cursor]
     );
     if (!result) return res.status(404).json({ error: 'Percakapan tidak ditemukan.' });
+    if (admin) console.info(JSON.stringify({ event: 'admin.chat.read', actorId: res.locals.adminId, conversationId: thread }));
     const { messages, ...conversation } = result;
     res.json({ ...conversation, messages: messages.slice(0, 50).reverse(), next: messages.length > 50 ? messages[49].id : null });
   };
@@ -115,7 +120,7 @@ recruitment.post('/chat', async (req, res) => {
     SELECT membership.company_id, users.id AS seeker_id, NULL::integer AS job_id
     FROM company_memberships AS membership
     JOIN users ON users.id = COALESCE($3::integer, (
-      SELECT user_id FROM candidate_promotions WHERE code = $4::uuid AND published_at IS NOT NULL
+      SELECT user_id FROM candidate_promotions AS promotion WHERE code = $4::uuid AND ${promotionVisible} AND promotion.chat_allowed
     )) AND users.active AND users.role = 'job_seeker' AND users.chat_suspended_at IS NULL
     WHERE membership.user_id = $1 AND membership.company_id = $2 AND ${recruiterMembership}
       AND ($4::uuid IS NOT NULL OR EXISTS (
@@ -184,6 +189,7 @@ chatAdmin.get('/recent', async (_req, res) => {
      LEFT JOIN users AS reporter ON reporter.id = recent.sender_id
      ORDER BY COALESCE(recent.created_at, conversation.created_at) DESC, conversation.id DESC LIMIT 10`
   );
+  console.info(JSON.stringify({ event: 'admin.chat.recent', actorId: res.locals.adminId }));
   res.json({ threads: rows });
 });
 chatAdmin.get('/:threadId', readThread(true));

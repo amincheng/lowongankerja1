@@ -1,9 +1,10 @@
 import express from 'express';
 import { fileURLToPath } from 'node:url';
+import { emailAdmin } from './modules/email/routes.js';
 import { auth } from './modules/auth/routes.js';
 import { profile } from './modules/job-seekers/routes.js';
 import { employers } from './modules/employers/routes.js';
-import { jobs, renderJobDetail } from './modules/jobs/routes.js';
+import { jobs, renderCompanyListing, renderJobDetail } from './modules/jobs/routes.js';
 import { websiteManagement } from './modules/jobs/publication.js';
 import { taxonomy } from './modules/taxonomy/routes.js';
 import { masterAdmin } from './modules/taxonomy/admin.js';
@@ -24,13 +25,16 @@ import { staffPosting } from './modules/staff-posting/routes.js';
 import { jobEditor } from './modules/jobs/admin.js';
 import { publicEmploymentTypes } from './modules/jobs/employment-types.js';
 import { serveCompanyLogo } from './modules/storage/company-logo.js';
-import { sitePages, sitePageTitle } from './site-pages.js';
+import { employerPostingPath, promotionEditorPath, sitePages, sitePageTitle } from './site-pages.js';
 import { sendPage } from './render-page.js';
 import { adminSiteCopy, publicSiteCopy, readSitePage } from './modules/dashboard/site-copy.js';
 import { ownPromotion, publicPromotions, readPublicPromotion } from './modules/promotions/routes.js';
 
+import { promotionAdmin, promotionContact } from './modules/promotions/management.js';
+
 export const app = express();
 app.disable('x-powered-by');
+if (process.env.TRUST_CADDY_PROXY === 'true') app.set('trust proxy', 1);
 app.use((_req, res, next) => {
   res.set({
     'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
@@ -53,6 +57,8 @@ auth.use('/profile', profile);
 auth.use('/employer', employers);
 auth.use('/dashboard', dashboard);
 auth.use('/promotion', ownPromotion);
+auth.use('/promotion-contact', promotionContact);
+auth.use('/admin/promotions', promotionAdmin);
 auth.use('/admin/access', access);
 auth.use('/admin/master', masterAdmin);
 auth.use('/admin/people', adminPeople);
@@ -66,6 +72,7 @@ auth.use('/management/job-editor', jobEditor);
 auth.use('/admin/page-titles', pageTitleAdmin);
 auth.use('/admin/chat', chatAdmin);
 auth.use('/admin/job-packages', packageAdmin);
+auth.use('/admin/email', emailAdmin);
 auth.use('/admin/storage', storageAdmin);
 auth.use('/recruitment', recruitment);
 recruitment.use((_req, res, next) => {
@@ -86,8 +93,16 @@ app.use('/api/promotions', publicPromotions);
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Endpoint tidak ditemukan.' }));
 app.get(['/', '/index.html', '/lowongan/kategori/:category', '/lowongan/kategori/:category/:subcategory'], renderJobPage);
+app.get('/pasang-lowongan', (req, res) => {
+  const queryStart = req.originalUrl.indexOf('?');
+  res.redirect(301, employerPostingPath + (queryStart < 0 ? '' : req.originalUrl.slice(queryStart)));
+});
+app.get(employerPostingPath, (_req, res) => sendPage(res, 'Pasang Iklan Lowongan Kerja | Lowongan1'));
+app.get(['/dashboard', '/dashboard/:section', '/dashboard/:section/:detail'], (_req, res) =>
+  sendPage(res.set('X-Robots-Tag', 'noindex'), 'Dashboard | Lowongan1'));
+app.get('/lowongan/perusahaan/:reference', renderCompanyListing);
 app.get('/lowongan/:reference', renderJobDetail);
-app.get(['/media/logo', '/lowongankerja1-logo.png'], serveLogo);
+app.get(['/media/logo', '/lowongan1-logo.png', '/lowongankerja1-logo.png'], serveLogo);
 app.get('/media/companies/:companyId/logo', serveCompanyLogo);
 for (const page of sitePages) {
   app.get(page.path, async (req, res) => {
@@ -99,11 +114,21 @@ for (const page of sitePages) {
     return sendPage(res, sitePageTitle(current), current.description);
   });
 }
-app.get('/promosikan-diri', (_req, res) => sendPage(res, 'Promosikan Diri | LowonganKerja1'));
-app.get('/promosi-pencari-kerja/:code', async (req, res) => {
+app.get('/butuh-kerjaan', (_req, res) => res.redirect(301, '/cari-kerja'));
+app.get(['/promosikan-diri', '/cari-kerja/iklan-saya'], (req, res) => {
+  const queryStart = req.originalUrl.indexOf('?');
+  res.redirect(301, promotionEditorPath + (queryStart < 0 ? '' : req.originalUrl.slice(queryStart)));
+});
+app.get(['/butuh-kerjaan/:code', '/promosi-pencari-kerja/:code'], (req, res) =>
+  res.redirect(301, '/cari-kerja/' + encodeURIComponent(req.params.code)));
+app.get('/cari-kerja', (_req, res) => sendPage(res, 'Cari Kerja | Lowongan1'));
+app.get(promotionEditorPath, (_req, res) => sendPage(res, 'Pasang Iklan Cari Kerja | Lowongan1'));
+app.get('/cari-kerja/contoh', (_req, res) => sendPage(res, 'Contoh Iklan Cari Kerja | Lowongan1'));
+app.get('/cari-kerja/:code', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
   const promotion = await readPublicPromotion(req.params.code);
-  if (!promotion) return sendPage(res.status(404), 'Promosi Diri Tidak Tersedia | LowonganKerja1');
-  return sendPage(res, promotion.headline + ' | LowonganKerja1');
+  if (!promotion) return sendPage(res.status(404), 'Iklan Cari Kerja Tidak Tersedia | Lowongan1');
+  return sendPage(res, promotion.headline + ' | Cari Kerja | Lowongan1');
 });
 app.use(express.static(fileURLToPath(new URL('../dist/', import.meta.url))));
 app.get(['/artikel', '/artikel/:slug', '/artikel/kategori/:category'], renderArticlePage);

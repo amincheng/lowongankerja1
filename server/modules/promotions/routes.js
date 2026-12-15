@@ -2,27 +2,36 @@ import { randomUUID } from 'node:crypto';
 import { Router, raw } from 'express';
 import { pool } from '../../database/pool.js';
 import { sessionUser } from '../auth/routes.js';
+import { positiveId } from '../access/policy.js';
+import { activeCandidate, promotionVisible, validPromotionCode } from './visibility.js';
+import { ownAccessRequests } from './access-requests.js';
+import { privateFields, saveAd } from './ads.js';
+import { whatsappEnabled, whatsappVerification } from './whatsapp.js';
+import { candidateCv } from '../storage/candidate-cv.js';
+import { readProfilePhoto } from '../storage/profile-photo.js';
+import { readPromotionDefaults } from './profile-defaults.js';
+import { regionKey } from './validation.js';
 import { deleteObject, getObject, putObject, sendObject, storageEnabled } from '../storage/r2.js';
 import { detectImage, imageTypes, maxResizedBytes, resizedImageType, shrinkImage } from '../storage/image.js';
 
 export const publicPromotions = Router();
 export const ownPromotion = Router();
-export const validPromotionCode = value => typeof value === 'string' &&
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
-
-const visible = "promotion.published_at IS NOT NULL AND users.role = 'job_seeker' AND users.active";
-const publicFields = `promotion.code, display_name AS "displayName", headline, location, summary,
-  published_at AS "publishedAt", CASE WHEN photo_version IS NOT NULL
-    THEN '/api/promotions/' || promotion.code || '/photo?v=' || photo_version END AS "photoUrl"`;
-const privateFields = `code, display_name AS "displayName", headline, location, summary, published_at AS "publishedAt",
-  CASE WHEN photo_version IS NOT NULL THEN '/api/auth/promotion/photo?v=' || photo_version END AS "photoUrl"`;
+const visible = promotionVisible + ' AND ' + activeCandidate;
+const cardFields = `promotion.code, display_name AS "displayName", headline,
+  CASE WHEN details->'domicile'->>'key' LIKE 'district:%' THEN substring(location FROM ', (.*)$') ELSE location END AS location,
+  CASE WHEN photo_version IS NOT NULL THEN '/api/promotions/' || promotion.code || '/photo?v=' || photo_version END AS "photoUrl"`;
+const publicFields = `${cardFields}, promotion.category, subcategories.name AS subcategory,
+  (chat_allowed AND users.chat_suspended_at IS NULL) AS "chatAllowed", whatsapp_visible AS "whatsappAvailable",
+  (promotion.contact_email IS NOT NULL) AS "emailAvailable"`;
+const publicSource = `FROM candidate_promotions AS promotion JOIN users ON users.id = promotion.user_id
+  LEFT JOIN subcategories ON subcategories.id = promotion.subcategory_id`;
 const photoEnabled = () => storageEnabled('media') || process.env.NODE_ENV !== 'production';
 const objectKey = (code, version) => 'candidate-promotions/' + code + '/' + version + '.webp';
 
 export async function readPublicPromotion(code) {
   if (!validPromotionCode(code)) return null;
   const { rows: [promotion] } = await pool.query(
-    `SELECT ${publicFields} FROM candidate_promotions AS promotion JOIN users ON users.id = promotion.user_id
+    `SELECT ${publicFields} ${publicSource}
      WHERE promotion.code = $1 AND ${visible}`, [code]
   );
   return promotion;
@@ -33,12 +42,37 @@ publicPromotions.use((_req, res, next) => {
   next();
 });
 
-publicPromotions.get('/', async (_req, res) => {
+publicPromotions.get('/', async (req, res) => {
+  const { q = '', category = '', subcategory = '', city = '', employment = '', experience = '',
+    education = '', skill = '', page = '1', directory = '' } = req.query;
+  const subcategoryId = positiveId(subcategory);
+  const skillId = positiveId(skill);
+  const integer = (value, min, max) => /^\d+$/.test(value) && Number(value) >= min && Number(value) <= max;
+  if ([q, category, subcategory, city, employment, experience, education, skill, page, directory]
+    .some(value => typeof value !== 'string' || value.length > 150 || value.includes('\0')) ||
+    (city && !regionKey(city, false)) || (subcategory && !subcategoryId) || (skill && !skillId) ||
+    (education && !integer(education, 1, 6)) || !integer(page, 1, 100)) {
+    return res.status(400).json({ error: 'Periksa filter pencarian kandidat.' });
+  }
+  const limit = directory === '1' ? 20 : 10;
   const { rows } = await pool.query(
-    `SELECT ${publicFields} FROM candidate_promotions AS promotion JOIN users ON users.id = promotion.user_id
-     WHERE ${visible} ORDER BY published_at DESC, promotion.code LIMIT 10`
+    `SELECT ${cardFields} FROM candidate_promotions AS promotion JOIN users ON users.id = promotion.user_id
+     WHERE ${visible}
+     AND strpos(lower(concat_ws(' ', headline, display_name)), lower($1)) > 0
+     AND ($2 = '' OR promotion.category = $2)
+     AND ($3::integer IS NULL OR promotion.subcategory_id = $3)
+     AND ($4 = '' OR details->'preferredCities' @> jsonb_build_array(jsonb_build_object('key', $4::text))
+       OR details->'domicile'->>'key' = $4 OR left(details->'domicile'->>'key', length($4) + 5) =
+         'district:' || substr($4, 6) || ':')
+     AND ($5 = '' OR details->'employmentTypes' ? $5)
+     AND ($6 = '' OR details->>'experience' = $6)
+     AND ($7 = '' OR details->>'education' = $7)
+     AND ($8::integer IS NULL OR details->'skillIds' @> jsonb_build_array($8::integer))
+     ORDER BY published_at DESC, promotion.code LIMIT $9 OFFSET $10`,
+    [q.trim(), category, subcategoryId, city, employment, experience, education, skillId,
+      limit + 1, (Number(page) - 1) * limit]
   );
-  res.json({ promotions: rows });
+  res.json({ promotions: rows.slice(0, limit), next: rows.length > limit });
 });
 
 publicPromotions.get('/:code/photo', async (req, res) => {
@@ -54,52 +88,69 @@ publicPromotions.get('/:code/photo', async (req, res) => {
 
 publicPromotions.get('/:code', async (req, res) => {
   const promotion = await readPublicPromotion(req.params.code);
-  if (!promotion) return res.status(404).json({ error: 'Promosi diri tidak tersedia.' });
+  if (!promotion) return res.status(404).json({ error: 'Iklan Cari Kerja tidak tersedia.' });
   res.json({ promotion });
 });
 
 ownPromotion.use(async (req, res, next) => {
   const user = await sessionUser(req);
-  if (!user) return res.status(401).json({ error: 'Masuk sebagai pencari kerja untuk membuat promosi diri.' });
-  if (user.role !== 'job_seeker') return res.status(403).json({ error: 'Promosi diri tersedia untuk pencari kerja.' });
+  if (!user) return res.status(401).json({ error: 'Masuk sebagai pencari kerja untuk memasang iklan Cari Kerja.' });
+  if (user.role !== 'job_seeker') return res.status(403).json({ error: 'Cari Kerja tersedia untuk pencari kerja.' });
+  res.set('Cache-Control', 'private, no-store');
   res.locals.seekerId = user.id;
+  res.locals.seekerEmail = user.email;
   next();
 });
 
 ownPromotion.get('/', async (_req, res) => {
-  const { rows: [promotion] } = await pool.query(
-    `SELECT ${privateFields} FROM candidate_promotions WHERE user_id = $1`, [res.locals.seekerId]
-  );
-  res.json({ promotion: promotion ?? null, photoEnabled: photoEnabled() });
+  const userId = res.locals.seekerId;
+  const [{ rows: [promotion] }, defaults] = await Promise.all([
+    pool.query(`SELECT ${privateFields} FROM candidate_promotions WHERE user_id = $1`, [userId]),
+    readPromotionDefaults(userId)
+  ]);
+  res.json({ promotion: promotion ?? null, ...defaults, accountEmail: res.locals.seekerEmail,
+    photoEnabled: photoEnabled(), whatsappEnabled });
 });
 
-ownPromotion.put('/', async (req, res) => {
-  const input = req.body ?? {};
-  const limits = { displayName: 80, headline: 120, location: 100, summary: 1200 };
-  if (typeof input.publish !== 'boolean' || Object.entries(limits).some(([key, limit]) =>
-    typeof input[key] !== 'string' || input[key].length > limit || input[key].includes('\0') ||
-    (input.publish && !input[key].trim())
-  )) {
-    return res.status(400).json({ error: 'Lengkapi nama tampil, posisi yang dicari, lokasi, dan ringkasan untuk terbit.' });
-  }
-  const { rows: [promotion] } = await pool.query(
-    `INSERT INTO candidate_promotions (user_id, code, display_name, headline, location, summary, published_at)
-     VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $7 THEN now() END)
-     ON CONFLICT (user_id) DO UPDATE SET display_name = EXCLUDED.display_name, headline = EXCLUDED.headline,
-       location = EXCLUDED.location, summary = EXCLUDED.summary,
-       published_at = CASE WHEN $7 THEN COALESCE(candidate_promotions.published_at, now()) END
-     RETURNING ${privateFields}`,
-    [res.locals.seekerId, randomUUID(), ...Object.keys(limits).map(key => input[key].trim()), input.publish]
+ownPromotion.use('/requests', ownAccessRequests);
+ownPromotion.use('/whatsapp', whatsappVerification);
+ownPromotion.use('/cv', (_req, res, next) => {
+  res.locals.userId = res.locals.seekerId;
+  res.locals.ensureCvProfile = userId => pool.query(
+    `INSERT INTO job_seeker_profiles (user_id, full_name)
+     SELECT user_id, display_name FROM candidate_promotions WHERE user_id = $1 AND display_name <> ''
+     ON CONFLICT (user_id) DO NOTHING`, [userId]
   );
-  res.json({ promotion });
-});
+  next();
+}, candidateCv);
+ownPromotion.put('/', saveAd);
 
 ownPromotion.post('/hide', async (_req, res) => {
   const { rows: [promotion] } = await pool.query(
-    `UPDATE candidate_promotions SET published_at = NULL WHERE user_id = $1 RETURNING ${privateFields}`,
-    [res.locals.seekerId]
+    `UPDATE candidate_promotions SET published_at = NULL, updated_at = now()
+     WHERE user_id = $1 RETURNING ${privateFields}`, [res.locals.seekerId]
   );
-  if (!promotion) return res.status(404).json({ error: 'Promosi diri tidak tersedia.' });
+  if (!promotion) return res.status(404).json({ error: 'Iklan Cari Kerja tidak tersedia.' });
+  res.json({ promotion });
+});
+
+ownPromotion.post('/hired', async (_req, res) => {
+  const { rows: [promotion] } = await pool.query(
+    `UPDATE candidate_promotions SET hired_at = now(), published_at = NULL, updated_at = now()
+     WHERE user_id = $1 RETURNING ${privateFields}`, [res.locals.seekerId]
+  );
+  if (!promotion) return res.status(404).json({ error: 'Iklan Cari Kerja tidak tersedia.' });
+  res.json({ promotion });
+});
+
+ownPromotion.post('/renew', async (_req, res) => {
+  const { rows: [promotion] } = await pool.query(
+    `UPDATE candidate_promotions AS promotion SET expires_at = now() + interval '30 days',
+       reminder_sent_at = NULL, reminder_claimed_at = NULL, updated_at = now()
+     WHERE user_id = $1 AND ${promotionVisible} AND expires_at <= now() + interval '7 days'
+     RETURNING ${privateFields}`, [res.locals.seekerId]
+  );
+  if (!promotion) return res.status(409).json({ error: 'Perpanjangan tersedia mulai tujuh hari sebelum masa tayang berakhir. Iklan kedaluwarsa dapat diterbitkan kembali.' });
   res.json({ promotion });
 });
 
@@ -212,8 +263,22 @@ ownPromotion.put('/photo', raw({ type: imageTypes, limit: '4mb' }), async (req, 
   }
 });
 
+ownPromotion.post('/photo/from-profile', async (_req, res) => {
+  if (!photoEnabled()) return res.status(503).json({ error: 'Penyimpanan foto belum dikonfigurasi.' });
+  const userId = res.locals.seekerId;
+  try {
+    const image = await readProfilePhoto(userId);
+    if (!image) return res.status(404).json({ error: 'Foto profil belum tersedia.' });
+    const promotion = await replacePhoto(userId, image);
+    res.json({ promotion });
+  } catch (error) {
+    console.error('Foto profil belum bisa digunakan pada iklan.', error.name);
+    res.status(502).json({ error: 'Foto belum bisa dipakai pada iklan. Coba lagi.' });
+  }
+});
+
 ownPromotion.delete('/photo', async (_req, res) => {
   const promotion = await replacePhoto(res.locals.seekerId, null);
-  if (!promotion) return res.status(404).json({ error: 'Promosi diri tidak tersedia.' });
+  if (!promotion) return res.status(404).json({ error: 'Iklan Cari Kerja tidak tersedia.' });
   res.json({ promotion });
 });

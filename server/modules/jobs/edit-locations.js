@@ -3,7 +3,40 @@ import { tagCoversRegion } from '../locations/tags.js';
 
 const key = place => [place.country_code, place.province_code, place.city_code, place.district_code ?? ''].join(':');
 
-export async function editWorkLocations(client, jobId, companyId, locations) {
+export async function suggestWorkLocations(pool, jobId, location) {
+  const { rows } = await pool.query(
+    `WITH legacy AS (
+       SELECT prior.country_code, prior.province_code, prior.city_code, district.code AS district_code,
+         COALESCE((array_agg(NULLIF(prior.address, '') ORDER BY prior.company_location_id)
+           FILTER (WHERE prior.address <> ''))[1], '') AS address,
+         COALESCE(array_agg(DISTINCT tag.id ORDER BY tag.id) FILTER (WHERE tag.id IS NOT NULL), '{}') AS tag_ids
+       FROM job_locations AS prior
+       JOIN company_locations AS company_location ON company_location.id = prior.company_location_id
+       LEFT JOIN districts AS district ON (district.country_code, district.province_code, district.city_code, district.code) =
+         (prior.country_code, prior.province_code, prior.city_code, company_location.district_code)
+       LEFT JOIN location_tags AS tag ON tag.id = company_location.master_tag_id AND tag.active
+         AND ${tagCoversRegion('tag.id', 'prior.country_code', 'prior.province_code', 'prior.city_code', 'district.code')}
+       WHERE prior.job_id = $1
+       GROUP BY prior.country_code, prior.province_code, prior.city_code, district.code
+     ), matching_city AS (
+       SELECT country_code, province_code, code AS city_code FROM cities
+       WHERE lower(name) = lower(btrim($2)) LIMIT 2
+     ), suggestions AS (
+       SELECT * FROM legacy
+       UNION ALL
+       SELECT country_code, province_code, city_code, NULL, '', '{}'::integer[] FROM matching_city
+       WHERE NOT EXISTS (SELECT FROM legacy) AND (SELECT count(*) FROM matching_city) = 1
+     )
+     SELECT country_code AS "countryCode", province_code AS "provinceCode", city_code AS "cityCode",
+       COALESCE(district_code, '') AS "districtCode", address, tag_ids AS "tagIds",
+       COALESCE((SELECT json_agg(json_build_object('id', id, 'name', name) ORDER BY id)
+         FROM location_tags WHERE id = ANY(suggestions.tag_ids)), '[]') AS "selectedTags"
+     FROM suggestions ORDER BY country_code, province_code, city_code, district_code`, [jobId, location]
+  );
+  return rows;
+}
+
+export async function editWorkLocations(client, jobId, companyId, locations, { allowAnyRegion = false } = {}) {
   const prepared = Array.isArray(locations) && locations.length <= 20 && prepareLocations(locations);
   if (!prepared) return { error: 'Isi lokasi kerja yang berbeda dan valid.' };
   const { rows: places } = await client.query(
@@ -13,13 +46,14 @@ export async function editWorkLocations(client, jobId, companyId, locations) {
          SELECT json_agg(json_build_object('id', tags.id, 'label', COALESCE(saved.label, tags.name),
            'type', COALESCE(saved.type_code, tags.type_code), 'address', COALESCE(saved.address, (
              SELECT address FROM company_locations WHERE company_id = $3 AND master_tag_id = tags.id
+               AND (country_code, province_code, city_code) = (requested.country_code, requested.province_code, requested.city_code)
                AND active AND district_code IS NOT DISTINCT FROM requested.district_code ORDER BY id LIMIT 1
            ), '')))
          FROM location_tags AS tags
          LEFT JOIN job_work_location_tags AS saved ON saved.work_location_id = work.id AND saved.tag_id = tags.id
          WHERE tags.id = ANY(requested.tag_ids) AND (
-           saved.tag_id IS NOT NULL OR (tags.active AND ${tagCoversRegion('tags.id', 'requested.country_code',
-             'requested.province_code', 'requested.city_code', 'requested.district_code')})
+           saved.tag_id IS NOT NULL OR (tags.active AND ($4::boolean OR ${tagCoversRegion('tags.id', 'requested.country_code',
+             'requested.province_code', 'requested.city_code', 'requested.district_code')}))
          )
        ), '[]') AS tags
      FROM jsonb_to_recordset($2::jsonb) AS requested(
@@ -34,10 +68,10 @@ export async function editWorkLocations(client, jobId, companyId, locations) {
        (work.country_code,work.province_code,work.city_code) = (requested.country_code,requested.province_code,requested.city_code)
        AND work.district_code IS NOT DISTINCT FROM requested.district_code
      WHERE requested.district_code IS NULL OR districts.code IS NOT NULL`,
-    [jobId, JSON.stringify(prepared), companyId]
+    [jobId, JSON.stringify(prepared), companyId, allowAnyRegion]
   );
   if (places.length !== prepared.length || places.some(place => place.tags.length !== place.tag_ids.length)) {
-    return { error: 'Periksa kesesuaian wilayah dan tag lokasi.' };
+    return { error: allowAnyRegion ? 'Periksa wilayah penempatan dan pastikan tag baru masih aktif.' : 'Periksa kesesuaian wilayah dan tag lokasi.' };
   }
 
   const retained = places.flatMap(place => place.id ? [place.id] : []);

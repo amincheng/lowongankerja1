@@ -7,7 +7,7 @@ import { canUseCompany, membershipLabels } from '../../shared/permissions.jsx';
 import EmployerTypeField from './EmployerTypeField.jsx';
 import CompanyLogoUpload from './CompanyLogoUpload.jsx';
 
-const emptyCompany = { name: '', industry: '', location: '', website: '', description: '', employerType: 'company' };
+const emptyCompany = { name: '', industry: '', location: '', address: '', email: '', website: '', description: '', openingTemplate: '', employerType: 'company' };
 export default function CompanyDialog({ companyId, onClose, onSaved, admin = false }) {
   const endpoint = admin ? '/api/auth/admin/people/companies' : '/api/auth/employer/companies';
   const dialog = useRef(null);
@@ -79,12 +79,29 @@ export default function CompanyDialog({ companyId, onClose, onSaved, admin = fal
             </label>
             <label>Bidang usaha<input name="industry" value={company.industry} onChange={change} maxLength={120} readOnly={readOnly} disabled={pending} /></label>
             {admin && <label>Domisili profil<input name="location" value={company.location} onChange={change} maxLength={100} disabled={pending} /></label>}
+            <label>Alamat {company.employerType === 'individual' ? 'pemberi kerja' : 'perusahaan'}
+              <textarea name="address" rows={2} maxLength={500} value={company.address ?? ''} onChange={change}
+                autoComplete="street-address" readOnly={readOnly} disabled={pending} />
+            </label>
+            <label>Email {company.employerType === 'individual' ? 'pemberi kerja' : 'perusahaan'}
+              <input name="email" type="email" maxLength={254} value={company.email ?? ''} onChange={change}
+                placeholder="Contoh info@perusahaan.co.id" readOnly={readOnly} disabled={pending} />
+            </label>
             <label>Situs web<input type="url" name="website" value={company.website} onChange={change} placeholder="https://…" maxLength={500} readOnly={readOnly} disabled={pending} /></label>
             <label>Tentang pemberi kerja<textarea name="description" value={company.description} onChange={change} rows={4} maxLength={admin ? 3000 : 2000} readOnly={readOnly} disabled={pending} /></label>
+            <label>Template paragraf pembuka lowongan (opsional)
+              <textarea name="openingTemplate" value={company.openingTemplate ?? ''} onChange={change} rows={4}
+                maxLength={1000} readOnly={readOnly} disabled={pending} aria-describedby="opening-template-help"
+                placeholder="{nama_perusahaan} sedang mencari {judul_posisi} untuk bergabung dengan tim kami di {lokasi_kerja}." />
+            </label>
+            <p id="opening-template-help">
+              Gunakan <code>{'{nama_perusahaan}'}</code>, <code>{'{judul_posisi}'}</code>, atau <code>{'{lokasi_kerja}'}</code> agar teks terisi otomatis pada iklan baru.
+            </p>
             {saved && <p className="success" role="status">Profil pemberi kerja sudah disimpan.</p>}
             {error && <p className="error" role="alert">{error}</p>}
             {!readOnly && <button className="primary" disabled={pending}>{pending ? 'Menyimpan…' : 'Simpan profil'}</button>}
           </form>
+          {!company.id && <p>Simpan profil untuk mulai mengunggah logo.</p>}
           {company.id && !readOnly && !admin && (
             <CompanyLogoUpload endpoint={endpoint + '/' + company.id + '/logo'} logoUrl={company.logoUrl} disabled={pending}
               onSaved={logoUrl => { setCompany(previous => ({ ...previous, logoUrl })); onSaved(); }} />

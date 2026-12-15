@@ -21,7 +21,8 @@ export async function adminOverview() {
       (SELECT count(*)::integer FROM companies) AS companies,
       (SELECT count(*)::integer FROM categories) AS categories,
       (SELECT count(*)::integer FROM subcategories) AS subcategories,
-      (SELECT count(*)::integer FROM skills) AS skills`),
+      (SELECT count(*)::integer FROM skills) AS skills,
+      (SELECT count(*)::integer FROM location_tags) AS "locationTags"`),
     pool.query('SELECT role, count(*)::integer AS count FROM users WHERE archived_at IS NULL GROUP BY role ORDER BY role'),
     recentCompanies()
   ]);

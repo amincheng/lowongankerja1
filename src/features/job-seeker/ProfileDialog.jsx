@@ -1,12 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Plus, Trash2, UserRound, X } from 'lucide-react';
-import { educationLabels, genderLabels, SelectOptions } from '../recruitment/fields.jsx';
+import { genderLabels, SelectOptions } from '../recruitment/fields.jsx';
 import WorkHistory from './WorkHistory.jsx';
 import CandidateCvUpload from '../storage/CandidateCvUpload.jsx';
+import CandidatePhotoUpload from '../storage/CandidatePhotoUpload.jsx';
+import LocationRegion, { emptyRegion } from '../../shared/LocationRegion.jsx';
+import { educationOptions } from '../../shared/candidateEducation.js';
 
 const levels = [
   ['beginner', 'Pemula'], ['intermediate', 'Menengah'], ['advanced', 'Mahir'], ['expert', 'Ahli']
 ];
+const maritalLabels = {
+  single: 'Belum menikah', married: 'Menikah', divorced: 'Cerai hidup', widowed: 'Cerai mati'
+};
+const residenceLabels = {
+  owned: 'Milik sendiri', rented: 'Sewa / Kontrak / Kost', hosted: 'Numpang / Menumpang',
+  employer_provided: 'Rumah dinas / Fasilitas kerja'
+};
 
 async function readJson(response) {
   const data = await response.json().catch(() => null);
@@ -37,6 +47,8 @@ export default function ProfileDialog({ onClose, adminUser, onSaved }) {
       setCatalog(skills);
       setProfile({
         ...data,
+        region: { ...emptyRegion, ...data.region },
+        educationLevel: data.educationLevel ?? (data.education ? Math.min(data.education + 1, 6) : null),
         skills: data.skills.map(skill => ({
           ...skill, years: Math.floor(skill.experienceMonths / 12), months: skill.experienceMonths % 12
         }))
@@ -91,6 +103,11 @@ export default function ProfileDialog({ onClose, adminUser, onSaved }) {
 
   async function save(event) {
     event.preventDefault();
+    const { countryCode, provinceCode, cityCode, districtCode } = profile.region;
+    if (!countryCode || !provinceCode || !cityCode || !districtCode) {
+      setError('Pilih negara, provinsi, kabupaten/kota, dan kecamatan untuk domisili.');
+      return;
+    }
     setSaving(true);
     setError('');
     setStatus('');
@@ -103,7 +120,9 @@ export default function ProfileDialog({ onClose, adminUser, onSaved }) {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...profile, skills, birthday: profile.birthday || null, gender: profile.gender || null,
-          education: Number(profile.education) || null, experienceMonths: profile.experienceMonths == null ||
+          maritalStatus: profile.maritalStatus || null, residenceStatus: profile.residenceStatus || null,
+          heightCm: profile.heightCm ? Number(profile.heightCm) : null, weightKg: profile.weightKg ? Number(profile.weightKg) : null,
+          educationLevel: Number(profile.educationLevel) || null, experienceMonths: profile.experienceMonths == null ||
             profile.experienceMonths === '' ? null : Number(profile.experienceMonths) })
       });
       setStatus((await readJson(response)).message);
@@ -131,9 +150,21 @@ export default function ProfileDialog({ onClose, adminUser, onSaved }) {
             <legend>Data diri</legend>
             <label>Nama lengkap<input name="fullName" autoComplete="name" maxLength={120} value={profile.fullName} onChange={changeField} required /></label>
             <div className="form-columns">
-              <label>Nomor telepon<input name="phone" type="tel" autoComplete="tel" maxLength={40} value={profile.phone} onChange={changeField} /></label>
-              <label>Domisili<input name="location" autoComplete="address-level2" maxLength={100} value={profile.location} onChange={changeField} /></label>
+              <label>Nomor HP<input name="phone" type="tel" autoComplete="tel" maxLength={40} value={profile.phone} onChange={changeField} /></label>
+              <label>Nomor WhatsApp<input name="whatsapp" type="tel" maxLength={35} value={profile.whatsapp ?? ''}
+                placeholder="Contoh 081234567890" onChange={changeField} /></label>
             </div>
+            <fieldset className="profile-fields">
+              <legend>Domisili</legend>
+              {profile.location && !profile.region.districtCode && <p>Domisili tersimpan sebelumnya {profile.location}</p>}
+              <LocationRegion region={profile.region} disabled={saving} districtRequired onChange={region => {
+                setStatus('');
+                setProfile(previous => ({ ...previous, region: { ...previous.region, ...region } }));
+              }} />
+              <label>Status tempat tinggal<select name="residenceStatus" value={profile.residenceStatus ?? ''} onChange={changeField}>
+                <SelectOptions labels={residenceLabels} empty="Pilih (opsional)" />
+              </select></label>
+            </fieldset>
             <label>Judul profesional<input name="headline" maxLength={140} value={profile.headline} onChange={changeField} /></label>
             <label>Ringkasan profil<textarea name="summary" rows={3} maxLength={1500} value={profile.summary} onChange={changeField} /></label>
             <div className="form-columns">
@@ -142,12 +173,25 @@ export default function ProfileDialog({ onClose, adminUser, onSaved }) {
               </select></label>
               <label>Tanggal lahir<input name="birthday" type="date" min="1900-01-01"
                 value={profile.birthday ?? ''} onChange={changeField} /></label>
-              <label>Pendidikan terakhir<select name="education" value={profile.education ?? ''} onChange={changeField}>
-                <SelectOptions labels={educationLabels} empty="Pilih (opsional)" />
+              <label>Status pernikahan<select name="maritalStatus" value={profile.maritalStatus ?? ''} onChange={changeField}>
+                <SelectOptions labels={maritalLabels} empty="Pilih (opsional)" />
+              </select></label>
+              <label>Agama (opsional)<input name="religion" maxLength={80} value={profile.religion ?? ''} onChange={changeField} /></label>
+              <label>Tinggi badan (cm, opsional)<input name="heightCm" type="number" min="0.1" max="300" step="0.1"
+                value={profile.heightCm ?? ''} onChange={changeField} /></label>
+              <label>Berat badan (kg, opsional)<input name="weightKg" type="number" min="0.1" max="700" step="0.1"
+                value={profile.weightKg ?? ''} onChange={changeField} /></label>
+              <label>Pendidikan terakhir<select name="educationLevel" value={profile.educationLevel ?? ''} onChange={changeField}>
+                <option value="">Pilih (opsional)</option>
+                {educationOptions.map(([code, label]) => <option value={code} key={code}>{label}</option>)}
               </select></label>
               <label>Total pengalaman kerja (bulan)<input name="experienceMonths" type="number" min={0} max={960}
                 value={profile.experienceMonths ?? ''} onChange={changeField} /></label>
             </div>
+            <label>Latar belakang pendidikan (opsional)
+              <textarea name="educationBackground" rows={3} maxLength={1000} value={profile.educationBackground ?? ''}
+                placeholder="Contoh: SMK Negeri 2 Bandung, Akuntansi, lulus 2023" onChange={changeField} />
+            </label>
             <label className="recruitment-checkbox"><input name="discoverable" type="checkbox"
               checked={profile.discoverable ?? false} disabled={Boolean(adminUser)} onChange={changeField} /> Tampilkan profil profesional kepada perekrut yang berwenang</label>
             {!adminUser && <p>Jika dipilih, perekrut dapat menemukan nama, domisili, ringkasan, dan skill Anda, lalu mengirim chat.</p>}
@@ -194,7 +238,10 @@ export default function ProfileDialog({ onClose, adminUser, onSaved }) {
         </form>
       )}
       {profile && (profile.hasProfile ? <WorkHistory path={endpoint + '/work-history'} /> : <p>Simpan data diri untuk mulai menambahkan riwayat kerja.</p>)}
-      {profile?.hasProfile && !adminUser && <CandidateCvUpload />}
+      {profile && !adminUser && (profile.hasProfile ? <>
+        <CandidatePhotoUpload />
+        <CandidateCvUpload />
+      </> : <p>Simpan data diri untuk mulai mengunggah foto dan CV.</p>)}
     </dialog>
   );
 }

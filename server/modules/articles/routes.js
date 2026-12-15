@@ -123,5 +123,5 @@ export async function renderArticlePage(req, res) {
     if (!item) res.status(404);
     else title = 'Artikel tentang ' + item.name;
   }
-  await sendPage(res, title + ' | LowonganKerja1');
+  await sendPage(res, title + ' | Lowongan1');
 }

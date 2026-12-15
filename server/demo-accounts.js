@@ -1,11 +1,15 @@
 import { hashPassword } from './modules/auth/routes.js';
 import { pool } from './database/pool.js';
 
+if (process.env.NODE_ENV === 'production') {
+  throw new Error('Seeder akun contoh hanya tersedia di lingkungan pengembangan.');
+}
+
 const demoAccounts = [
-  ['admin@lowongankerja1.com', 'AdminDemo!2026', 'super_admin'],
-  ['pelamar@lowongankerja1.com', 'PelamarDemo!2026', 'job_seeker'],
-  ['rekruter@lowongankerja1.com', 'RekruterDemo!2026', 'employer'],
-  ['support@lowongankerja1.com', 'SupportDemo!2026', 'support']
+  ['admin@lowongan1.com', 'AdminDemo!2026', 'super_admin'],
+  ['pelamar@lowongan1.com', 'PelamarDemo!2026', 'job_seeker'],
+  ['rekruter@lowongan1.com', 'RekruterDemo!2026', 'employer'],
+  ['support@lowongan1.com', 'SupportDemo!2026', 'support']
 ];
 
 try {

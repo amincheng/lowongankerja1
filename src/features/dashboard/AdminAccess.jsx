@@ -84,7 +84,7 @@ function SupportAccess({ onUpdated }) {
       <summary>Tambah akun User Support</summary>
       <form className="application account-form" onSubmit={createAccount}>
         <label>Email User Support<input name="email" type="email" autoComplete="off" maxLength={254} required /></label>
-        <label>Kata sandi awal<input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={256} required /></label>
+        <label>Kata sandi awal<input name="password" type="password" autoComplete="new-password" minLength={6} maxLength={256} required /></label>
         <button className="primary" disabled={creating}>{creating ? 'Membuat akun…' : 'Buat akun support'}</button>
         {createError && <p role="alert">{createError}</p>}
       </form>

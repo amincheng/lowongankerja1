@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Download } from 'lucide-react';
 import { useLocationList } from '../../shared/LocationRegion.jsx';
 
@@ -9,6 +9,39 @@ const size = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
 export default function DatabaseBackup() {
   const read = useLocationList(endpoint, 'backup');
   const backup = read?.items;
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
+
+  async function download(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const password = new FormData(form).get('password');
+    form.reset();
+    setDownloading(true);
+    setDownloadError('');
+    try {
+      const response = await fetch(endpoint + '/download', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password })
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.error ?? 'Cadangan belum dapat diunduh.');
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = backup.name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      setDownloadError(error.message);
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   return <section className="dashboard-panel">
     <h2>Cadangan PostgreSQL</h2>
     <p>Unduh cadangan database yang diverifikasi sebelum pembaruan VPS terakhir.</p>
@@ -18,7 +51,15 @@ export default function DatabaseBackup() {
     {backup && <>
       <p><strong>{backup.name}</strong></p>
       <p>{date.format(new Date(backup.date))} WIB · {size.format(backup.bytes / 1024)} KiB</p>
-      <a className="primary" href={endpoint + '/download'}><Download size={17} aria-hidden="true" /> Unduh cadangan PostgreSQL</a>
+      <form onSubmit={download}>
+        <label>Kata sandi Super Admin
+          <input name="password" type="password" autoComplete="current-password" required maxLength={256} />
+        </label>
+        {downloadError && <p role="alert">{downloadError}</p>}
+        <button className="primary" disabled={downloading}>
+          <Download size={17} aria-hidden="true" /> {downloading ? 'Mengunduh…' : 'Unduh cadangan PostgreSQL'}
+        </button>
+      </form>
     </>}
   </section>;
 }

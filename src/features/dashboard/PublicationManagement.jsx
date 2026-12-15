@@ -92,7 +92,7 @@ export function PublicationManagement({ website = false, premiumOnly = false, ca
   }
 
   return <section className="dashboard-panel">
-    <h2>{premiumOnly ? 'Iklan Premium' : website ? 'Daftar lowongan' : 'Kelola status lowongan'}</h2>
+    <h2>{premiumOnly ? 'Iklan Premium' : website ? 'Daftar lowongan' : 'Kelola lowongan kerja'}</h2>
     <form className="application" onSubmit={event => {
       event.preventDefault();
       setQ(search);

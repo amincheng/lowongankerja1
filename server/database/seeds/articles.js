@@ -2034,6 +2034,373 @@ const articles = [
     category: 'pengembangan-skill',
     title: 'Latihan Mengelompokkan Pesanan Buket Wisuda Berdasarkan Jam Ambil',
     excerpt: 'Coba susun urutan pengerjaan tiga pesanan dengan mempertimbangkan jam pengambilan, kesiapan kartu ucapan, dan waktu pengemasan.'
+  },
+  {
+    code: 'lamaran-kerja-dari-sudut-pandang-hrd',
+    slug: 'cara-menyiapkan-lamaran-kerja-dari-sudut-pandang-hrd',
+    category: 'pencarian-kerja',
+    title: 'Cara Menyiapkan Lamaran Kerja dari Sudut Pandang HRD',
+    excerpt: 'Panduan membaca lowongan, menyusun CV yang relevan, dan menyiapkan contoh pengalaman yang mudah dinilai saat proses rekrutmen.'
+  },
+  {
+    slug: 'dari-petugas-penginapan-ke-penyusun-informasi-tamu',
+    category: 'perencanaan-karier',
+    title: 'Dari Resepsionis Penginapan ke Penulis Panduan Tamu',
+    excerpt: 'Ubah pertanyaan yang sering muncul di meja depan menjadi contoh panduan singkat untuk menunjukkan kemampuan menulis informasi layanan.'
+  },
+  {
+    slug: 'memilih-sesi-bursa-kerja-dengan-jadwal-bertabrakan',
+    category: 'pencarian-kerja',
+    title: 'Memilih Sesi Bursa Kerja Saat Dua Agenda Berlangsung Bersamaan',
+    excerpt: 'Bandingkan kesempatan yang hanya tersedia di lokasi dengan informasi yang bisa diperoleh setelah acara sebelum menyusun rute kunjungan.'
+  },
+  {
+    slug: 'mencantumkan-nama-perusahaan-yang-berubah-di-cv',
+    category: 'cv-portofolio',
+    title: 'Menulis Pengalaman Kerja di CV Saat Perusahaan Berganti Nama',
+    excerpt: 'Hubungkan nama lama dan nama baru dengan periode kerja yang tepat agar perekrut dapat mencocokkan CV dengan dokumen pengalaman.'
+  },
+  {
+    slug: 'menjawab-pertanyaan-apa-yang-ingin-dipelajari-dalam-sebulan',
+    category: 'wawancara-seleksi',
+    title: 'Menjawab Pertanyaan tentang Hal yang Ingin Dipelajari pada Bulan Pertama',
+    excerpt: 'Pilih satu tugas inti dari lowongan dan jelaskan bagaimana Anda akan belajar, mencoba, serta meminta pemeriksaan hasil.'
+  },
+  {
+    slug: 'giliran-pertama-di-meja-peminjaman-alat-musik',
+    category: 'awal-karier',
+    title: 'Menjaga Meja Peminjaman Alat Musik di Studio Latihan',
+    excerpt: 'Pelajari cara membedakan alat milik studio dan milik penyewa serta mencatat perpindahan perlengkapan antarruang.'
+  },
+  {
+    slug: 'latihan-menghitung-kebutuhan-kertas-untuk-brosur',
+    category: 'pengembangan-skill',
+    title: 'Latihan Menghitung Kebutuhan Kertas dari Susunan Brosur',
+    excerpt: 'Gunakan pesanan rekaan untuk membedakan jumlah brosur, lembar cetak, dan sisa ruang ketika beberapa desain dicetak bersama.'
+  },
+  {
+    slug: 'menyesuaikan-rutinitas-saat-rekan-semeja-sering-rapat-daring',
+    category: 'kehidupan-kerja',
+    title: 'Berbagi Ruang Kerja di Rumah Saat Jadwal Rapat Bertabrakan',
+    excerpt: 'Susun cara berbagi meja, ruangan, dan waktu persiapan ketika dua orang di rumah perlu mengikuti panggilan penting secara bersamaan.'
+  },
+  {
+    slug: 'menanyakan-fasilitas-parkir-karyawan',
+    category: 'kompensasi-benefit',
+    title: 'Memeriksa Fasilitas Parkir Karyawan Sebelum Membawa Kendaraan',
+    excerpt: 'Cari tahu cara memperoleh akses, lokasi parkir yang tersedia, dan pilihan ketika Anda masuk sebelum gedung utama dibuka.'
+  },
+  {
+    slug: 'membahas-perubahan-kesepakatan-kerja-berpasangan',
+    category: 'hubungan-kerja',
+    title: 'Menyepakati Ulang Pembagian Tugas Saat Rekan Kerja Berganti',
+    excerpt: 'Gunakan contoh pekerjaan harian untuk membicarakan kebiasaan lama, mengisi tugas yang belum terpegang, dan menentukan waktu serah terima.'
+  },
+  {
+    slug: 'menilai-tes-mengurutkan-pesanan-untuk-staf-dapur',
+    category: 'rekrutmen',
+    title: 'Merancang Tes Urutan Pesanan untuk Calon Pencatat Pesanan Dapur',
+    excerpt: 'Gunakan kartu pesanan rekaan untuk melihat cara kandidat membaca waktu, menandai perubahan, dan meneruskan urutan kepada tim.'
+  },
+  {
+    slug: 'menulis-profil-tim-kecil-di-halaman-karier',
+    category: 'employer-branding',
+    title: 'Menulis Profil Tim Kecil yang Membantu Pelamar Membayangkan Perannya',
+    excerpt: 'Pakai satu contoh pekerjaan bersama untuk menjelaskan dengan siapa pegawai baru akan bekerja dan kapan ia perlu meminta bantuan.'
+  },
+  {
+    slug: 'mengatur-pengiriman-paket-orientasi-ke-cabang',
+    category: 'operasional-hr',
+    title: 'Menyiapkan Paket Orientasi Karyawan untuk Beberapa Cabang',
+    excerpt: 'Cocokkan isi paket umum dan materi khusus lokasi, lalu telusuri penerimaan sampai setiap peserta mendapat perlengkapan yang sesuai.'
+  },
+  {
+    slug: 'menilai-latihan-membuat-ringkasan-untuk-dua-pembaca',
+    category: 'kinerja-talent',
+    title: 'Menilai Kemampuan Staf Menulis Ringkasan untuk Dua Pembaca',
+    excerpt: 'Gunakan catatan kejadian yang sama untuk menilai cara staf memilih informasi bagi petugas lapangan dan pimpinan cabang.'
+  },
+  {
+    slug: 'menentukan-kapan-anggota-tim-boleh-menghentikan-rapat',
+    category: 'kepemimpinan-budaya',
+    title: 'Kapan Anggota Tim Perlu Meminta Jeda dalam Rapat?',
+    excerpt: 'Kenali tanda bahwa peserta memakai asumsi berbeda dan gunakan pertanyaan singkat untuk memastikan keputusan dibuat dari informasi yang sama.'
+  },
+  {
+    slug: 'menguji-paginasi-daftar-lowongan',
+    category: 'teknologi-hr',
+    title: 'Menguji Urutan Lowongan di Batas Dua Halaman Pencarian',
+    excerpt: 'Buat iklan uji dengan waktu terbit yang sama untuk menemukan hasil yang terlewat atau muncul dua kali ketika pengguna berpindah halaman.'
+  },
+  {
+    slug: 'mengenali-peran-ganda-dalam-lowongan-siaran-belanja',
+    category: 'tren-dunia-kerja',
+    title: 'Membaca Pembagian Kerja Host dan Operator dalam Lowongan Siaran Belanja',
+    excerpt: 'Telusuri tugas sebelum, selama, dan sesudah siaran untuk mengetahui apakah satu posisi juga mencakup pengelolaan produk di layar.'
+  },
+  {
+    slug: 'menanyakan-kelayakan-melamar-sebelum-ijazah-terbit',
+    category: 'pencarian-kerja',
+    title: 'Melamar Kerja Saat Sudah Lulus tetapi Ijazah Belum Terbit',
+    excerpt: 'Sampaikan status kelulusan dan tanyakan dokumen sementara yang bisa diterima pada setiap tahap seleksi.'
+  },
+  {
+    slug: 'menyusun-portofolio-penata-hidangan',
+    category: 'cv-portofolio',
+    title: 'Membuat Portofolio Penataan Hidangan dengan Satu Menu Sederhana',
+    excerpt: 'Tunjukkan cara mengatur porsi, memilih wadah, dan mengulang susunan pada beberapa piring lewat satu proyek latihan di rumah.'
+  },
+  {
+    slug: 'menjawab-simulasi-menerima-dua-instruksi-berurutan',
+    category: 'wawancara-seleksi',
+    title: 'Menjawab Tes Instruksi Lisan yang Berubah di Tengah Pengerjaan',
+    excerpt: 'Coba latihan menata berkas dengan satu perubahan aturan dan pelajari cara memeriksa bagian yang sudah terlanjur dikerjakan.'
+  },
+  {
+    slug: 'membaca-daftar-permintaan-lagu-di-acara',
+    category: 'awal-karier',
+    title: 'Menangani Permintaan Lagu Saat Menjadi Asisten Acara',
+    excerpt: 'Susun catatan yang membedakan permintaan tamu, pilihan yang sudah disetujui, dan lagu yang terikat pada urutan acara.'
+  },
+  {
+    slug: 'dari-petugas-tiket-ke-pengelola-keanggotaan-museum',
+    category: 'perencanaan-karier',
+    title: 'Dari Petugas Tiket ke Pengelola Keanggotaan Museum',
+    excerpt: 'Gunakan pengalaman melayani pengunjung untuk berlatih menjelaskan manfaat keanggotaan dan merancang kegiatan yang membuat anggota ingin kembali.'
+  },
+  {
+    slug: 'meminta-waktu-menjawab-tawaran-kerja',
+    category: 'pencarian-kerja',
+    title: 'Cara Meminta Tambahan Waktu untuk Menjawab Tawaran Kerja',
+    excerpt: 'Sampaikan permintaan sebelum tenggat, usulkan tanggal jawaban yang jelas, dan siapkan keputusan bila jadwal perusahaan tidak bisa berubah.'
+  },
+  {
+    slug: 'menulis-pengalaman-kerja-musiman-berulang-di-cv',
+    category: 'cv-portofolio',
+    title: 'Menulis Pengalaman Kerja Musiman yang Berulang Setiap Tahun di CV',
+    excerpt: 'Gabungkan beberapa musim kerja pada pemberi kerja yang sama sambil memperlihatkan jeda dan perubahan tanggung jawab antarmusim.'
+  },
+  {
+    slug: 'meluruskan-informasi-saat-pewawancara-keliru-membaca-cv',
+    category: 'wawancara-seleksi',
+    title: 'Cara Meluruskan Informasi Saat Pewawancara Keliru Membaca CV',
+    excerpt: 'Koreksi lama pengalaman, jabatan, atau cakupan tugas dengan kalimat singkat agar percakapan kembali ke kemampuan yang ingin dinilai.'
+  },
+  {
+    slug: 'giliran-pertama-di-meja-pengambilan-foto-studio',
+    category: 'awal-karier',
+    title: 'Hari Pertama Menyerahkan Hasil Cetak di Studio Foto',
+    excerpt: 'Cocokkan nomor pesanan, ukuran cetak, dan jumlah salinan ketika satu pelanggan mengambil beberapa paket foto sekaligus.'
+  },
+  {
+    slug: 'latihan-membaca-kode-lokasi-kursi-pertunjukan',
+    category: 'pengembangan-skill',
+    title: 'Latihan Membaca Nomor Kursi Ganjil dan Genap di Gedung Pertunjukan',
+    excerpt: 'Buat denah dua blok kursi dan coba arahkan penonton dari pintu masuk yang berbeda tanpa tertukar sisi.'
+  },
+  {
+    slug: 'memilih-cara-mencatat-ide-saat-dalam-perjalanan',
+    category: 'kehidupan-kerja',
+    title: 'Mengelola Catatan Kerja yang Tersebar di Buku, Ponsel, dan Pesan Pribadi',
+    excerpt: 'Pilih satu daftar tindakan dan latih cara memindahkan catatan lepas tanpa mengubah setiap gagasan menjadi tugas baru.'
+  },
+  {
+    slug: 'memeriksa-fasilitas-tempat-tinggal-karyawan',
+    category: 'kompensasi-benefit',
+    title: 'Hal yang Perlu Ditanyakan tentang Mess Karyawan Sebelum Pindah',
+    excerpt: 'Pastikan ketersediaan kamar, perlengkapan yang harus dibawa, dan cara mencapai tempat kerja sebelum mengatur keberangkatan.'
+  },
+  {
+    slug: 'meminta-rekan-mengembalikan-barang-pribadi-di-kantor',
+    category: 'hubungan-kerja',
+    title: 'Cara Membicarakan Peminjaman Barang Pribadi di Tempat Kerja',
+    excerpt: 'Sampaikan kebutuhan Anda saat barang yang sering dipinjam sulit ditemukan dan sepakati pilihan perlengkapan bersama untuk tim.'
+  },
+  {
+    slug: 'meninjau-tugas-rumah-seleksi-sebelum-dikirim',
+    category: 'rekrutmen',
+    title: 'Menguji Beban Tugas Rumah Seleksi Sebelum Dikirim kepada Kandidat',
+    excerpt: 'Coba kerjakan tugas dengan bahan yang benar-benar diterima pelamar dan ukur waktu membaca, mengolah data, serta menyiapkan berkas akhir.'
+  },
+  {
+    slug: 'menjelaskan-proses-melamar-ulang-di-halaman-karier',
+    category: 'employer-branding',
+    title: 'Kapan Kandidat Boleh Melamar Lagi? Panduan untuk Penulis Halaman Karier',
+    excerpt: 'Bantu mantan peserta seleksi mengetahui kapan mereka bisa mencoba lagi, berkas apa yang perlu diperbarui, dan cara memilih pembukaan yang tepat.'
+  },
+  {
+    slug: 'menyusun-kamus-singkatan-kantor-untuk-pegawai-baru',
+    category: 'operasional-hr',
+    title: 'Menyusun Kamus Singkatan Kantor untuk Minggu Pertama Karyawan',
+    excerpt: 'Pilih istilah yang dibutuhkan pegawai saat menjalankan tugas pertama dan berikan contoh pemakaian yang menjelaskan tindakan berikutnya.'
+  },
+  {
+    slug: 'menilai-ketepatan-perkiraan-stok-oleh-staf-toko',
+    category: 'kinerja-talent',
+    title: 'Melatih Staf Toko Memperkirakan Kebutuhan Isi Ulang Rak',
+    excerpt: 'Bandingkan perkiraan awal dengan barang yang benar-benar diambil pembeli dan bahas pengaruh stok kosong terhadap penilaian.'
+  },
+  {
+    slug: 'mengajak-anggota-tim-memimpin-rapat-bergiliran',
+    category: 'kepemimpinan-budaya',
+    title: 'Melatih Anggota Tim Memimpin Rapat Singkat Secara Bergiliran',
+    excerpt: 'Tentukan bagian rapat yang boleh diputuskan pemimpin sesi dan latih cara mengembalikan pembahasan ketika percakapan melebar.'
+  },
+  {
+    slug: 'menguji-hitung-mundur-batas-lamaran',
+    category: 'teknologi-hr',
+    title: 'Menguji Batas Pendaftaran Saat Pelamar Masih Mengisi Formulir',
+    excerpt: 'Periksa pengalaman pelamar yang membuka formulir sebelum tenggat dan mencoba mengirim setelah lowongan ditutup.'
+  },
+  {
+    slug: 'membaca-lowongan-untuk-layanan-ambil-di-toko',
+    category: 'tren-dunia-kerja',
+    title: 'Bagaimana Pesanan Ambil di Toko Mengubah Tugas Pramuniaga?',
+    excerpt: 'Telusuri perjalanan pesanan daring yang diambil di gerai dan kenali tugas yang mungkin muncul dalam lowongan pramuniaga.'
+  },
+  {
+    slug: 'menyampaikan-perubahan-nomor-kontak-setelah-melamar',
+    category: 'pencarian-kerja',
+    title: 'Mengganti Nomor Kontak Setelah Mengirim Lamaran Kerja',
+    excerpt: 'Telusuri lamaran yang masih aktif, perbarui profil, dan kirim pemberitahuan terarah agar undangan seleksi berikutnya sampai kepada Anda.'
+  },
+  {
+    slug: 'menulis-pengalaman-moderator-komunitas-daring-di-cv',
+    category: 'cv-portofolio',
+    title: 'Contoh Uraian Tugas Moderator Forum Daring untuk CV',
+    excerpt: 'Pilih contoh pengelolaan diskusi, penyusunan panduan, dan koordinasi dengan moderator lain untuk melamar posisi layanan atau pengelola komunitas.'
+  },
+  {
+    slug: 'menjawab-simulasi-menjelaskan-produk-tanpa-istilah-teknis',
+    category: 'wawancara-seleksi',
+    title: 'Menjelaskan Produk tanpa Istilah Teknis Saat Wawancara Penjualan',
+    excerpt: 'Latih cara mengubah spesifikasi koper menjadi penjelasan yang sesuai dengan rencana perjalanan pelanggan.'
+  },
+  {
+    slug: 'latihan-membuat-daftar-isi-berkas-proyek',
+    category: 'pengembangan-skill',
+    title: 'Membuat Daftar Isi Berkas Proyek yang Bisa Dipakai Rekan Baru',
+    excerpt: 'Susun petunjuk pencarian berdasarkan pertanyaan pengguna dan uji apakah orang lain dapat menemukan dokumen yang tepat tanpa bantuan.'
+  },
+  {
+    slug: 'dari-pemandu-museum-ke-perancang-kegiatan-sekolah',
+    category: 'perencanaan-karier',
+    title: 'Dari Pemandu Museum ke Perancang Kegiatan untuk Rombongan Sekolah',
+    excerpt: 'Ubah satu penjelasan koleksi menjadi kegiatan pengamatan yang bisa dijalankan guru bersama murid dalam waktu singkat.'
+  },
+  {
+    slug: 'membaca-syarat-pengalaman-kerja-yang-tumpang-tindih',
+    category: 'pencarian-kerja',
+    title: 'Menghitung Pengalaman Kerja Saat Dua Pekerjaan Berjalan Bersamaan',
+    excerpt: 'Gunakan garis waktu untuk membedakan lama bekerja, durasi tiap penugasan, dan pengalaman yang relevan dengan persyaratan lowongan.'
+  },
+  {
+    slug: 'menampilkan-karya-yang-tidak-menang-lomba-di-portofolio',
+    category: 'cv-portofolio',
+    title: 'Memasukkan Karya Lomba yang Belum Menang ke Portofolio',
+    excerpt: 'Pilih bagian karya yang menunjukkan keterampilan untuk posisi incaran dan jelaskan hasil seleksi secara wajar.'
+  },
+  {
+    slug: 'wawancara-ketika-pengalaman-melebihi-syarat-posisi',
+    category: 'wawancara-seleksi',
+    title: 'Menjawab Kekhawatiran Perekrut Saat Pengalaman Anda Melebihi Syarat Posisi',
+    excerpt: 'Jelaskan alasan memilih lingkup kerja yang lebih sempit dan tunjukkan bahwa Anda memahami tugas hariannya.'
+  },
+  {
+    slug: 'menjaga-meja-penukaran-kupon-bazar',
+    category: 'awal-karier',
+    title: 'Giliran Pertama Menjaga Meja Penukaran Kupon Bazar',
+    excerpt: 'Ikuti satu transaksi dari pemeriksaan kupon sampai penyerahan barang dan pelajari cara mencocokkan stok pada akhir acara.'
+  },
+  {
+    slug: 'latihan-membaca-lembar-panggilan-produksi-video',
+    category: 'pengembangan-skill',
+    title: 'Belajar Membaca Jadwal Kehadiran Kru Produksi Video',
+    excerpt: 'Bedakan jam berkumpul, waktu persiapan, dan awal pengambilan gambar dengan latihan membaca jadwal satu hari produksi.'
+  },
+  {
+    slug: 'mengatur-batas-saat-sering-diminta-memeriksa-pekerjaan-rekan',
+    category: 'kehidupan-kerja',
+    title: 'Saat Semua Rekan Meminta Anda Memeriksa Pekerjaan Mereka',
+    excerpt: 'Atur waktu pemeriksaan, sepakati bagian yang perlu dibaca, dan bantu rekan memeriksa sendiri kesalahan yang berulang.'
+  },
+  {
+    slug: 'menanyakan-tunjangan-komunikasi-untuk-kerja-lapangan',
+    category: 'kompensasi-benefit',
+    title: 'Pertanyaan tentang Tunjangan Komunikasi untuk Pekerjaan Lapangan',
+    excerpt: 'Cocokkan kebutuhan telepon dan data dengan fasilitas perusahaan, terutama ketika pekerjaan dimulai di tengah periode pemakaian.'
+  },
+  {
+    slug: 'menyepakati-urutan-memakai-alat-bersama',
+    category: 'hubungan-kerja',
+    title: 'Menyelesaikan Benturan Jadwal Pemakaian Alat Bersama',
+    excerpt: 'Gunakan contoh satu mesin penjilid untuk membahas giliran, pekerjaan mendesak, dan waktu pengembalian alat kepada rekan.'
+  },
+  {
+    slug: 'menyeleksi-sampel-kerja-tanpa-nama-kandidat',
+    category: 'rekrutmen',
+    title: 'Menyiapkan Penilaian Sampel Kerja dengan Nama Kandidat Disembunyikan',
+    excerpt: 'Pisahkan identitas dari lembar penilaian dan uji apakah penilai masih memiliki konteks yang diperlukan untuk memahami kontribusi pelamar.'
+  },
+  {
+    slug: 'menjelaskan-alasan-posisi-dibuka-di-iklan-kerja',
+    category: 'employer-branding',
+    title: 'Menjelaskan Alasan Posisi Dibuka dalam Iklan Kerja',
+    excerpt: 'Beri pelamar konteks tentang kebutuhan tim dan pekerjaan awal tanpa mengungkap urusan pribadi karyawan sebelumnya.'
+  },
+  {
+    slug: 'menyusun-sesi-susulan-orientasi-yang-terlewat',
+    category: 'operasional-hr',
+    title: 'Menyiapkan Orientasi Susulan bagi Karyawan yang Melewatkan Satu Sesi',
+    excerpt: 'Petakan kegiatan yang terlewat, pilih pengganti yang sesuai, dan pastikan peserta bisa mengikuti agenda berikutnya.'
+  },
+  {
+    slug: 'menilai-kemampuan-mengajari-pelanggan-menggunakan-produk',
+    category: 'kinerja-talent',
+    title: 'Mengukur Kejelasan Demonstrasi Produk lewat Percobaan Pelanggan',
+    excerpt: 'Amati langkah yang bisa diulangi pelanggan setelah demonstrasi untuk membantu staf memperbaiki penjelasan berikutnya.'
+  },
+  {
+    slug: 'membagi-kesempatan-mewakili-tim-di-pertemuan-klien',
+    category: 'kepemimpinan-budaya',
+    title: 'Memberi Anggota Tim Kesempatan Pertama Bertemu Klien',
+    excerpt: 'Siapkan satu bagian pertemuan yang bisa dipimpin rekan baru dan sepakati kapan pendamping perlu ikut menjawab.'
+  },
+  {
+    slug: 'menguji-draf-lowongan-yang-diedit-dua-perekrut',
+    category: 'teknologi-hr',
+    title: 'Menguji Draf Lowongan Saat Dua Perekrut Mengedit Bersamaan',
+    excerpt: 'Coba dua urutan penyimpanan untuk melihat apakah perubahan rekan terlihat dan bagaimana pengguna memulihkan tulisan yang belum masuk ke draf.'
+  },
+  {
+    slug: 'membaca-lowongan-admin-dengan-balasan-otomatis',
+    category: 'tren-dunia-kerja',
+    title: 'Apa Tugas Admin Toko Ketika Pesan Awal Dijawab Otomatis?',
+    excerpt: 'Telusuri percakapan yang beralih dari balasan otomatis ke petugas untuk mengenali keterampilan yang perlu disiapkan pelamar.'
+  },
+  {
+    slug: 'membaca-lowongan-dengan-masa-pelatihan-di-kota-lain',
+    category: 'pencarian-kerja',
+    title: 'Melamar Pekerjaan dengan Pelatihan Awal di Kota Lain',
+    excerpt: 'Pisahkan jadwal pelatihan dari penempatan akhir dan pastikan bagaimana perjalanan antarkota akan diatur sebelum menyatakan siap.'
+  },
+  {
+    slug: 'menulis-keterampilan-membaca-gambar-kerja-di-cv',
+    category: 'cv-portofolio',
+    title: 'Menunjukkan Kemampuan Membaca Gambar Kerja di CV Lulusan SMK',
+    excerpt: 'Pilih satu gambar latihan untuk menjelaskan ukuran yang Anda baca, pemeriksaan yang dilakukan, dan bagian yang masih memerlukan arahan.'
+  },
+  {
+    slug: 'menjawab-pertanyaan-kapan-perlu-mengubah-pendapat',
+    category: 'wawancara-seleksi',
+    title: 'Menceritakan Saat Anda Berubah Pikiran Karena Masukan Rekan',
+    excerpt: 'Pilih kejadian ketika informasi baru mengubah keputusan kerja dan tunjukkan cara Anda menguji saran sebelum menerapkannya.'
+  },
+  {
+    slug: 'menerima-barang-konsinyasi-di-toko-kerajinan',
+    category: 'awal-karier',
+    title: 'Pertama Kali Menerima Barang Titipan Jual di Toko Kerajinan',
+    excerpt: 'Pelajari cara memisahkan barang dari dua perajin, mencatat jumlah yang diterima, dan melacak barang yang kembali kepada pemiliknya.'
   }
 ];
 
@@ -2052,15 +2419,15 @@ export async function seedArticles(client) {
     await client.query('BEGIN');
     await client.query(
       `INSERT INTO articles (code, category_code)
-       SELECT slug, category FROM jsonb_to_recordset($1::jsonb) AS catalog(slug text, category text)
+       SELECT COALESCE(code, slug), category FROM jsonb_to_recordset($1::jsonb) AS catalog(code text, slug text, category text)
        ON CONFLICT (code) DO NOTHING`,
       [catalog]
     );
     await client.query(
       `INSERT INTO article_translations (article_id, locale, slug, title, excerpt, body, published_at)
        SELECT articles.id, 'id', catalog.slug, catalog.title, catalog.excerpt, catalog.body, now()
-       FROM jsonb_to_recordset($1::jsonb) AS catalog(slug text, title text, excerpt text, body jsonb)
-       JOIN articles ON articles.code = catalog.slug
+       FROM jsonb_to_recordset($1::jsonb) AS catalog(code text, slug text, title text, excerpt text, body jsonb)
+       JOIN articles ON articles.code = COALESCE(catalog.code, catalog.slug)
        ON CONFLICT (article_id, locale) DO NOTHING`,
       [catalog]
     );

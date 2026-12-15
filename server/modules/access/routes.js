@@ -20,8 +20,8 @@ access.post('/support', async (req, res) => {
   const { email, password } = req.body ?? {};
   if (typeof email !== 'string' || email.length > 254 || email.includes('\0') ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
-      typeof password !== 'string' || password.length < 12 || password.length > 256) {
-    return res.status(400).json({ error: 'Gunakan email yang valid dan kata sandi minimal 12 karakter.' });
+      typeof password !== 'string' || password.length < 6 || password.length > 256) {
+    return res.status(400).json({ error: 'Gunakan email yang valid dan kata sandi minimal 6 karakter.' });
   }
 
   const { rows: [user] } = await pool.query(
@@ -105,7 +105,7 @@ access.get('/users', async (req, res) => {
     return res.status(400).json({ error: 'Filter akun tidak valid.' });
   }
   const { rows } = await pool.query(
-    `SELECT id, email, role, active, activation_pending AS "activationPending", id = $4 AS "isSelf",
+    `SELECT id, email, role, active, activation_pending AS "activationPending", email_activation_hash IS NOT NULL AS "emailPending", id = $4 AS "isSelf",
        chat_suspended_at IS NULL AS "chatEnabled" FROM users
      WHERE archived_at IS NULL AND strpos(email, lower($1)) > 0 AND ($2 = '' OR role = $2) AND ($3::integer IS NULL OR id < $3)
      ORDER BY id DESC LIMIT 26`,
@@ -134,7 +134,7 @@ access.put('/users/:userId/status', async (req, res) => {
       return res.status(403).json({ error: 'Akses Super Admin tidak aktif.' });
     }
     const { rows: [user] } = await client.query(
-      'UPDATE users SET active = $2, activation_pending = false WHERE id = $1 AND archived_at IS NULL RETURNING id, active', [userId, active]
+      'UPDATE users SET active = $2, activation_pending = false WHERE id = $1 AND archived_at IS NULL AND email_activation_hash IS NULL RETURNING id, active', [userId, active]
     );
     if (!user) {
       await client.query('ROLLBACK');
