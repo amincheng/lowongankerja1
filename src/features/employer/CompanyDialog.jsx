@@ -6,6 +6,8 @@ import CompanyLocations from './CompanyLocations.jsx';
 import { canUseCompany, membershipLabels } from '../../shared/permissions.jsx';
 import EmployerTypeField from './EmployerTypeField.jsx';
 import CompanyLogoUpload from './CompanyLogoUpload.jsx';
+import LocationRegion, { emptyRegion, ForeignRegionFields } from '../../shared/LocationRegion.jsx';
+import { domicileCountries } from '../../../server/country-codes.js';
 
 const emptyCompany = { name: '', industry: '', location: '', address: '', email: '', website: '', description: '', openingTemplate: '', employerType: 'company' };
 export default function CompanyDialog({ companyId, onClose, onSaved, admin = false }) {
@@ -38,6 +40,14 @@ export default function CompanyDialog({ companyId, onClose, onSaved, admin = fal
     setCompany(previous => ({ ...previous, [name]: value }));
   }
 
+  function changeRegion(change) {
+    setSaved(false);
+    setCompany(previous => ({
+      ...previous,
+      profileRegion: Object.hasOwn(change, 'countryCode') ? change : { ...(previous.profileRegion ?? emptyRegion), ...change }
+    }));
+  }
+
   async function save(event) {
     event.preventDefault();
     setPending(true);
@@ -48,7 +58,7 @@ export default function CompanyDialog({ companyId, onClose, onSaved, admin = fal
       const data = await requestJson(creating ? endpoint : endpoint + '/' + company.id, {
         method: creating ? 'POST' : 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(company)
+        body: JSON.stringify({ ...company, profileRegion })
       });
       setCompany(data.company);
       if (creating) setMembers(data.members);
@@ -77,6 +87,8 @@ export default function CompanyDialog({ companyId, onClose, onSaved, admin = fal
   }
 
   const readOnly = !admin && company?.id && !canUseCompany(company, 'edit_company');
+  const profileRegion = company?.profileRegion ?? emptyRegion;
+  const domestic = profileRegion.countryCode === 'ID';
 
   return (
     <dialog ref={dialog} onClose={onClose} aria-labelledby="company-title">
@@ -93,7 +105,14 @@ export default function CompanyDialog({ companyId, onClose, onSaved, admin = fal
               <input name="name" value={company.name} onChange={change} maxLength={120} required readOnly={readOnly} disabled={pending} />
             </label>
             <label>Bidang usaha<input name="industry" value={company.industry} onChange={change} maxLength={120} readOnly={readOnly} disabled={pending} /></label>
-            {admin && <label>Domisili profil<input name="location" value={company.location} onChange={change} maxLength={100} disabled={pending} /></label>}
+            <fieldset className="profile-fields" disabled={Boolean(readOnly) || pending}>
+              <legend>Domisili pemberi kerja</legend>
+              <LocationRegion region={profileRegion} onChange={changeRegion} countryOptions={domicileCountries}
+                showRegions={domestic} districtRequired />
+              {profileRegion.countryCode && !domestic &&
+                <ForeignRegionFields region={profileRegion} onChange={changeRegion} required />}
+              {!company.profileRegion && company.location && <small>Lokasi tersimpan sebelumnya {company.location}</small>}
+            </fieldset>
             <label>Alamat {company.employerType === 'individual' ? 'pemberi kerja' : 'perusahaan'}
               <textarea name="address" rows={2} maxLength={500} value={company.address ?? ''} onChange={change}
                 autoComplete="street-address" readOnly={readOnly} disabled={pending} />

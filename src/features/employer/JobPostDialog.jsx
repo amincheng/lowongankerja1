@@ -9,6 +9,7 @@ import { useLocationList } from '../../shared/LocationRegion.jsx';
 import { creditLabel, employerPackagesPath } from '../job-packages/EmployerCredits.jsx';
 import JobContentEditor, { jobEditorValues } from '../jobs/JobContentEditor.jsx';
 import JobScheduleFields, { wibDisplay } from '../jobs/JobScheduleFields.jsx';
+import { jobOpeningTemplates } from './job-opening-templates.js';
 
 export default function JobPostDialog({ categories, initialCompanyId, onClose, onPublished, returnToDashboard, onManageCompany }) {
   const dialog = useRef(null);
@@ -22,7 +23,7 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
   const [published, setPublished] = useState(null);
   const [companies, setCompanies] = useState(null);
   const [companyId, setCompanyId] = useState('');
-  const [openingDrafts, setOpeningDrafts] = useState({});
+  const [openingByCompany, setOpeningByCompany] = useState({});
   const [locations, setLocations] = useState(null);
   const [locationError, setLocationError] = useState('');
   const [skillIds, setSkillIds] = useState([]);
@@ -36,7 +37,10 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
     (!packageChoice && options.some(item => item.key === 'default') ? 'default' : '');
   const subcategories = categories.find(item => item.name === category)?.subcategories ?? [];
   const company = companies?.find(item => String(item.id) === companyId);
-  const template = company?.openingTemplate ?? '';
+  const companyTemplate = company?.openingTemplate ?? '';
+  const openingChoice = openingByCompany[companyId] ?? { template: companyTemplate ? 'company' : '', draft: null };
+  const template = openingChoice.template === 'company' ? companyTemplate :
+    jobOpeningTemplates.find(([key]) => key === openingChoice.template)?.[2] ?? '';
   const openingValues = {
     nama_perusahaan: company?.name,
     judul_posisi: title.trim(),
@@ -44,8 +48,11 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
   };
   const renderOpening = text => text.replace(/\{(nama_perusahaan|judul_posisi|lokasi_kerja)\}/g,
     (placeholder, field) => openingValues[field] || placeholder);
-  const openingDraft = openingDrafts[companyId];
-  const opening = openingDraft ?? renderOpening(template);
+  const opening = openingChoice.draft ?? renderOpening(template);
+
+  function updateOpening(change) {
+    setOpeningByCompany(previous => ({ ...previous, [companyId]: { ...openingChoice, ...change } }));
+  }
 
   useEffect(() => {
     dialog.current.showModal();
@@ -72,15 +79,17 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
     const controller = new AbortController();
     requestJson('/api/auth/employer/companies/' + companyId + '/locations', { signal: controller.signal })
       .then(data => {
+        const profileRegion = companies?.find(item => String(item.id) === companyId)?.profileRegion;
         const prefilled = prefillJobLocations(data.locations);
-        setLocations((prefilled.length ? prefilled : [emptyWorkLocation])
+        const fallback = profileRegion?.countryCode === 'ID' ? { ...emptyWorkLocation, ...profileRegion } : emptyWorkLocation;
+        setLocations((prefilled.length ? prefilled : [fallback])
           .map(location => ({ ...location, key: ++locationKeys.current })));
       })
       .catch(error => {
         if (!controller.signal.aborted) setLocationError(error.message);
       });
     return () => controller.abort();
-  }, [companyId]);
+  }, [companyId, companies]);
 
   function addLocation() {
     const location = { ...emptyWorkLocation, key: ++locationKeys.current };
@@ -100,7 +109,11 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
       return;
     }
     const fields = Object.fromEntries(new FormData(event.currentTarget));
-    const openingLines = renderOpening(openingDraft ?? template).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    const openingLines = renderOpening(openingChoice.draft ?? template).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    if (openingLines.some(line => /\{(?:nama_perusahaan|judul_posisi|lokasi_kerja)\}/.test(line))) {
+      setError('Lengkapi isian otomatis di paragraf pembuka atau sesuaikan teksnya sebelum menerbitkan.');
+      return;
+    }
     if (openingLines.join('\n').length > 1000) {
       setError('Paragraf pembuka maksimal 1.000 karakter setelah isian otomatis.');
       return;
@@ -218,17 +231,23 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
             </label>
           </div>
           <label>Kisaran gaji<input name="salary" placeholder="Rp5–8 juta per bulan" maxLength={80} required /></label>
+          <label>Template paragraf pembuka
+            <select value={openingChoice.template} disabled={pending || !company}
+              onChange={event => updateOpening({ template: event.target.value, draft: null })}>
+              <option value="">Tulis sendiri</option>
+              {companyTemplate && <option value="company">Template profil perusahaan</option>}
+              {jobOpeningTemplates.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          </label>
+          <small>Pilihan template mengisi ulang paragraf pembuka. Anda bisa menyesuaikan teksnya sebelum tayang.</small>
           <label>Paragraf pembuka (opsional)
             <textarea rows={4} maxLength={1000} value={opening} disabled={pending || !company}
-              onChange={event => {
-                const { value } = event.target;
-                setOpeningDrafts(previous => ({ ...previous, [companyId]: value }));
-              }} />
+              onChange={event => updateOpening({ draft: event.target.value })} />
           </label>
-          {template && openingDraft != null &&
+          {template && openingChoice.draft != null &&
             <div className="account-actions">
               <button className="secondary" type="button" disabled={pending}
-                onClick={() => setOpeningDrafts(previous => ({ ...previous, [companyId]: null }))}>Pakai ulang template</button>
+                onClick={() => updateOpening({ draft: null })}>Pakai ulang template</button>
             </div>}
           <JobContentEditor label="Persyaratan" name="requirementsBlocks" limit={2000} required disabled={pending} />
           <JobContentEditor label="Deskripsi pekerjaan" name="descriptionBlocks" limit={3000} disabled={pending} />

@@ -46,6 +46,7 @@ async function findDomicile({ key, countryCode, countryName, provinceName, cityN
 export async function saveAd(req, res) {
   const ad = adInput(req.body);
   if (!ad) return res.status(400).json({ error: 'Periksa data iklan dan format kontak. Cantumkan kontak di bagian Kontak dan privasi.' });
+  if (ad.error) return res.status(400).json({ error: ad.error });
   const { displayName, headline, summary, category, subcategoryId, details, phone, publish } = ad;
   if (publish && !details.domicile.countryCode && !details.domicile.key?.startsWith('district:ID:')) {
     return res.status(400).json({ error: 'Pilih provinsi, kabupaten/kota, dan kecamatan domisili dari daftar.' });

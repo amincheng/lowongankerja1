@@ -1,5 +1,5 @@
 import React from 'react';
-import LocationRegion, { emptyRegion } from '../../shared/LocationRegion.jsx';
+import LocationRegion, { emptyRegion, ForeignRegionFields } from '../../shared/LocationRegion.jsx';
 import { domicileCountries, domicileCountryName } from '../../../server/country-codes.js';
 
 export function initialDomicile(saved, countryCode) {
@@ -36,16 +36,7 @@ export default function PromotionDomicile({ region, onChange }) {
       showRegions={domestic} districtRequired districtFieldRequired={false} required={false} />
     {domestic && <small>Pilih provinsi, kabupaten/kota, dan kecamatan sebelum menerbitkan iklan.</small>}
     {region.countryCode && !domestic && <>
-      <div className="form-columns">
-        <label>Provinsi / negara bagian (jika ada)
-          <input value={region.provinceName} maxLength={100} autoComplete="address-level1"
-            onChange={event => update({ provinceName: event.target.value })} placeholder="Contoh Selangor" />
-        </label>
-        <label>Kota
-          <input value={region.cityName} maxLength={100} autoComplete="address-level2"
-            onChange={event => update({ cityName: event.target.value })} placeholder="Contoh Shah Alam" />
-        </label>
-      </div>
+      <ForeignRegionFields region={region} onChange={update} />
       <small>Ketik nama kota tempat tinggal Anda. Isi provinsi atau negara bagian jika berlaku.</small>
     </>}
   </fieldset>;

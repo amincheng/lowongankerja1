@@ -3,6 +3,7 @@ import { promisify } from 'node:util';
 import { mailConfig } from '../email/settings.js';
 import { normalizeEmail, sendActivationEmail } from '../staff-posting/mail.js';
 import { consumeCaptcha, issueCaptcha } from './captcha.js';
+import { isCorporateEmail, isDisposableEmail } from './disposable-email.js';
 import { Router } from 'express';
 import { pool } from '../../database/pool.js';
 import { validEmployerType } from '../companies/profile.js';
@@ -127,21 +128,24 @@ function verifyCaptcha(req, res) {
 }
 
 auth.post(['/register-employer', '/register-job-seeker'], async (req, res) => {
-  const { email, password, employerProfile, seekerProfile, registrationSource } = req.body ?? {};
-  if (typeof email !== 'string' || email.length > 254 || email.includes('\0') ||
-      !normalizeEmail(email) ||
+  const { email: submittedEmail, password, employerProfile, seekerProfile, registrationSource } = req.body ?? {};
+  const email = typeof submittedEmail === 'string' && submittedEmail.length <= 254 ? normalizeEmail(submittedEmail) : null;
+  if (!email ||
       typeof password !== 'string' || password.length < 6 || password.length > 256) {
     return res.status(400).json({ error: 'Gunakan email yang valid dan kata sandi minimal 6 karakter.' });
   }
 
   if (!verifyCaptcha(req, res)) return;
+  if (isDisposableEmail(email)) {
+    return res.status(400).json({ error: 'Email sementara tidak dapat digunakan. Gunakan alamat email permanen yang dapat Anda akses.' });
+  }
   const role = req.path.toLowerCase().startsWith('/register-employer') ? 'employer' : 'job_seeker';
   const fromPromotion = registrationSource === 'promotion' && role === 'job_seeker';
   if (registrationSource !== undefined && (!fromPromotion || !seekerProfile)) {
     return res.status(400).json({ error: 'Periksa alur dan data pendaftaran.' });
   }
-  const requiresAdminApproval = role === 'employer';
-  const needsEmail = requiresAdminApproval || fromPromotion || registrationActivation === 'email';
+  const requiresAdminApproval = role === 'employer' && !isCorporateEmail(email);
+  const needsEmail = role === 'employer' || fromPromotion || registrationActivation === 'email';
   const config = needsEmail ? await mailConfig() : null;
   if (needsEmail && !config) return res.status(503).json({ error: mailUnavailable });
   const token = needsEmail ? randomBytes(32).toString('hex') : null;
@@ -192,7 +196,7 @@ auth.post(['/register-employer', '/register-job-seeker'], async (req, res) => {
        SELECT id, $7, $8, $9 FROM created WHERE $7::text IS NOT NULL
      )
      SELECT email FROM created`,
-    [email.trim().toLowerCase(), await hashPassword(password), role,
+    [email, await hashPassword(password), role,
       profile?.name.trim() ?? null, profile?.employerType ?? 'company', profile?.industry.trim() ?? '',
       seeker?.name.trim() ?? null, whatsapp, seeker?.countryCode ?? null, token && digest(token), fromPromotion]
   );
@@ -205,15 +209,20 @@ auth.post('/activate-email', async (req, res) => {
   const token = req.body?.token;
   const invalid = 'Tautan aktivasi tidak valid, sudah dipakai, atau kedaluwarsa. Silakan masuk untuk meminta tautan baru.';
   if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) return res.status(400).json({ error: invalid });
+  const tokenHash = digest(token);
+  const pendingToken = `email_activation_hash = $1 AND email_activation_sent_at > now() - interval '24 hours'
+    AND activation_pending AND NOT active AND archived_at IS NULL`;
+  const { rows: [account] } = await pool.query(`SELECT email, role FROM users WHERE ${pendingToken}`, [tokenHash]);
+  if (!account) return res.status(400).json({ error: invalid });
+  const adminApprovalRequired = account.role === 'employer' && !isCorporateEmail(account.email);
   const { rows: [user] } = await pool.query(
-    `UPDATE users SET active = (role <> 'employer'), activation_pending = (role = 'employer'), email_verified_at = now(),
+    `UPDATE users SET active = NOT $2::boolean, activation_pending = $2::boolean, email_verified_at = now(),
        email_activation_hash = NULL, email_activation_sent_at = NULL, email_activation_promotion = false
-     WHERE email_activation_hash = $1 AND email_activation_sent_at > now() - interval '24 hours'
-       AND activation_pending AND NOT active AND archived_at IS NULL
-     RETURNING email, (role = 'employer') AS "adminApprovalRequired"`, [digest(token)]
+     WHERE ${pendingToken} AND email = $3 AND role = $4
+     RETURNING email`, [tokenHash, adminApprovalRequired, account.email, account.role]
   );
   if (!user) return res.status(400).json({ error: invalid });
-  res.json(user);
+  res.json({ ...user, adminApprovalRequired });
 });
 
 auth.get('/captcha', async (req, res) => {
@@ -249,8 +258,9 @@ auth.post(['/login', '/resend-activation'], async (req, res) => {
   if (!user || !valid) return res.status(401).json({ error: 'Email atau kata sandi salah.' });
   attempt.count--;
   const resend = req.path.toLowerCase().startsWith('/resend-activation');
-  const requiresAdminApproval = user.role === 'employer';
-  if (user.activation_pending && (user.email_activation_hash || (requiresAdminApproval && !user.email_verified_at))) {
+  const employer = user.role === 'employer';
+  const corporate = employer && isCorporateEmail(user.email);
+  if (user.activation_pending && (user.email_activation_hash || (employer && !user.email_verified_at))) {
     if (!resend) return res.status(403).json({ activationRequired: true, error: 'Aktifkan akun melalui tautan di email Anda.' });
     const config = await mailConfig();
     if (!config) return res.status(503).json({ error: mailUnavailable });
@@ -265,9 +275,18 @@ auth.post(['/login', '/resend-activation'], async (req, res) => {
     );
     if (!rowCount) return res.status(429).json({ error: 'Tunggu satu menit sebelum meminta tautan baru.' });
     return res.json({ email: user.email,
-      sent: await deliverActivation(config, user.email, token, user.email_activation_promotion, requiresAdminApproval) });
+      sent: await deliverActivation(config, user.email, token, user.email_activation_promotion, employer && !corporate) });
   }
   if (resend) return res.status(409).json({ error: 'Akun ini tidak memerlukan aktivasi email. Silakan masuk.' });
+  if (corporate && user.activation_pending && user.email_verified_at) {
+    const { rows: [activated] } = await pool.query(
+      `UPDATE users SET active = true, activation_pending = false
+       WHERE id = $1 AND role = 'employer' AND email = $2 AND activation_pending AND NOT active
+         AND email_verified_at IS NOT NULL AND email_activation_hash IS NULL AND archived_at IS NULL
+       RETURNING active, activation_pending`, [user.id, user.email]
+    );
+    if (activated) Object.assign(user, activated);
+  }
   if (user.activation_pending) return res.status(403).json({ error: 'Akun masih menunggu aktivasi oleh pengelola situs.' });
   if (!user.active) return res.status(403).json({ error: 'Akun ini dinonaktifkan. Hubungi pengelola situs.' });
   if (user.setup_pending) return res.status(403).json({ setupRequired: true, error: 'Buat kata sandi baru untuk mengaktifkan akun pemberi kerja.' });

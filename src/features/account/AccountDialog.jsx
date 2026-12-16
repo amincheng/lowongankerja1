@@ -189,7 +189,7 @@ export default function AccountDialog({ user, initialSetup, initialEmployerRegis
       ) : registering ? (
         <form key="registration" className="application account-form" onSubmit={register}>
           <p>{registering === 'job-seeker' ? 'Setelah akun aktif, Anda bisa masuk untuk melamar dan mengisi profil.' :
-            'Verifikasi email terlebih dahulu. Setelah pengelola menyetujui akun, Anda bisa masuk.'}</p>
+            'Akun dengan email perusahaan langsung aktif setelah verifikasi. Email pribadi memerlukan persetujuan pengelola setelah verifikasi.'}</p>
           {registering === 'employer' && <>
             <EmployerTypeField value={employerType} onChange={event => setEmployerType(event.target.value)} disabled={pending} />
             <label>{employerType === 'individual' ? 'Nama pemberi kerja' : 'Nama perusahaan'}

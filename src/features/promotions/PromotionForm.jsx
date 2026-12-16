@@ -4,6 +4,7 @@ import { maxCvBytes } from '../storage/CandidateCvUpload.jsx';
 import { useLocationList } from '../../shared/LocationRegion.jsx';
 import { requestJson } from '../../shared/http.js';
 import { displayWhatsApp, normalizeIndonesianMobile } from '../../../server/indonesian-mobile.js';
+import { promotionSummaryLength, promotionWordCount, promotionWordLimit } from '../../../server/promotion-word-limit.js';
 import { promotionExamplesPath, promotionExampleTitles } from './PromotionExamples.jsx';
 import PromotionDomicile, { domicileReady, domicileValue, initialDomicile } from './PromotionDomicile.jsx';
 import {
@@ -43,6 +44,8 @@ export default function PromotionForm({ initial }) {
   const catalog = usePromotionCatalog();
   const cv = useLocationList(cvApi + '?refresh=' + cvRevision, null);
   const published = promotion?.status === 'active';
+  const wordCount = promotionWordCount(fields.headline, fields.summary);
+  const wordLimitExceeded = wordCount > promotionWordLimit;
   const enteredNumber = normalizeIndonesianMobile(fields.whatsapp) ?? fields.whatsapp.trim();
   const matchingNumber = Boolean(promotion && promotion.whatsapp === enteredNumber);
   const verified = matchingNumber && promotion.whatsappVerified;
@@ -78,6 +81,7 @@ export default function PromotionForm({ initial }) {
   }
 
   async function save(publish) {
+    if (wordLimitExceeded) throw new Error('Judul dan ringkasan iklan Cari Kerja maksimal 500 kata.');
     const { promotion: saved } = await requestJson(ownApi, jsonOptions('PUT', body(publish)));
     setPromotion(saved);
     if (saved.whatsapp !== enteredNumber) update('whatsapp', displayWhatsApp(saved.whatsapp ?? ''));
@@ -240,11 +244,15 @@ export default function PromotionForm({ initial }) {
         <small>Untuk lama pengalaman, gunakan pekerjaan yang relevan. Magang di kasir selama enam bulan masuk pilihan Kurang dari 1 tahun.</small>
         <div className="promotion-field">
           <label>Ringkasan diri dan pengalaman
-            <textarea rows={11} maxLength={2500} value={fields.summary} aria-describedby={hintsId + '-summary'}
+            <textarea rows={11} maxLength={promotionSummaryLength} value={fields.summary}
+              aria-describedby={hintsId + '-summary ' + hintsId + '-words'} aria-invalid={wordLimitExceeded}
               placeholder="Ceritakan pekerjaan yang pernah Anda lakukan, tugas utama, dan keterampilan yang dikuasai."
               onChange={event => update('summary', event.target.value)} />
           </label>
           <small id={hintsId + '-summary'}>Contoh “Saya bekerja sebagai kasir minimarket selama dua tahun. Setiap hari saya melayani pembayaran tunai dan QRIS, mencatat retur, dan mencocokkan uang dengan laporan kas. Saya terbiasa bekerja dengan jadwal bergilir dan siap mulai minggu depan di Bandung.”</small>
+          <small id={hintsId + '-words'} className={wordLimitExceeded ? 'error' : undefined}>
+            {wordCount} dari {promotionWordLimit} kata untuk judul dan ringkasan.
+          </small>
         </div>
       </fieldset>
 
@@ -331,8 +339,8 @@ export default function PromotionForm({ initial }) {
       </fieldset>
 
       <div className="account-actions">
-        {!published && <button className="secondary" type="submit" value="draft" disabled={busy}>Simpan draf</button>}
-        <button className="primary" type="submit" value="publish" disabled={busy || !verified || promotion?.status === 'hidden'}>
+        {!published && <button className="secondary" type="submit" value="draft" disabled={busy || wordLimitExceeded}>Simpan draf</button>}
+        <button className="primary" type="submit" value="publish" disabled={busy || wordLimitExceeded || !verified || promotion?.status === 'hidden'}>
           {published ? 'Simpan perubahan' : 'Terbitkan iklan'}
         </button>
         {published && <button className="secondary" type="button" disabled={busy}

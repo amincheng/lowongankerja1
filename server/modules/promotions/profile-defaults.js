@@ -1,5 +1,6 @@
 import { pool } from '../../database/pool.js';
 import { containsContact } from './validation.js';
+import { promotionSummaryLength } from '../../promotion-word-limit.js';
 
 function experienceLevel(months) {
   if (months == null) return '';
@@ -31,7 +32,7 @@ export async function readPromotionDefaults(userId) {
   if (!profile) return { suggestions: null, hasProfilePhoto: false };
   const { months, hasProfilePhoto, ...suggestions } = profile;
   // Profile text can contain contact data that is unsuitable for a public ad.
-  for (const [name, limit] of [['displayName', 100], ['headline', 150], ['summary', 2500]]) {
+  for (const [name, limit] of [['displayName', 100], ['headline', 150], ['summary', promotionSummaryLength]]) {
     const value = suggestions[name];
     suggestions[name] = value.length <= limit && !containsContact(value) ? value : '';
   }

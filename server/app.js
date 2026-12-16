@@ -49,6 +49,7 @@ app.use((_req, res, next) => {
 });
 app.use('/api/auth/management/staff-postings', express.json({ limit: '64kb' }));
 app.post('/api/auth/employer/jobs', express.json({ limit: '64kb' }));
+app.put('/api/auth/promotion', express.json({ limit: '64kb' }));
 app.use('/api/auth/management/job-editor', express.json({ limit: '64kb' }));
 app.use('/api/auth/admin/site-copy', express.json({ limit: '96kb' }));
 app.use(express.json({ limit: '16kb' }));

@@ -23,7 +23,7 @@ test('pendaftaran umum menghormati mode aktivasi dan pendaftaran Cari Kerja teta
     syncBuiltinESMExports();
   });
 
-  const email = 'sample@example.test';
+  const email = 'sample+job@gmail.com';
   const ip = '192.0.2.10';
   const created = [];
   t.mock.method(pool, 'query', async (sql, values) => {
@@ -58,6 +58,15 @@ test('pendaftaran umum menghormati mode aktivasi dan pendaftaran Cari Kerja teta
 
   const promotion = { registrationSource: 'promotion',
     seekerProfile: { name: 'Contoh Pencari Kerja', countryCode: 'ID', whatsapp: '081234567890' } };
+  for (const [address, fields, path] of [
+    [' SAMPLE@YOPMAIL.COM ', {}, '/register-job-seeker'],
+    ['sample@inbox.mailinator.com', {}, '/register-employer'],
+    ['sample@mail.tm', promotion, '/register-job-seeker']
+  ]) {
+    const rejected = await register(adminAuth, { ...fields, email: address }, path);
+    assert.equal(rejected.code, 400);
+    assert.match(rejected.data.error, /Email sementara/);
+  }
   assert.equal((await register(adminAuth, promotion)).code, 503);
   assert.equal((await register(adminAuth, {}, '/register-employer')).code, 503);
   assert.equal(created.length, 1);

@@ -1,6 +1,7 @@
 import { validGender, validId } from '../recruitment/rules.js';
 import { normalizeIndonesianMobile } from '../../indonesian-mobile.js';
 import { domicileCountryName } from '../../country-codes.js';
+import { promotionSummaryLength, promotionWordCount, promotionWordLimit } from '../../promotion-word-limit.js';
 
 const experiences = ['none', 'under-1', '1-3', '3-5', 'over-5'];
 const availabilityOptions = ['now', 'week', 'month'];
@@ -57,7 +58,7 @@ export function adInput(input) {
   const phone = whatsapp ? normalizePromotionWhatsApp(whatsapp) : null;
   const region = parseDomicile(domicile);
   const email = typeof contactEmail === 'string' ? contactEmail.trim() : contactEmail;
-  if (!text(displayName, 100) || !text(headline, 150) || !text(summary, 2500) ||
+  if (!text(displayName, 100) || !text(headline, 150) || !text(summary, promotionSummaryLength) ||
       [displayName, headline, summary].some(containsContact) ||
       !text(category, 150) || (subcategoryId !== null && (!category || !validId(subcategoryId))) ||
       !region || !limitedList(preferredCities, 12, key => regionKey(key, false)) ||
@@ -71,6 +72,9 @@ export function adInput(input) {
       (email != null && (!text(email, 254) || (email && !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(email)))) ||
       [relocate, liveIn, negotiable, whatsappVisible, chatAllowed, shareCv, publish]
         .some(value => typeof value !== 'boolean')) return null;
+  if (promotionWordCount(headline, summary) > promotionWordLimit) {
+    return { error: 'Judul dan ringkasan iklan Cari Kerja maksimal 500 kata.' };
+  }
   const details = { domicile: region, preferredCities, relocate, liveIn, employmentTypes, experience, education,
     salaryMin, salaryMax, negotiable, skillIds, availability, age, gender };
   return { displayName: displayName.trim(), headline: headline.trim(), summary: summary.trim(), category: category || null,

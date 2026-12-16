@@ -5,6 +5,19 @@ const countriesPath = '/api/locations/countries';
 
 export const emptyRegion = { countryCode: 'ID', provinceCode: '', cityCode: '', districtCode: '' };
 
+export function ForeignRegionFields({ region, onChange, disabled, required = false }) {
+  return <div className="form-columns">
+    <label>Provinsi / negara bagian (jika ada)
+      <input value={region.provinceName ?? ''} maxLength={100} autoComplete="address-level1" disabled={disabled}
+        onChange={event => onChange({ provinceName: event.target.value })} placeholder="Contoh Selangor" />
+    </label>
+    <label>Kota
+      <input value={region.cityName ?? ''} maxLength={100} autoComplete="address-level2" disabled={disabled} required={required}
+        onChange={event => onChange({ cityName: event.target.value })} placeholder="Contoh Shah Alam" />
+    </label>
+  </div>;
+}
+
 export function tagMatchesDistrict(tag, districtCode) {
   const codes = tag.districtCodes ?? (tag.districtCode ? [tag.districtCode] : []);
   return !districtCode || !codes.length || codes.includes(districtCode);

@@ -119,11 +119,17 @@ Kode disimpan di memori proses web. Jika proses dimulai ulang, minta gambar baru
 
 ## Email aktivasi dan lowongan
 
+Formulir pendaftaran publik menolak domain email sementara dan subdomainnya. Daftar disimpan di `server/modules/auth/disposable-email-domains.txt` dan dimuat secara lokal oleh server. Untuk memperbaruinya, tinjau versi baru [Disposable Email Domains](https://github.com/disposable-email-domains/disposable-email-domains) lalu ganti file daftar dan uji kembali pendaftaran. Snapshot awal berasal dari commit `c08bf2d289b45ef756e28f47f25d0b4ebc0dffe4` dengan lisensi CC0 1.0.
+
 Jalankan migrasi `server/database/schema/email-activation.sql` dan `server/database/schema/email-settings.sql` sebelum memperbarui aplikasi. Migrasi ini juga masuk dalam `npm run db:init`. Mode bawaan `REGISTRATION_ACTIVATION_MODE=email` mewajibkan konfigurasi SMTP untuk pendaftaran baru. Jika SMTP gagal saat mengirim, akun tetap menunggu verifikasi.
 
 Jika SMTP belum siap, pengelola dapat memilih `REGISTRATION_ACTIVATION_MODE=admin` secara eksplisit di konfigurasi server dan membuat ulang kontainer web. Pencari kerja yang mendaftar melalui formulir pendaftaran umum akan menunggu persetujuan Super Admin di dashboard. Akun yang sudah menunggu verifikasi email tetap mengikuti alur email. Setelah tes pengiriman berhasil, kembalikan mode ke `email` untuk pendaftaran baru. Akun yang menunggu persetujuan admin tetap dapat diproses dari dashboard.
 
-Pendaftaran dari **Pasang Iklan Cari Kerja** selalu memakai email aktivasi. Tautannya membawa pencari kerja kembali ke halaman pasang iklan. Setelah mengaktifkan akun dan masuk, pencari kerja dapat melanjutkan pengisian formulir. Pemberi kerja yang mendaftar sendiri selalu memverifikasi email terlebih dahulu, lalu menunggu aktivasi dari pengelola yang berizin.
+Pendaftaran dari **Pasang Iklan Cari Kerja** selalu memakai email aktivasi. Tautannya membawa pencari kerja kembali ke halaman pasang iklan. Setelah mengaktifkan akun dan masuk, pencari kerja dapat melanjutkan pengisian formulir. Judul dan ringkasan iklan dibatasi hingga 500 kata.
+
+Pemberi kerja selalu memverifikasi email. Alamat dengan domain sendiri dapat langsung mengaktifkan akun. Alamat dari layanan email umum seperti Gmail, Outlook, dan Yahoo tetap menunggu persetujuan pengelola. Klasifikasi memakai daftar domain publik dan sementara, sedangkan tautan aktivasi memverifikasi akses ke alamat email tersebut. Daftar `public-email-domains.txt` berasal dari snapshot [Email Open Data](https://github.com/ankaboot-source/email-open-data/tree/359dd7a3160cc255db0831f7fba47e49d5e6ead6) berlisensi CC0, dengan tambahan beberapa domain alias.
+
+Jalankan migrasi `server/database/schema/company-profile-region.sql` atau `npm run db:init` sebelum memperbarui aplikasi. Profil pemberi kerja di Indonesia memakai master provinsi, kabupaten/kota, dan kecamatan. Profil di luar negeri menyimpan kota dan provinsi atau negara bagian jika ada.
 
 1. Buat kunci sekali dengan `openssl rand -hex 32`. Simpan hasilnya sebagai `SMTP_SETTINGS_KEY` di `.env` privat VPS dan cadangkan terpisah dari database. Semua proses web harus memakai kunci yang sama. Jika kunci hilang, konfigurasi tersimpan tidak dapat dibaca.
 2. Atur `PUBLIC_SITE_URL=https://www.lowongan1.com` dan buat ulang kontainer web agar variabel baru terbaca.
