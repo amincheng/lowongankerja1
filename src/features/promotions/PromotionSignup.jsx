@@ -45,8 +45,10 @@ export default function PromotionSignup({ onSignIn }) {
     setPending(true);
     setError('');
     try {
-      const account = await requestJson('/api/auth/register-job-seeker', jsonOptions('POST', { email, password, seekerProfile, captchaId, captchaAnswer }));
-      setFields(previous => ({ ...previous, email: account.email, sent: account.sent, activation: account.activation }));
+      const account = await requestJson('/api/auth/register-job-seeker', jsonOptions('POST', {
+        email, password, seekerProfile, captchaId, captchaAnswer, registrationSource: 'promotion'
+      }));
+      setFields(previous => ({ ...previous, email: account.email, sent: account.sent }));
       go('pending');
     } catch (error) {
       setError(error.message);
@@ -104,11 +106,9 @@ export default function PromotionSignup({ onSignIn }) {
     </>}
     {step === 'pending' && <>
       <h2 id="promotion-signup-title">Akun menunggu aktivasi</h2>
-      {fields.activation === 'admin' ? <p>Akun {fields.email} sudah terdaftar dan sedang menunggu aktivasi oleh pengelola situs.</p> : <>
-        <p>{fields.sent ? 'Buka email dari admin@lowongan1.com di ' + fields.email + ' dan aktifkan akun dalam 24 jam.' :
-          'Akun tersimpan, tetapi email aktivasi gagal dikirim.'}</p>
-        <p>Untuk meminta tautan baru, pilih Masuk dan isi email serta kata sandi pendaftaran.</p>
-      </>}
+      <p>{fields.sent ? 'Buka email dari admin@lowongan1.com di ' + fields.email + ' dan aktifkan akun dalam 24 jam. Setelah masuk, Anda bisa melanjutkan iklan Cari Kerja.' :
+        'Akun tersimpan, tetapi email aktivasi gagal dikirim.'}</p>
+      <p>Untuk meminta tautan baru, pilih Masuk dan isi email serta kata sandi pendaftaran.</p>
       <button className="primary" type="button" onClick={() => onSignIn(fields.email)}>Masuk</button>
     </>}
   </section>;

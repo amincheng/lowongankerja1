@@ -109,9 +109,9 @@ auth.use((_req, res, next) => {
 
 const mailUnavailable = 'Pengiriman email aktivasi belum tersedia. Coba lagi nanti.';
 
-async function deliverActivation(config, email, token) {
+async function deliverActivation(config, email, token, fromPromotion) {
   try {
-    await sendActivationEmail(config, email, token);
+    await sendActivationEmail(config, email, token, fromPromotion);
     return true;
   } catch (error) {
     console.error('Pengiriman aktivasi gagal', error.code ?? 'SMTP');
@@ -126,7 +126,7 @@ function verifyCaptcha(req, res) {
 }
 
 auth.post(['/register-employer', '/register-job-seeker'], async (req, res) => {
-  const { email, password, employerProfile, seekerProfile } = req.body ?? {};
+  const { email, password, employerProfile, seekerProfile, registrationSource } = req.body ?? {};
   if (typeof email !== 'string' || email.length > 254 || email.includes('\0') ||
       !normalizeEmail(email) ||
       typeof password !== 'string' || password.length < 6 || password.length > 256) {
@@ -134,11 +134,15 @@ auth.post(['/register-employer', '/register-job-seeker'], async (req, res) => {
   }
 
   if (!verifyCaptcha(req, res)) return;
-  const needsEmail = registrationActivation === 'email';
+  const role = req.path.toLowerCase().startsWith('/register-employer') ? 'employer' : 'job_seeker';
+  const fromPromotion = registrationSource === 'promotion' && role === 'job_seeker';
+  if (registrationSource !== undefined && (!fromPromotion || !seekerProfile)) {
+    return res.status(400).json({ error: 'Periksa alur dan data pendaftaran.' });
+  }
+  const needsEmail = fromPromotion || registrationActivation === 'email';
   const config = needsEmail ? await mailConfig() : null;
   if (needsEmail && !config) return res.status(503).json({ error: mailUnavailable });
   const token = needsEmail ? randomBytes(32).toString('hex') : null;
-  const role = req.path.toLowerCase().startsWith('/register-employer') ? 'employer' : 'job_seeker';
   const profile = role === 'employer' ? employerProfile : undefined;
   const seeker = role === 'job_seeker' ? seekerProfile : undefined;
   if (profile !== undefined && (!validEmployerType(profile?.employerType) ||
@@ -170,8 +174,8 @@ auth.post(['/register-employer', '/register-job-seeker'], async (req, res) => {
 
   const { rows: [user] } = await pool.query(
     `WITH created AS (
-       INSERT INTO users (email, password_hash, role, active, activation_pending, email_activation_hash, email_activation_sent_at)
-       VALUES ($1, $2, $3, false, true, $10, CASE WHEN $10::text IS NOT NULL THEN now() END)
+       INSERT INTO users (email, password_hash, role, active, activation_pending, email_activation_hash, email_activation_sent_at, email_activation_promotion)
+       VALUES ($1, $2, $3, false, true, $10, CASE WHEN $10::text IS NOT NULL THEN now() END, $11)
        ON CONFLICT (email) DO NOTHING RETURNING id, email
      ), profile AS (
        INSERT INTO companies (created_by, name, employer_type, industry)
@@ -187,11 +191,11 @@ auth.post(['/register-employer', '/register-job-seeker'], async (req, res) => {
      SELECT email FROM created`,
     [email.trim().toLowerCase(), await hashPassword(password), role,
       profile?.name.trim() ?? null, profile?.employerType ?? 'company', profile?.industry.trim() ?? '',
-      seeker?.name.trim() ?? null, whatsapp, seeker?.countryCode ?? null, token && digest(token)]
+      seeker?.name.trim() ?? null, whatsapp, seeker?.countryCode ?? null, token && digest(token), fromPromotion]
   );
   if (!user) return res.status(409).json({ error: 'Email sudah terdaftar. Silakan masuk dengan akun tersebut.' });
-  res.status(201).json({ email: user.email, activation: registrationActivation,
-    sent: needsEmail && await deliverActivation(config, user.email, token) });
+  res.status(201).json({ email: user.email, activation: needsEmail ? 'email' : 'admin',
+    sent: needsEmail && await deliverActivation(config, user.email, token, fromPromotion) });
 });
 
 auth.post('/activate-email', async (req, res) => {
@@ -200,7 +204,7 @@ auth.post('/activate-email', async (req, res) => {
   if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) return res.status(400).json({ error: invalid });
   const { rows: [user] } = await pool.query(
     `UPDATE users SET active = true, activation_pending = false, email_verified_at = now(),
-       email_activation_hash = NULL, email_activation_sent_at = NULL
+       email_activation_hash = NULL, email_activation_sent_at = NULL, email_activation_promotion = false
      WHERE email_activation_hash = $1 AND email_activation_sent_at > now() - interval '24 hours'
        AND activation_pending AND NOT active AND archived_at IS NULL
      RETURNING email`, [digest(token)]
@@ -231,7 +235,7 @@ auth.post(['/login', '/resend-activation'], async (req, res) => {
   if (!attempt) return;
 
   const { rows: [user] } = await pool.query(
-    `SELECT users.id, email, role, active, activation_pending, email_activation_hash,
+    `SELECT users.id, email, role, active, activation_pending, email_activation_hash, email_activation_promotion,
        employer_setups.user_id IS NOT NULL AS setup_pending,
        CASE WHEN employer_setups.user_id IS NULL THEN users.password_hash
             WHEN employer_setups.expires_at > now() THEN employer_setups.temporary_hash END AS password_hash
@@ -254,7 +258,7 @@ auth.post(['/login', '/resend-activation'], async (req, res) => {
       [user.id, digest(token), user.email_activation_hash]
     );
     if (!rowCount) return res.status(429).json({ error: 'Tunggu satu menit sebelum meminta tautan baru.' });
-    return res.json({ email: user.email, sent: await deliverActivation(config, user.email, token) });
+    return res.json({ email: user.email, sent: await deliverActivation(config, user.email, token, user.email_activation_promotion) });
   }
   if (resend) return res.status(409).json({ error: 'Akun ini tidak memerlukan aktivasi email. Silakan masuk.' });
   if (user.activation_pending) return res.status(403).json({ error: 'Akun masih menunggu aktivasi oleh pengelola situs.' });

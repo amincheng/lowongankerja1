@@ -42,8 +42,8 @@ export async function sendPostingEmail(config, { job, to, test, password }) {
   if (!result.accepted?.length) throw new Error('Tidak ada penerima yang diterima oleh SMTP.');
 }
 
-export async function sendActivationEmail(config, to, token) {
-  const url = new URL('/#aktivasi=' + token, site);
+export async function sendActivationEmail(config, to, token, fromPromotion = false) {
+  const url = new URL((fromPromotion ? promotionEditorPath : '/') + '#aktivasi=' + token, site);
   const mailer = await createMailer(config);
   const result = await mailer.sendMail({
     from: { name: config.name, address: activationSender },
@@ -52,6 +52,7 @@ export async function sendActivationEmail(config, to, token) {
     text: [
       'Buka tautan berikut dan pilih “Aktifkan akun” untuk menyelesaikan pendaftaran di Lowongan1.',
       url.href,
+      ...(fromPromotion ? ['Setelah akun aktif, masuk untuk melanjutkan pengisian iklan Cari Kerja.'] : []),
       'Tautan ini berlaku selama 24 jam dan hanya bisa digunakan sekali. Jangan bagikan tautan ini.',
       'Jika Anda tidak mendaftar, abaikan email ini.'
     ].join('\n\n')

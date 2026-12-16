@@ -37,7 +37,7 @@ GRANT DELETE ON recruitment_messages TO loker1_app;
 GRANT SELECT, INSERT, UPDATE ON region_groups TO loker1_app;
 GRANT SELECT, INSERT, DELETE ON region_group_cities TO loker1_app;
 GRANT UPDATE (publication_status, publication_updated_at) ON jobs TO loker1_app;
-GRANT UPDATE (activation_pending, email_activation_hash, email_activation_sent_at, email_verified_at) ON users TO loker1_app;
+GRANT UPDATE (activation_pending, email_activation_hash, email_activation_sent_at, email_verified_at, email_activation_promotion) ON users TO loker1_app;
 GRANT SELECT, INSERT, UPDATE ON job_packages TO loker1_app;
 GRANT DELETE ON job_packages TO loker1_app;
 GRANT SELECT, INSERT ON company_job_credits, job_package_usage TO loker1_app;
@@ -77,6 +77,9 @@ GRANT UPDATE (deleted_at, deleted_by) ON jobs TO loker1_app;
 GRANT UPDATE (archived_at, chat_suspended_at) ON users TO loker1_app;
 GRANT INSERT ON database_backup_downloads TO loker1_app;
 GRANT SELECT, INSERT, UPDATE ON email_settings TO loker1_app;
+GRANT EXECUTE ON FUNCTION public.purge_user_account(integer, integer, text) TO loker1_app;
+GRANT SELECT, DELETE ON account_storage_cleanup TO loker1_app;
+GRANT UPDATE (retry_at) ON account_storage_cleanup TO loker1_app;
 GRANT DELETE ON companies TO loker1_app;
 
 ALTER ROLE loker1_app IN DATABASE loker1 SET statement_timeout = '5s';

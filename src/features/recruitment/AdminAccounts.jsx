@@ -6,6 +6,7 @@ export default function AdminAccounts({ onChat, accountsRevision, onAccountUpdat
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
   const [role, setRole] = useState(initialRole);
+  const [archived, setArchived] = useState(false);
   const [cursor, setCursor] = useState(null);
   const [data, setData] = useState(null);
   const [selected, setSelected] = useState([]);
@@ -18,13 +19,13 @@ export default function AdminAccounts({ onChat, accountsRevision, onAccountUpdat
 
   useEffect(() => {
     const controller = new AbortController();
-    const params = new URLSearchParams({ q, role });
+    const params = new URLSearchParams({ q, role, archived: archived ? '1' : '0' });
     if (cursor) params.set('before', cursor);
     requestJson('/api/auth/admin/access/users?' + params, { signal: controller.signal })
       .then(result => { if (!controller.signal.aborted) setData(result); })
       .catch(error => { if (!controller.signal.aborted) setError(error.message); });
     return () => controller.abort();
-  }, [q, role, cursor, revision, accountsRevision]);
+  }, [q, role, archived, cursor, revision, accountsRevision]);
 
   async function changeStatus(user) {
     if (user.active && !window.confirm('Nonaktifkan akun ' + user.email + ' dan akhiri semua sesinya?')) return;
@@ -46,20 +47,30 @@ export default function AdminAccounts({ onChat, accountsRevision, onAccountUpdat
   }
 
   async function changeAccount(user, deleting) {
-    if (deleting && !window.confirm('Hapus akun ' + user.email + '? Akses berhenti dan riwayat tetap tersimpan.')) return;
+    const confirmEmail = deleting ? window.prompt(
+      'Penghapusan ini permanen. Profil, lamaran, chat, iklan Cari Kerja, dan perusahaan tanpa anggota lain milik akun ikut dihapus. Ketik ' +
+      user.email + ' untuk melanjutkan.'
+    ) : null;
+    if (deleting && confirmEmail?.trim().toLowerCase() !== user.email) {
+      if (confirmEmail !== null) setError('Email konfirmasi tidak cocok.');
+      return;
+    }
     setPending(true);
     setError('');
     setMessage('');
     try {
       const url = '/api/auth/admin/access/users/' + user.id;
-      await (deleting ? requestJson(url, { method: 'DELETE' }) : requestJson(url + '/chat-status', {
+      const result = await (deleting ? requestJson(url, {
+        method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirmEmail })
+      }) : requestJson(url + '/chat-status', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: !user.chatEnabled })
       }));
       if (deleting) {
         setSelected(previous => previous.filter(item => item.id !== user.id));
         setCursor(null);
       }
-      setMessage(deleting ? 'Akun dihapus dari daftar pengguna.' : user.chatEnabled ? 'Chat dinonaktifkan.' : 'Chat diaktifkan kembali.');
+      setMessage(deleting ? 'Akun dan data terkait dihapus permanen.' + (result.filesQueued ? ' Berkas R2 sedang diproses untuk dihapus.' : '') :
+        user.chatEnabled ? 'Chat dinonaktifkan.' : 'Chat diaktifkan kembali.');
       setRevision(value => value + 1);
       onAccountUpdated?.();
     } catch (error) {
@@ -103,6 +114,10 @@ export default function AdminAccounts({ onChat, accountsRevision, onAccountUpdat
           <option value="">Semua peran</option>
           {Object.entries(roleLabels).map(([key, value]) => <option key={key} value={key}>{value}</option>)}
         </select></label>
+        <label>Arsip akun<select value={String(archived)} onChange={event => { setArchived(event.target.value === 'true'); setCursor(null); }}>
+          <option value="false">Akun biasa</option>
+          <option value="true">Akun terarsip</option>
+        </select></label>
       </div>
       <button className="secondary">Cari akun</button>
     </form>
@@ -115,16 +130,16 @@ export default function AdminAccounts({ onChat, accountsRevision, onAccountUpdat
               previous.filter(item => item.id !== user.id));
           }} /></td>
         <th scope="row">{user.email}</th><td>{roleLabels[user.role]}</td>
-        <td>{user.emailPending ? 'Menunggu verifikasi email' : user.activationPending ? 'Menunggu aktivasi' : user.active ? 'Aktif' : 'Nonaktif'}
+        <td>{user.archived ? 'Terarsip' : user.emailPending ? 'Menunggu verifikasi email' : user.activationPending ? 'Menunggu aktivasi' : user.active ? 'Aktif' : 'Nonaktif'}
           {user.chatEnabled === false && <span>Chat nonaktif</span>}</td>
         <td><div className="account-actions">
-          <button className="secondary" type="button" disabled={pending || user.emailPending || (user.isSelf && user.active)} onClick={() => changeStatus(user)}>
+          {!user.archived && <button className="secondary" type="button" disabled={pending || user.emailPending || (user.isSelf && user.active)} onClick={() => changeStatus(user)}>
             {user.active ? 'Nonaktifkan akun' : 'Aktifkan akun'}
-          </button>
-          {['employer', 'job_seeker'].includes(user.role) && <button className="secondary" type="button" disabled={pending}
+          </button>}
+          {!user.archived && ['employer', 'job_seeker'].includes(user.role) && <button className="secondary" type="button" disabled={pending}
             onClick={() => changeAccount(user, false)}>{user.chatEnabled ? 'Matikan chat' : 'Aktifkan chat'}</button>}
-          {user.role !== 'super_admin' && <button className="secondary master-delete" type="button" disabled={pending}
-            onClick={() => changeAccount(user, true)}>Hapus akun</button>}
+          {!user.isSelf && <button className="secondary master-delete" type="button" disabled={pending}
+            onClick={() => changeAccount(user, true)}>Hapus permanen</button>}
         </div></td>
       </tr>)}</tbody>
     </table></div> : data && <p>Tidak ada akun yang cocok.</p>}

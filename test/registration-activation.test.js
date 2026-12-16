@@ -2,18 +2,20 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { syncBuiltinESMExports } from 'node:module';
 import test from 'node:test';
+import nodemailer from 'nodemailer';
 import { pool } from '../server/database/pool.js';
 import { issueCaptcha } from '../server/modules/auth/captcha.js';
 
-test('mode email tidak beralih ke persetujuan admin saat SMTP kosong', async t => {
+test('pendaftaran umum menghormati mode aktivasi dan pendaftaran Cari Kerja tetap memakai email', async t => {
   const env = { ...process.env };
   delete process.env.REGISTRATION_ACTIVATION_MODE;
   delete process.env.SMTP_URL;
+  process.env.PUBLIC_SITE_URL = 'https://example.test';
   const randomInt = crypto.randomInt;
   t.mock.method(crypto, 'randomInt', (...args) => args[0] === 100000 ? 42 : randomInt(...args));
   syncBuiltinESMExports();
   t.after(() => {
-    for (const name of ['REGISTRATION_ACTIVATION_MODE', 'SMTP_URL']) {
+    for (const name of ['REGISTRATION_ACTIVATION_MODE', 'SMTP_URL', 'PUBLIC_SITE_URL']) {
       if (env[name] === undefined) delete process.env[name];
       else process.env[name] = env[name];
     }
@@ -26,14 +28,15 @@ test('mode email tidak beralih ke persetujuan admin saat SMTP kosong', async t =
   const created = [];
   t.mock.method(pool, 'query', async (sql, values) => {
     if (sql.includes('FROM email_settings')) return { rows: [] };
+    if (sql.includes('FROM countries')) return { rowCount: 1 };
     assert.match(sql, /VALUES \(\$1, \$2, \$3, false, true, \$10,/);
     created.push(values);
     return { rows: [{ email }] };
   });
 
-  async function register(auth) {
+  async function register(auth, fields = {}) {
     const { captchaId } = await issueCaptcha(ip);
-    const body = { captchaId, captchaAnswer: '00042', email, password: 'sample-password' };
+    const body = { captchaId, captchaAnswer: '00042', email, password: 'sample-password', ...fields };
     return new Promise((resolve, reject) => {
       const path = '/register-job-seeker';
       auth.handle({ method: 'POST', url: path, path, ip, body }, {
@@ -52,5 +55,23 @@ test('mode email tidak beralih ke persetujuan admin saat SMTP kosong', async t =
   const { auth: adminAuth } = await import('../server/modules/auth/routes.js?admin-registration-test');
   assert.deepEqual(await register(adminAuth), { code: 201, data: { email, activation: 'admin', sent: false } });
   assert.equal(created.length, 1);
-  assert.equal(created[0].at(-1), null);
+  assert.deepEqual(created[0].slice(-2), [null, false]);
+
+  const promotion = { registrationSource: 'promotion',
+    seekerProfile: { name: 'Contoh Pencari Kerja', countryCode: 'ID', whatsapp: '081234567890' } };
+  assert.equal((await register(adminAuth, promotion)).code, 503);
+  assert.equal(created.length, 1);
+
+  let message;
+  process.env.SMTP_URL = 'smtps://smtp.example.test:465';
+  t.mock.method(nodemailer, 'createTransport', () => ({
+    sendMail: async data => {
+      message = data;
+      return { accepted: [email] };
+    }
+  }));
+  assert.deepEqual(await register(adminAuth, promotion), { code: 201, data: { email, activation: 'email', sent: true } });
+  assert.match(created[1].at(-2), /^[0-9a-f]{64}$/);
+  assert.equal(created[1].at(-1), true);
+  assert.match(message.text, /https:\/\/example\.test\/pasang-iklan-cari-kerja#aktivasi=[0-9a-f]{64}/);
 });

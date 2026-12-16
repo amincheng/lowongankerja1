@@ -84,11 +84,26 @@ adminPeople.use('/companies/:companyId', async (req, res, next) => {
 adminPeople.get('/companies/:companyId', async (_req, res) => {
   const company = res.locals.company;
   const { rows: members } = await pool.query(
-    `SELECT users.id, users.email, membership.role, membership.status
+    `SELECT users.id, users.email, users.active, membership.role, membership.status
      FROM company_memberships AS membership JOIN users ON users.id = membership.user_id
      WHERE membership.company_id = $1 ORDER BY membership.role DESC, users.email`, [company.id]
   );
   res.json({ company, members });
+});
+
+adminPeople.put('/companies/:companyId/owners/:userId', async (req, res) => {
+  const userId = positiveId(req.params.userId);
+  if (!userId) return res.status(400).json({ error: 'Anggota tim tidak valid.' });
+  const { rows: [member] } = await pool.query(
+    `WITH company AS (SELECT id FROM companies WHERE id=$1 FOR UPDATE)
+     UPDATE company_memberships AS membership SET role='owner'
+     FROM company, users
+     WHERE membership.company_id=company.id AND membership.user_id=$2 AND membership.user_id=users.id
+       AND membership.status='active' AND users.active AND users.archived_at IS NULL AND users.role='employer'
+     RETURNING membership.user_id AS id, membership.role`, [res.locals.company.id, userId]
+  );
+  if (!member) return res.status(409).json({ error: 'Pilih pemberi kerja dengan akun dan keanggotaan aktif.' });
+  res.json({ member });
 });
 
 adminPeople.put('/companies/:companyId', async (req, res) => {

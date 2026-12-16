@@ -11,7 +11,7 @@ const files = [
   'seeds/job-categories-domestic-and-services.sql', 'schema/cari-kerja.sql', 'schema/promotion-access.sql', 'schema/seeker-profile-details.sql',
   'schema/seeker-personal-details.sql', 'schema/education-levels.sql', 'schema/promotion-onboarding.sql',
   'schema/employer-dashboard.sql', 'schema/company-opening-template.sql', 'schema/lowongan1-brand.sql', 'schema/email-activation.sql',
-  'schema/demo-account-emails.sql', 'schema/email-settings.sql',
+  'schema/demo-account-emails.sql', 'schema/email-settings.sql', 'schema/account-deletion.sql',
   'seeds/skills-operasional-dan-jasa.sql', 'seeds/skills-percetakan-event-dan-jasa.sql', 'seeds/skills-properti-kuliner-dan-jasa.sql',
   'seeds/skills-hewan-perawatan-dan-operasional.sql', 'seeds/skills-penataan-kelompok.sql', 'seeds/skills-ritel-kuliner-dan-layanan-lapangan.sql',
   'seeds/skills-bengkel-ritel-dan-layanan.sql', 'seeds/skills-konveksi-toko-dan-rumah-tangga.sql', 'seeds/skills-perawatan-hajatan-dan-lapangan.sql',

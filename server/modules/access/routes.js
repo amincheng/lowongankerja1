@@ -98,18 +98,19 @@ access.put('/memberships/:companyId/:userId', async (req, res) => {
 });
 
 access.get('/users', async (req, res) => {
-  const { q = '', role = '', before = '' } = req.query;
+  const { q = '', role = '', before = '', archived = '0' } = req.query;
   const cursor = before ? positiveId(before) : null;
   if (typeof q !== 'string' || q.length > 120 || q.includes('\0') ||
-      !['', 'super_admin', 'job_seeker', 'employer', 'support'].includes(role) || (before && !cursor)) {
+      !['', 'super_admin', 'job_seeker', 'employer', 'support'].includes(role) ||
+      !['0', '1'].includes(archived) || (before && !cursor)) {
     return res.status(400).json({ error: 'Filter akun tidak valid.' });
   }
   const { rows } = await pool.query(
     `SELECT id, email, role, active, activation_pending AS "activationPending", email_activation_hash IS NOT NULL AS "emailPending", id = $4 AS "isSelf",
-       chat_suspended_at IS NULL AS "chatEnabled" FROM users
-     WHERE archived_at IS NULL AND strpos(email, lower($1)) > 0 AND ($2 = '' OR role = $2) AND ($3::integer IS NULL OR id < $3)
+       chat_suspended_at IS NULL AS "chatEnabled", archived_at IS NOT NULL AS archived FROM users
+     WHERE (archived_at IS NOT NULL) = $5 AND strpos(email, lower($1)) > 0 AND ($2 = '' OR role = $2) AND ($3::integer IS NULL OR id < $3)
      ORDER BY id DESC LIMIT 26`,
-    [q.trim(), role, cursor, res.locals.adminId]
+    [q.trim(), role, cursor, res.locals.adminId, archived === '1']
   );
   res.json({ users: rows.slice(0, 25), next: rows.length > 25 ? rows[24].id : null });
 });
@@ -153,16 +154,19 @@ access.put('/users/:userId/status', async (req, res) => {
 
 access.delete('/users/:userId', async (req, res) => {
   const userId = positiveId(req.params.userId);
-  if (!userId) return res.status(400).json({ error: 'Akun tidak valid.' });
-  const { rows: [user] } = await pool.query(
-    `WITH archived AS (
-       UPDATE users SET active = false, activation_pending = false, archived_at = now()
-       WHERE id = $1 AND role <> 'super_admin' AND archived_at IS NULL RETURNING id
-     ), disconnected AS (DELETE FROM sessions USING archived WHERE user_id = archived.id)
-     SELECT id FROM archived`, [userId]
+  const { confirmEmail } = req.body ?? {};
+  if (!userId || typeof confirmEmail !== 'string' || !confirmEmail.trim() || confirmEmail.length > 254 || confirmEmail.includes('\0')) {
+    return res.status(400).json({ error: 'Isi email akun untuk mengonfirmasi penghapusan permanen.' });
+  }
+  const { rows: [result] } = await pool.query(
+    'SELECT outcome, files_queued FROM purge_user_account($1, $2, $3)',
+    [res.locals.adminId, userId, confirmEmail.trim().toLowerCase()]
   );
-  if (!user) return res.status(409).json({ error: 'Akun sudah dihapus, tidak tersedia, atau merupakan akun Super Admin.' });
-  res.json({ user });
+  if (result.outcome === 'forbidden') return res.status(403).json({ error: 'Akun Super Admin yang digunakan tidak dapat dihapus sendiri.' });
+  if (result.outcome === 'not-found') return res.status(404).json({ error: 'Akun tidak ditemukan.' });
+  if (result.outcome === 'mismatch') return res.status(409).json({ error: 'Email konfirmasi tidak cocok.' });
+  if (result.outcome === 'needs-owner') return res.status(409).json({ error: 'Akun masih menjadi kepala tim terakhir di sebuah perusahaan. Tetapkan kepala tim lain di profil perusahaan terlebih dahulu.' });
+  res.json({ id: userId, filesQueued: result.files_queued });
 });
 
 access.put('/users/:userId/chat-status', async (req, res) => {

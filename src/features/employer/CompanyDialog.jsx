@@ -61,6 +61,21 @@ export default function CompanyDialog({ companyId, onClose, onSaved, admin = fal
     }
   }
 
+  async function appointOwner(member) {
+    if (!window.confirm('Tetapkan ' + member.email + ' sebagai kepala tim perusahaan ini?')) return;
+    setPending(true);
+    setError('');
+    try {
+      const data = await requestJson(endpoint + '/' + company.id + '/owners/' + member.id, { method: 'PUT' });
+      setMembers(previous => previous.map(item => item.id === member.id ? { ...item, role: data.member.role } : item));
+      onSaved();
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setPending(false);
+    }
+  }
+
   const readOnly = !admin && company?.id && !canUseCompany(company, 'edit_company');
 
   return (
@@ -112,6 +127,8 @@ export default function CompanyDialog({ companyId, onClose, onSaved, admin = fal
             <h3>Tim pemberi kerja</h3>
             <ul>{members.map(member => <li key={member.id}>
               <strong>{member.email}</strong><span>{member.role === 'owner' ? 'Kepala tim' : 'Anggota tim'} · {membershipLabels[member.status]}</span>
+              {member.role === 'member' && member.status === 'active' && member.active &&
+                <button className="secondary" type="button" disabled={pending} onClick={() => appointOwner(member)}>Jadikan kepala tim</button>}
             </li>)}</ul>
           </section>}
           {company.role === 'owner' && <CompanyTeam companyId={company.id} members={members} onMembersChange={setMembers} />}

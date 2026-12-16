@@ -54,6 +54,8 @@ Setelah menyimpan data diri, pencari kerja bisa menambahkan atau mengubah entri 
 
 Di **Dashboard Super Admin → Akun pengguna dan moderasi chat**, Super Admin bisa mengaktifkan dan menonaktifkan akun semua peran serta melihat percakapan. Menonaktifkan akun mengakhiri semua sesinya. Penghapusan chat memakai batas akhir hari WIB dan mencatat jumlah pesan yang dihapus. Jika memilih pengguna tertentu, penghapusan mencakup percakapan yang mereka mulai, balas, atau ikuti sebagai pencari kerja.
 
+Untuk menghapus akun permanen, konfirmasi alamat email akun. Jika akun memimpin perusahaan bersama, tetapkan kepala tim aktif lain dari profil perusahaan terlebih dahulu. Penghapusan membersihkan data akun dari database aktif dan menjadwalkan penghapusan berkas R2. Cadangan lama mengikuti masa retensi cadangan.
+
 Grup wilayah awal mencakup Jabodetabek, Bandung Raya, serta Surabaya dan Sekitarnya. Super Admin bisa mengubah nama, anggota kota/kabupaten, dan visibilitasnya melalui **Grup wilayah pencarian**. Filter lanjutan di hasil pencarian menyaring lowongan menurut kualifikasi pencari kerja dan skill yang dipilih.
 
 Pemberi kerja yang berizin dapat mengatur status di **Kelola status lowongan**. Lowongan yang dinonaktifkan oleh perusahaan dapat ditayangkan kembali oleh perusahaan. Jika pengelola yang menonaktifkannya, perusahaan harus mengirim permintaan aktivasi. Super Admin atau User Support dengan izin moderasi dapat menyetujui atau menolak permintaan di **Moderasi lowongan**.
@@ -120,6 +122,8 @@ Kode disimpan di memori proses web. Jika proses dimulai ulang, minta gambar baru
 Jalankan migrasi `server/database/schema/email-activation.sql` dan `server/database/schema/email-settings.sql` sebelum memperbarui aplikasi. Migrasi ini juga masuk dalam `npm run db:init`. Mode bawaan `REGISTRATION_ACTIVATION_MODE=email` mewajibkan konfigurasi SMTP untuk pendaftaran baru. Jika SMTP gagal saat mengirim, akun tetap menunggu verifikasi.
 
 Jika SMTP belum siap, pengelola dapat memilih `REGISTRATION_ACTIVATION_MODE=admin` secara eksplisit di konfigurasi server dan membuat ulang kontainer web. Akun baru akan menunggu persetujuan Super Admin di dashboard. Akun yang sudah menunggu verifikasi email tetap mengikuti alur email. Setelah tes pengiriman berhasil, kembalikan mode ke `email` untuk pendaftaran baru. Akun yang menunggu persetujuan admin tetap dapat diproses dari dashboard.
+
+Pendaftaran dari **Pasang Iklan Cari Kerja** selalu memakai email aktivasi. Tautannya membawa pencari kerja kembali ke halaman pasang iklan. Setelah mengaktifkan akun dan masuk, pencari kerja dapat melanjutkan pengisian formulir.
 
 1. Buat kunci sekali dengan `openssl rand -hex 32`. Simpan hasilnya sebagai `SMTP_SETTINGS_KEY` di `.env` privat VPS dan cadangkan terpisah dari database. Semua proses web harus memakai kunci yang sama. Jika kunci hilang, konfigurasi tersimpan tidak dapat dibaca.
 2. Atur `PUBLIC_SITE_URL=https://www.lowongan1.com` dan buat ulang kontainer web agar variabel baru terbaca.
