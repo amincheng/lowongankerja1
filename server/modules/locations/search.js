@@ -2,7 +2,8 @@ import { pool } from '../../database/pool.js';
 
 export async function searchLocations(req, res) {
   const { q = '', scope = '' } = req.query;
-  if (typeof q !== 'string' || q.length > 120 || q.includes('\0') || !['', 'city', 'domicile', 'district'].includes(scope)) {
+  if (typeof q !== 'string' || q.length > 120 || q.includes('\0') ||
+      !['', 'candidate', 'city', 'domicile', 'district'].includes(scope)) {
     return res.status(400).json({ error: 'Pencarian lokasi tidak valid.' });
   }
   const term = q.trim().toLowerCase();
@@ -51,7 +52,8 @@ export async function searchLocations(req, res) {
      )
      SELECT key, name, kind, context
      FROM choices
-     WHERE ($2 = '' OR ($2 IN ('city', 'domicile') AND choices.key LIKE 'city:%')
+     WHERE ($2 = '' OR ($2 = 'candidate' AND split_part(choices.key, ':', 1) IN ('province', 'city', 'group'))
+       OR ($2 IN ('city', 'domicile') AND choices.key LIKE 'city:%')
        OR ($2 IN ('district', 'domicile') AND choices.key LIKE 'district:%'))
        AND (strpos(lower(name), $1) > 0
        OR (strpos($1, ',') > 0 AND strpos(lower(concat_ws(', ', name, NULLIF(context, ''))), $1) > 0)
@@ -59,7 +61,7 @@ export async function searchLocations(req, res) {
          SELECT 1 FROM tag_contexts WHERE choices.key = 'tag:' || tag_contexts.tag_id
            AND strpos(lower(concat_ws(', ', choices.name, tag_contexts.context)), $1) > 0
        )))
-     ORDER BY (lower(name) = $1) DESC, (key LIKE 'city:%') DESC,
+     ORDER BY (lower(name) = $1) DESC, ($2 <> 'candidate' AND key LIKE 'city:%') DESC,
        priority, (strpos(lower(name), $1) = 1) DESC, name, context, key
      LIMIT 12`, [term, scope]
   );

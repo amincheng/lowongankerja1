@@ -162,7 +162,7 @@ export default function JobEditDialog({ id, categories, onSaved, onClose }) {
   const skills = useLocationList('/api/jobs/skills', 'skills');
   const error = job?.error || skills?.error;
   useEffect(() => { dialog.current.showModal(); }, []);
-  return <dialog ref={dialog} className="job-posting-dialog" aria-labelledby="job-editor-heading" onClose={onClose}
+  return <dialog ref={dialog} className="job-posting-dialog job-posting-fullscreen" aria-labelledby="job-editor-heading" onClose={onClose}
     onCancel={event => { if (pending) event.preventDefault(); }}>
     <div className="dialog-heading">
       <h2 id="job-editor-heading">Detail dan edit lowongan</h2>

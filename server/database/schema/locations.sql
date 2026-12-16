@@ -64,7 +64,7 @@ VALUES
   ('ID', '18', 'Lampung'),
   ('ID', '19', 'Kepulauan Bangka Belitung'),
   ('ID', '21', 'Kepulauan Riau'),
-  ('ID', '31', 'Daerah Khusus Ibukota Jakarta'),
+  ('ID', '31', 'Jakarta'),
   ('ID', '32', 'Jawa Barat'),
   ('ID', '33', 'Jawa Tengah'),
   ('ID', '34', 'Daerah Istimewa Yogyakarta'),

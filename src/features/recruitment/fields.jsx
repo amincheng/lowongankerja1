@@ -24,11 +24,6 @@ export function recruitmentFormValues(fields, skillIds) {
 export function RecruitmentFields({ catalog, skillIds, onSkillsChange, initial }) {
   const [whatsapp, setWhatsapp] = useState(Boolean(initial?.whatsapp));
   const [email, setEmail] = useState(Boolean(initial?.applicationEmail));
-  const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState('');
-  const choices = catalog.filter(skill => !skillIds.includes(skill.id) &&
-    (skill.name + ' ' + skill.group).toLowerCase().includes(query.trim().toLowerCase()));
-
   return <>
     <fieldset className="profile-fields">
       <legend>Cara melamar dan menghubungi</legend>
@@ -50,27 +45,38 @@ export function RecruitmentFields({ catalog, skillIds, onSkillsChange, initial }
         <label>Usia maksimum<input name="maxAge" type="number" min={15} max={100} defaultValue={initial?.maxAge} /></label>
         <label>Pengalaman kerja minimum (bulan)<input name="experience" type="number" min={0} max={960} defaultValue={initial?.experience} /></label>
       </div>
-      <label>Cari skill wajib<input type="search" value={query} onChange={event => {
-        setQuery(event.target.value);
-        setSelected('');
-      }} /></label>
-      <div className="skill-picker">
-        <select aria-label="Pilih skill wajib" value={selected} onChange={event => setSelected(event.target.value)}>
-          <option value="">Pilih dari master skill</option>
-          {choices.map(skill => <option key={skill.id} value={skill.id}>{skill.name} · {skill.group}</option>)}
-        </select>
-        <button className="secondary" type="button" disabled={!selected || skillIds.length >= 30} onClick={() => {
-          onSkillsChange([...skillIds, Number(selected)]);
-          setSelected('');
-          setQuery('');
-        }}>Tambah</button>
-      </div>
-      {skillIds.length > 0 && <div className="account-actions">
-        {catalog.filter(skill => skillIds.includes(skill.id)).map(skill => (
-          <button className="secondary" key={skill.id} type="button" aria-label={'Hapus skill ' + skill.name}
-            onClick={() => onSkillsChange(skillIds.filter(id => id !== skill.id))}>{skill.name} ×</button>
-        ))}
-      </div>}
+      <SkillPicker catalog={catalog} skillIds={skillIds} onSkillsChange={onSkillsChange}
+        searchLabel="Cari skill wajib" selectLabel="Pilih skill wajib" />
     </fieldset>
+  </>;
+}
+export function SkillPicker({ catalog, skillIds, onSkillsChange, searchLabel, selectLabel, limit = 30 }) {
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState('');
+  const choices = catalog.filter(skill => !skillIds.includes(skill.id) &&
+    (skill.name + ' ' + skill.group).toLowerCase().includes(query.trim().toLowerCase()));
+
+  return <>
+    <label>{searchLabel}<input type="search" value={query} onChange={event => {
+      setQuery(event.target.value);
+      setSelected('');
+    }} /></label>
+    <div className="skill-picker">
+      <select aria-label={selectLabel} value={selected} onChange={event => setSelected(event.target.value)}>
+        <option value="">Pilih dari master skill</option>
+        {choices.map(skill => <option key={skill.id} value={skill.id}>{skill.name} · {skill.group}</option>)}
+      </select>
+      <button className="secondary" type="button" disabled={!selected || skillIds.length >= limit} onClick={() => {
+        onSkillsChange([...skillIds, Number(selected)]);
+        setSelected('');
+        setQuery('');
+      }}>Tambah</button>
+    </div>
+    {skillIds.length > 0 && <div className="account-actions">
+      {catalog.filter(skill => skillIds.includes(skill.id)).map(skill => (
+        <button className="secondary" key={skill.id} type="button" aria-label={'Hapus skill ' + skill.name}
+          onClick={() => onSkillsChange(skillIds.filter(id => id !== skill.id))}>{skill.name} ×</button>
+      ))}
+    </div>}
   </>;
 }

@@ -6,6 +6,7 @@ import { canUseCompany } from '../../shared/permissions.jsx';
 import { accessStatuses, contactApi, PromotionAccessInbox, scopes } from './PromotionAccess.jsx';
 import CandidatePortrait from '../storage/CandidatePortrait.jsx';
 import PromotionSignup from './PromotionSignup.jsx';
+import { SkillPicker } from '../recruitment/fields.jsx';
 import {
   availabilityOptions, directoryPath, educationOptions, experienceOptions, genderOptions, jsonOptions, OptionField,
   optionLabel, ownApi, promotionEditorPath, promotionStatuses, publicApi, RegionField, TaxonomyFields, usePromotionCatalog
@@ -25,16 +26,18 @@ function PromotionIdentity({ promotion, linked = false }) {
   </div>;
 }
 
-const emptyFilters = { q: '', category: '', subcategory: '', city: null, employment: '', experience: '',
-  education: '', skill: '' };
+const emptyFilters = { q: '', category: '', subcategory: '', location: null, employment: '', experience: '',
+  education: '', skillIds: [], minAge: '', maxAge: '', gender: '' };
 
 function PromotionFilters({ filters, onSearch }) {
   const [draft, setDraft] = useState(filters);
+  const [filterRevision, setFilterRevision] = useState(0);
   const catalog = usePromotionCatalog();
+  const invalidAges = Boolean(draft.minAge && draft.maxAge && Number(draft.minAge) > Number(draft.maxAge));
   const update = (name, value) => setDraft(previous => ({ ...previous, [name]: value }));
   return <form className="application dashboard-panel promotion-filters" onSubmit={event => {
     event.preventDefault();
-    onSearch(draft);
+    if (!invalidAges) onSearch(draft);
   }}>
     <label>Cari posisi atau nama tampil
       <input value={draft.q} maxLength={120} onChange={event => update('q', event.target.value)} />
@@ -42,7 +45,11 @@ function PromotionFilters({ filters, onSearch }) {
     <TaxonomyFields categories={catalog.categories} category={draft.category} subcategory={draft.subcategory}
       onCategory={category => setDraft(previous => ({ ...previous, category, subcategory: '' }))}
       onSubcategory={value => update('subcategory', value)} />
-    <RegionField label="Kota domisili atau penempatan" scope="city" selected={draft.city} onChange={value => update('city', value)} />
+    <div className="form-columns">
+      <RegionField key={filterRevision} label="Domisili atau lokasi penempatan" scope="candidate"
+        selected={draft.location} onChange={value => update('location', value)}
+        hint="Pilih grup wilayah, provinsi, atau kota dari saran. Contoh Jabodetabek, Jawa Barat, atau Bandung." />
+    </div>
     <details>
       <summary>Filter lanjutan</summary>
       <div className="form-columns">
@@ -52,15 +59,27 @@ function PromotionFilters({ filters, onSearch }) {
           value={draft.experience} onChange={value => update('experience', value)} />
         <OptionField label="Pendidikan" options={educationOptions} empty="Semua pendidikan"
           value={draft.education} onChange={value => update('education', value)} />
-        <OptionField label="Keahlian" options={catalog.skills.map(({ id, name }) => [id, name])} empty="Semua keahlian"
-          value={draft.skill} onChange={value => update('skill', value)} />
+        <OptionField label="Jenis kelamin" options={genderOptions} empty="Semua jenis kelamin"
+          value={draft.gender} onChange={value => update('gender', value)} />
+        <label>Usia minimum (tahun)<input type="number" min={15} max={100} value={draft.minAge}
+          aria-invalid={invalidAges} onChange={event => update('minAge', event.target.value)} /></label>
+        <label>Usia maksimum (tahun)<input type="number" min={15} max={100} value={draft.maxAge}
+          aria-invalid={invalidAges} onChange={event => update('maxAge', event.target.value)} /></label>
       </div>
+      {invalidAges && <p className="error" role="alert">Usia maksimum harus sama dengan atau lebih besar dari usia minimum.</p>}
+      <fieldset className="profile-fields">
+        <legend>Keahlian</legend>
+        <small>Hasil mencakup kandidat yang memiliki semua keahlian yang dipilih.</small>
+        <SkillPicker key={filterRevision} catalog={catalog.skills} skillIds={draft.skillIds}
+          onSkillsChange={ids => update('skillIds', ids)} searchLabel="Cari keahlian" selectLabel="Pilih keahlian" limit={20} />
+      </fieldset>
     </details>
     {catalog.error && <p className="error">{catalog.error}</p>}
     <div className="account-actions">
       <button className="primary">Cari kandidat</button>
       <button className="secondary" type="button" onClick={() => {
         setDraft(emptyFilters);
+        setFilterRevision(value => value + 1);
         onSearch(emptyFilters);
       }}>Reset filter</button>
     </div>
@@ -71,7 +90,9 @@ export function PromotionList({ directory = false, user, checkingSession }) {
   const [retry, setRetry] = useState(0);
   const [filters, setFilters] = useState(emptyFilters);
   const [page, setPage] = useState(1);
-  const query = new URLSearchParams({ ...filters, city: filters.city?.key ?? '', page, directory: directory ? '1' : '', refresh: retry });
+  const { location, skillIds, ...criteria } = filters;
+  const query = new URLSearchParams({ ...criteria, skills: skillIds.join(','), locationKey: location?.key ?? '',
+    page, directory: directory ? '1' : '', refresh: retry });
   const result = useLocationList(publicApi + '?' + query, null);
   const items = result?.items?.promotions;
   useEffect(() => {

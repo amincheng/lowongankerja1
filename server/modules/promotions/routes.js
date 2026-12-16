@@ -11,7 +11,9 @@ import { whatsappEnabled, whatsappVerification } from './whatsapp.js';
 import { candidateCv } from '../storage/candidate-cv.js';
 import { readProfilePhoto } from '../storage/profile-photo.js';
 import { readPromotionDefaults } from './profile-defaults.js';
+import { validGender } from '../recruitment/rules.js';
 import { regionKey } from './validation.js';
+import { isCountryCode, isProvinceCode } from '../locations/tags.js';
 import { deleteObject, getObject, putObject, sendObject, storageEnabled } from '../storage/r2.js';
 import { detectImage, imageTypes, maxResizedBytes, resizedImageType, shrinkImage } from '../storage/image.js';
 
@@ -50,35 +52,76 @@ publicPromotions.use((_req, res, next) => {
   next();
 });
 
+function readCandidateLocation(key) {
+  if (key === '') return ['', null, null, null, null];
+  const city = regionKey(key, false);
+  if (city) return ['city', ...city.slice(0, 3), null];
+  const [kind, country, province, ...extra] = key.split(':');
+  if (kind === 'province' && !extra.length && isCountryCode(country) && isProvinceCode(province)) {
+    return [kind, country, province, null, null];
+  }
+  const groupId = kind === 'group' && province === undefined ? positiveId(country) : null;
+  return groupId ? [kind, null, null, null, groupId] : null;
+}
+
 publicPromotions.get('/', async (req, res) => {
-  const { q = '', category = '', subcategory = '', city = '', employment = '', experience = '',
-    education = '', skill = '', page = '1', directory = '' } = req.query;
+  const { q = '', category = '', subcategory = '', city = '', locationKey = city, employment = '', experience = '',
+    education = '', skill = '', skills = skill, minAge = '', maxAge = '', gender = '', page = '1', directory = '' } = req.query;
   const subcategoryId = positiveId(subcategory);
-  const skillId = positiveId(skill);
+  const skillIds = skills === '' ? [] : typeof skills === 'string' && skills.length <= 219 ? skills.split(',').map(positiveId) : null;
   const integer = (value, min, max) => /^\d+$/.test(value) && Number(value) >= min && Number(value) <= max;
-  if ([q, category, subcategory, city, employment, experience, education, skill, page, directory]
+  if ([q, category, subcategory, city, locationKey, employment, experience, education, minAge, maxAge, gender, page, directory]
     .some(value => typeof value !== 'string' || value.length > 150 || value.includes('\0')) ||
-    (city && !regionKey(city, false)) || (subcategory && !subcategoryId) || (skill && !skillId) ||
+    (city && !regionKey(city, false)) || (subcategory && !subcategoryId) ||
+    !skillIds || skillIds.length > 20 || skillIds.includes(null) ||
+    (minAge && !integer(minAge, 15, 100)) || (maxAge && !integer(maxAge, 15, 100)) ||
+    (minAge && maxAge && Number(minAge) > Number(maxAge)) || (gender && !validGender(gender)) ||
     (education && !integer(education, 1, 6)) || !integer(page, 1, 100)) {
     return res.status(400).json({ error: 'Periksa filter pencarian kandidat.' });
   }
+  const location = readCandidateLocation(locationKey);
+  if (!location) return res.status(400).json({ error: 'Pilih lokasi kandidat dari daftar.' });
+  const [kind, country, province, cityCode, groupId] = location;
   const limit = directory === '1' ? 20 : 10;
   const { rows } = await pool.query(
-    `SELECT ${cardFields} FROM candidate_promotions AS promotion JOIN users ON users.id = promotion.user_id
+    `WITH group_cities AS (
+       SELECT member.country_code, member.province_code, member.city_code
+       FROM region_groups AS groups JOIN region_group_cities AS member ON member.region_group_id = groups.id
+       WHERE groups.active AND groups.id = $14::integer
+     )
+     SELECT ${cardFields} FROM candidate_promotions AS promotion JOIN users ON users.id = promotion.user_id
      WHERE ${visible}
      AND strpos(lower(concat_ws(' ', headline, display_name)), lower($1)) > 0
      AND ($2 = '' OR promotion.category = $2)
      AND ($3::integer IS NULL OR promotion.subcategory_id = $3)
-     AND ($4 = '' OR details->'preferredCities' @> jsonb_build_array(jsonb_build_object('key', $4::text))
-       OR details->'domicile'->>'key' = $4 OR left(details->'domicile'->>'key', length($4) + 5) =
-         'district:' || substr($4, 6) || ':')
+     AND ($4 = '' OR EXISTS (
+       SELECT FROM (
+         SELECT details->'domicile'->>'key' AS key
+         UNION ALL
+         SELECT city->>'key' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(details->'preferredCities') = 'array'
+           THEN details->'preferredCities' ELSE '[]'::jsonb END) AS city
+       ) AS candidate
+       CROSS JOIN LATERAL (SELECT split_part(candidate.key, ':', 1) AS kind, split_part(candidate.key, ':', 2) AS country,
+         split_part(candidate.key, ':', 3) AS province, split_part(candidate.key, ':', 4) AS city) AS region
+       WHERE ($4 = 'province' AND region.kind IN ('province', 'city', 'district')
+         AND (region.country, region.province) = ($11, $12))
+         OR (region.kind IN ('city', 'district') AND (
+           ($4 = 'city' AND (region.country, region.province, region.city) = ($11, $12, $13))
+           OR ($4 = 'group' AND EXISTS (SELECT FROM group_cities AS member
+             WHERE (member.country_code, member.province_code, member.city_code) = (region.country, region.province, region.city)))
+         ))
+     ))
      AND ($5 = '' OR details->'employmentTypes' ? $5)
      AND ($6 = '' OR details->>'experience' = $6)
      AND ($7 = '' OR details->>'education' = $7)
-     AND ($8::integer IS NULL OR details->'skillIds' @> jsonb_build_array($8::integer))
+     AND (cardinality($8::integer[]) = 0 OR details->'skillIds' @> to_jsonb($8::integer[]))
+     AND ($15 = '' OR details->>'gender' = $15)
+     AND (($16::integer IS NULL AND $17::integer IS NULL) OR CASE WHEN details->>'age' ~ '^[0-9]{1,3}$'
+       THEN (details->>'age')::integer BETWEEN COALESCE($16, 15) AND COALESCE($17, 100)
+       ELSE false END)
      ORDER BY published_at DESC, promotion.code LIMIT $9 OFFSET $10`,
-    [q.trim(), category, subcategoryId, city, employment, experience, education, skillId,
-      limit + 1, (Number(page) - 1) * limit]
+    [q.trim(), category, subcategoryId, kind, employment, experience, education, skillIds,
+      limit + 1, (Number(page) - 1) * limit, country, province, cityCode, groupId, gender, minAge || null, maxAge || null]
   );
   res.json({ promotions: rows.slice(0, limit), next: rows.length > limit });
 });

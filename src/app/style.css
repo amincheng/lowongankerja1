@@ -417,10 +417,14 @@ dialog h2 { margin: 14px 0 3px; letter-spacing: -.035em; }
 .promotion-example-title { background: none; border: 0; padding: 3px 0; text-align: left; }
 .promotion-verification { margin-top: 8px; }
 @media (max-width: 680px) {
-  .promotion-fullscreen .form-columns { grid-template-columns: minmax(0, 1fr); }
+  .promotion-fullscreen .form-columns, .promotion-filters .form-columns { grid-template-columns: minmax(0, 1fr); }
 }
 .promotion-filters { margin: 16px 0; }
 .promotion-filters summary { cursor: pointer; margin-block: 6px 12px; font-weight: 600; }
+.promotion-filters .location-search { border: 0; }
+.promotion-filters .location-search label { flex: 1; min-width: 0; }
+.promotion-filters .location-search label svg { position: absolute; inset-inline-start: 9px; pointer-events: none; }
+.promotion-filters .location-search input { min-width: 0; padding-inline-start: 36px; }
 .promotion-editor small { display: block; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .promotion-field { display: grid; gap: 5px; }
 .promotion-region small { margin-top: 5px; }
