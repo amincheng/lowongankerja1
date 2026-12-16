@@ -66,6 +66,8 @@ GRANT UPDATE (address) ON job_work_locations TO loker1_app;
 GRANT DELETE ON job_work_locations, job_work_location_tags, job_locations, job_required_skills TO loker1_app;
 GRANT SELECT, INSERT, DELETE ON job_additional_subcategories, location_tag_regions TO loker1_app;
 GRANT SELECT, INSERT, UPDATE ON site_copy, candidate_promotions TO loker1_app;
+GRANT SELECT, UPDATE ON promotion_settings TO loker1_app;
+GRANT USAGE, SELECT ON SEQUENCE candidate_promotions_id_seq TO loker1_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON promotion_whatsapp_challenges TO loker1_app;
 GRANT SELECT, INSERT, DELETE ON promotion_otp_requests, promotion_contact_reveals TO loker1_app;
 GRANT SELECT, INSERT, UPDATE ON promotion_access_requests TO loker1_app;

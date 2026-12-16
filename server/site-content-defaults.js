@@ -80,7 +80,7 @@ export const defaultSiteContent = {
       {
         "id": "lamaran-dan-chat",
         "title": "Lamaran dan komunikasi",
-        "body": "Untuk melamar lewat sistem, masuk dengan akun pencari kerja yang aktif. Periksa kembali isi lamaran dan dokumen sebelum mengirimnya. Gunakan chat untuk komunikasi terkait pekerjaan dan hormati privasi pengguna lain. Pesan berisi penipuan, ancaman, pelecehan, atau spam dapat dimoderasi. Jika diarahkan ke kanal lain, periksa identitas penerima sebelum mengirim dokumen.\n\nSaat menerbitkan iklan Cari Kerja, gunakan informasi dan foto yang berhak Anda tampilkan. Cantumkan informasi yang relevan dengan pencarian kerja. Anda dapat menyembunyikan iklan kapan saja. Iklan aktif selama 30 hari dan dapat diperpanjang."
+        "body": "Untuk melamar lewat sistem, masuk dengan akun pencari kerja yang aktif. Periksa kembali isi lamaran dan dokumen sebelum mengirimnya. Gunakan chat untuk komunikasi terkait pekerjaan dan hormati privasi pengguna lain. Pesan berisi penipuan, ancaman, pelecehan, atau spam dapat dimoderasi. Jika diarahkan ke kanal lain, periksa identitas penerima sebelum mengirim dokumen.\n\nSaat menerbitkan iklan Cari Kerja, gunakan informasi dan foto yang berhak Anda tampilkan. Cantumkan informasi yang relevan dengan pencarian kerja. Anda dapat menyembunyikan iklan kapan saja. Masa tayang iklan berbayar mengikuti ketentuan saat pengajuan dan dihitung sejak pengelola mengaktifkannya."
       },
       {
         "id": "paket-iklan",

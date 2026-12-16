@@ -167,6 +167,14 @@ docker compose -f compose.production.yaml exec -T -e DB_RUNTIME_PASSWORD db \
 unset DB_RUNTIME_PASSWORD
 ```
 
+## Kuota dan pembayaran iklan Cari Kerja
+
+Atur nomor e-wallet dan WhatsApp, biaya iklan tambahan, kuota gratis, serta masa aktif iklan berbayar di **Dashboard Super Admin → Pengaturan iklan Cari Kerja**. Kuota bawaan adalah satu iklan gratis yang aktif selama 20 tahun. Iklan tambahan dapat diajukan setelah nomor dan biaya ditetapkan. Nilai transfer dan durasi disimpan saat pengajuan. Durasi iklan berbayar diatur dalam tahun, dengan nilai bawaan dua tahun sejak aktivasi. Petugas memeriksa transfer lalu memasukkan referensi transaksi di **Cari Kerja** untuk menayangkan iklan berbayar. Izin **Moderasi dan konfirmasi pembayaran Cari Kerja** dapat diberikan kepada tim support. Lowongan menggunakan durasi bawaan lima tahun jika jadwal atau paket tidak menentukan akhir tayang.
+
+Data pengguna baru menyimpan waktu pendaftaran dan aktivasi pertama. Tanggal historis yang belum tercatat ditampilkan kosong. Tampilan administrasi menggunakan WIB. Tanggal input iklan Cari Kerja lama diestimasi dari waktu mulai tayang atau pembaruan yang sudah tersedia.
+
+Migrasi `server/database/schema/promotion-payments.sql` mengubah relasi iklan Cari Kerja dari satu iklan per pengguna menjadi beberapa iklan. Image web sebelum migrasi ini mengandalkan keunikan `user_id`. Jalankan rilis ini dengan `DEPLOY_SCHEMA_REQUIRES_NEW_WEB=1` agar kegagalan setelah migrasi mempertahankan mode maintenance dan mencegah pemulihan otomatis ke image lama. Jika pemulihan perlu kembali ke image tersebut, pulihkan database dari cadangan sebelum migrasi saat maintenance aktif dan sebelum lalu lintas penulisan dibuka, atau gunakan image perbaikan yang mendukung struktur baru. Uji pemulihan pada salinan database sebelum rilis.
+
 ## Riwayat deploy dan pemeliharaan database
 
 Untuk rilis produksi setelah PostgreSQL disiapkan, isi `DEPLOY_MAINTENANCE_PROXY` dengan nama kontainer Caddy. Jalankan `bash scripts/deploy-production.sh <versi-rilis>` dengan tag rilis atau SHA commit sumber. Setelah image siap, skrip menampilkan mode pemeliharaan, menghentikan aplikasi, membuat cadangan PostgreSQL, lalu menjalankan migrasi. Situs dibuka kembali setelah aplikasi sehat. Jika rilis gagal, skrip mencoba menjalankan image web sebelumnya. Migrasi yang sudah berhasil tetap berlaku, jadi perubahan skema harus kompatibel dengan kedua versi web saat rilis.
@@ -196,11 +204,11 @@ Lowongan dan perusahaan contoh bersifat fiktif. Gunakan data contoh saat menguji
 
 ## Cari Kerja
 
-Jalankan `npm run db:init` sebelum menjalankan versi web ini. Data iklan promosi diri lama dipertahankan sebagai draf agar pemiliknya dapat melengkapi isian baru dan memverifikasi nomor WhatsApp. Satu akun pencari kerja dapat mengelola satu iklan.
+Jalankan `npm run db:init` sebelum menjalankan versi web ini. Data iklan promosi diri lama dipertahankan sebagai draf agar pemiliknya dapat melengkapi isian baru dan memverifikasi nomor WhatsApp. Pencari kerja dapat mengedit iklan aktif atau mengajukan iklan tambahan.
 
 Isi `TWILIO_VERIFY_SERVICE_SID`, `TWILIO_API_KEY_SID`, dan `TWILIO_API_KEY_SECRET` di konfigurasi server dengan kredensial dari Twilio Verify dan aktifkan kanal WhatsApp pada layanan tersebut. Tanpa konfigurasi ini, pengguna dapat menyimpan draf. Penerbitan mensyaratkan verifikasi nomor WhatsApp melalui OTP. [Dokumentasi Twilio Verify WhatsApp](https://www.twilio.com/docs/verify/whatsapp)
 
-Setiap iklan aktif selama 30 hari. Pengingat email menggunakan pengaturan SMTP dan URL situs yang sama dengan email posting lowongan. Dengan konfigurasi SMTP tersebut, proses web memeriksa pengingat secara berkala dan mengirimnya dalam tiga hari terakhir masa tayang. Foto dan CV menggunakan pengaturan penyimpanan R2 yang sudah ada.
+Pengingat email untuk iklan berbayar menggunakan pengaturan SMTP dan URL situs yang sama dengan email posting lowongan. Dengan konfigurasi SMTP tersebut, proses web memeriksa pengingat secara berkala dan mengirimnya dalam tiga hari terakhir masa tayang. Foto dan CV menggunakan pengaturan penyimpanan R2 yang sudah ada.
 
 ## Domain Lowongan1 dan pemindahan VPS
 

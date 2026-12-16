@@ -18,6 +18,6 @@ export default function JobScheduleFields({ startsAt, endsAt, listingDays }) {
     </div>
     <p>{startsAt ? '' : 'Kosongkan mulai tayang untuk menerbitkan segera. '}
       {listingDays ? 'Jika akhir tayang kosong, masa tayang mengikuti paket ' + listingDays + ' hari.' :
-        'Jika akhir tayang kosong, iklan tayang tanpa batas waktu.'}</p>
+        'Akhir tayang boleh dikosongkan untuk menggunakan pengaturan bawaan.'}</p>
   </fieldset>;
 }

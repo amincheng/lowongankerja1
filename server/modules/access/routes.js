@@ -107,11 +107,13 @@ access.get('/users', async (req, res) => {
   }
   const { rows } = await pool.query(
     `SELECT id, email, role, active, activation_pending AS "activationPending",
+       registered_at AS "registeredAt", activated_at AS "activatedAt",
        (email_activation_hash IS NOT NULL OR (role='employer' AND activation_pending AND email_verified_at IS NULL)) AS "emailPending",
        id = $4 AS "isSelf",
        chat_suspended_at IS NULL AS "chatEnabled", archived_at IS NOT NULL AS archived FROM users
-     WHERE (archived_at IS NOT NULL) = $5 AND strpos(email, lower($1)) > 0 AND ($2 = '' OR role = $2) AND ($3::integer IS NULL OR id < $3)
-     ORDER BY id DESC LIMIT 26`,
+     WHERE (archived_at IS NOT NULL) = $5 AND strpos(email, lower($1)) > 0 AND ($2 = '' OR role = $2) AND ($3::integer IS NULL OR (COALESCE(registered_at, '-infinity'), id) <
+       (COALESCE((SELECT registered_at FROM users WHERE id = $3), '-infinity'), $3))
+     ORDER BY registered_at DESC NULLS LAST, id DESC LIMIT 26`,
     [q.trim(), role, cursor, res.locals.adminId, archived === '1']
   );
   res.json({ users: rows.slice(0, 25), next: rows.length > 25 ? rows[24].id : null });

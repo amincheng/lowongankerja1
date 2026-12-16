@@ -23,6 +23,7 @@ import AdminRecords from './AdminRecords.jsx';
 import RecentChats from './RecentChats.jsx';
 import DatabaseBackup from './DatabaseBackup.jsx';
 import PromotionAdmin from '../promotions/PromotionAdmin.jsx';
+import PromotionSettings from '../promotions/PromotionSettings.jsx';
 import { directoryPath, promotionEditorPath } from '../promotions/PromotionFields.jsx';
 import { PromotionAccessInbox } from '../promotions/PromotionAccess.jsx';
 import { ApplicationHistory, CandidateDirectory, HiringInbox } from '../recruitment/RecruitmentDashboard.jsx';
@@ -107,7 +108,7 @@ const adminMenu = [
   ]],
   ['Pengaturan', [
     ['page-titles', 'Judul halaman'], ['site-copy', 'Isi halaman dan copyright'], ['email', 'Pengaturan Email'], ['storage', 'Penyimpanan R2'],
-    ['backup', 'Cadangan PostgreSQL'], ['history', 'Riwayat deploy dan database']
+    ['promotion-settings', 'Pengaturan iklan Cari Kerja'], ['backup', 'Cadangan PostgreSQL'], ['history', 'Riwayat deploy dan database']
   ]]
 ];
 
@@ -124,6 +125,7 @@ function SuperAdminSections({ data, categories, section, onNavigate, onUpdated, 
   function content() {
     switch (active) {
       case 'promotions': return <PromotionAdmin />;
+      case 'promotion-settings': return <PromotionSettings />;
       case 'overview': return <AdminOverview data={data} onOpen={onNavigate} onChat={onChat} />;
       case 'postings': return <StaffPosting categories={categories} canSearchAllTags />;
       case 'moderation': return <PublicationManagement key={active} website canEdit canDelete categories={categories} onUpdated={onUpdated} />;
@@ -184,7 +186,8 @@ function SupportOverview({ data, categories }) {
       <h2>Ringkasan keanggotaan</h2>
       <Metrics items={Object.entries(membershipLabels).map(([status, label]) => [label, membershipCounts.get(status) ?? 0])} />
     </section>}
-    {permissions.includes('activate_users') && <PendingAccounts />}
+    {permissions.includes('activate_users') && <PendingAccounts allAccounts /> }
+    {permissions.includes('manage_promotions') && <PromotionAdmin />}
     {(permissions.includes('manage_job_publication') || permissions.includes('edit_job_listings') ||
       permissions.includes('post_employer_jobs') || permissions.includes('delete_job_listings')) &&
       <PublicationManagement website categories={categories} canEdit={permissions.includes('edit_job_listings') || permissions.includes('post_employer_jobs')}

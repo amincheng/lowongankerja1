@@ -61,7 +61,7 @@ export function CompanyCredits({ companies, revision }) {
     {catalog?.items?.length > 0 && <>
       <h3>Paket yang ditawarkan</h3>
       <ul className="company-list">{catalog.items.map(item => <li key={item.code}>
-        <div><strong>{item.name}</strong><p>{item.listingDays ? 'Tayang ' + item.listingDays + ' hari' : 'Tayang tanpa batas waktu'}
+        <div><strong>{item.name}</strong><p>{item.listingDays ? 'Tayang ' + item.listingDays + ' hari' : 'Masa tayang bawaan'}
           {item.premiumDays ? ' · Premium ' + item.premiumDays + ' hari' : ''}</p></div>
         <span>{item.price ? idr.format(item.price) + ' per iklan' : 'Gratis'}</span>
       </li>)}</ul>

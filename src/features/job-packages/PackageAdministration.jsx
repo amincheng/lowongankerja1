@@ -119,7 +119,7 @@ export default function PackageAdministration() {
         {kind === 'free' && <label>Kuota bawaan seumur perusahaan<input name="defaultQuota" type="number" min={0} max={10000} defaultValue={draft.defaultQuota ?? ''} /></label>}
       </div>
       <label className="recruitment-checkbox"><input name="active" type="checkbox" defaultChecked={draft.active} /> Tawarkan paket ini</label>
-      {kind === 'free' && <p>Kolom kuota dan masa tayang yang kosong berarti tanpa batas. Perubahan masa tayang berlaku untuk pemakaian berikutnya.</p>}
+      {kind === 'free' && <p>Kuota kosong berarti tanpa batas. Masa tayang bawaan adalah 5 tahun jika kolomnya kosong. Perubahan berlaku untuk pemakaian berikutnya.</p>}
       <div className="account-actions">
         <button className="primary" disabled={busy}>Simpan paket</button>
         {selected && selected.kind !== 'free' && <button type="button" className="secondary master-delete" disabled={busy}

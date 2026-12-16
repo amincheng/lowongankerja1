@@ -6,6 +6,8 @@ import { downloadCv } from '../storage/candidate-cv.js';
 import { activeCandidate, promotionVisible, validPromotionCode } from './visibility.js';
 import { authorizedPromotion, granted, recruiterAccessRequests } from './access-requests.js';
 import { workHistoryFields } from '../job-seekers/work-history.js';
+import { requireWebsitePermission } from '../jobs/publication.js';
+import { readPromotionSettings, savePromotionSettings } from './settings.js';
 
 export const promotionContact = Router();
 export const promotionAdmin = Router();
@@ -87,16 +89,28 @@ promotionContact.get('/:code/cv', async (req, res) => {
   await downloadCv(res, document);
 });
 
-promotionAdmin.use(requireSuperAdmin);
+promotionAdmin.get('/settings', requireSuperAdmin, async (_req, res) => res.json({ settings: await readPromotionSettings() }));
+promotionAdmin.put('/settings', requireSuperAdmin, savePromotionSettings);
+promotionAdmin.use(requireWebsitePermission('manage_promotions'));
 promotionAdmin.get('/', async (req, res) => {
   const before = req.query.before === undefined ? null : positiveId(req.query.before);
-  if (req.query.before !== undefined && !before) return res.status(400).json({ error: 'Halaman tidak valid.' });
+  const payments = req.query.payments ?? '0';
+  const search = req.query.q ?? '';
+  if ((req.query.before !== undefined && !before) || !['0', '1'].includes(payments) ||
+      typeof search !== 'string' || search.length > 120 || search.includes('\0')) {
+    return res.status(400).json({ error: 'Filter iklan tidak valid.' });
+  }
   const { rows } = await pool.query(
-    `SELECT promotion.user_id AS id, code, headline, users.email, moderated_at AS "moderatedAt",
-       (${promotionVisible} AND ${activeCandidate}) IS TRUE AS active, expires_at AS "expiresAt"
+    `SELECT promotion.id, promotion.code, headline, users.email, moderated_at AS "moderatedAt",
+       (${promotionVisible} AND ${activeCandidate}) IS TRUE AS active, expires_at AS "expiresAt",
+       created_at AS "createdAt", listing_starts_at AS "startsAt", payment_requested_at AS "requestedAt",
+       payment_amount AS "paymentAmount", payment_years AS "paymentYears", payment_days AS "paymentDays", paid_at AS "paidAt",
+       payment_reference AS "paymentReference"
      FROM candidate_promotions AS promotion JOIN users ON users.id = promotion.user_id
-     WHERE ($1::integer IS NULL OR promotion.user_id < $1) AND headline <> ''
-     ORDER BY promotion.user_id DESC LIMIT 26`, [before]
+     WHERE ($1::integer IS NULL OR promotion.id < $1) AND headline <> ''
+       AND (NOT $2::boolean OR (payment_requested_at IS NOT NULL AND paid_at IS NULL))
+       AND strpos(lower(concat_ws(' ', promotion.code, headline, users.email)), lower($3)) > 0
+     ORDER BY promotion.id DESC LIMIT 26`, [before, payments === '1', search.trim()]
   );
   res.json({ items: rows.slice(0, 25), next: rows.length > 25 ? rows[24].id : null });
 });
@@ -110,4 +124,33 @@ promotionAdmin.put('/:code', async (req, res) => {
   );
   if (!rowCount) return notFound(res);
   res.json({ hidden });
+});
+
+promotionAdmin.post('/:code/payment', async (req, res) => {
+  const reference = typeof req.body?.reference === 'string' ? req.body.reference.trim() : '';
+  if (!validPromotionCode(req.params.code) || reference.length < 3 || reference.length > 120 || /[\x00-\x1f]/.test(reference) ||
+      req.body?.confirmed !== true) {
+    return res.status(400).json({ error: 'Konfirmasi transfer dan isi referensi pembayarannya.' });
+  }
+  try {
+    const { rows: [ad] } = await pool.query(
+      `UPDATE candidate_promotions AS promotion SET paid_at = now(), paid_by = $2, payment_reference = $3,
+         listing_starts_at = now(), published_at = now(), expires_at = now() + CASE WHEN payment_years IS NOT NULL THEN make_interval(years => payment_years)
+           ELSE make_interval(days => payment_days) END,
+         hired_at = NULL, updated_at = now(), reminder_sent_at = NULL, reminder_claimed_at = NULL
+       FROM users WHERE promotion.code = $1 AND users.id = promotion.user_id AND ${activeCandidate}
+         AND users.archived_at IS NULL AND payment_requested_at IS NOT NULL AND paid_at IS NULL
+         AND moderated_at IS NULL AND verified_whatsapp = whatsapp_number
+         AND (chat_allowed OR whatsapp_visible OR contact_email IS NOT NULL)
+       RETURNING promotion.code, promotion.paid_at AS "paidAt", promotion.expires_at AS "expiresAt"`,
+      [req.params.code, res.locals.websiteUser.id, reference]
+    );
+    if (!ad) return res.status(409).json({ error: 'Iklan sudah diproses, disembunyikan, atau belum memenuhi syarat tayang.' });
+    res.json({ ad });
+  } catch (error) {
+    if (error.code === '23505' && error.constraint === 'candidate_promotions_payment_reference_idx') {
+      return res.status(409).json({ error: 'Referensi transfer sudah digunakan untuk iklan lain.' });
+    }
+    throw error;
+  }
 });

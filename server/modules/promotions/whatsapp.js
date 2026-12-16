@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { pool } from '../../database/pool.js';
 import { normalizePromotionWhatsApp } from './validation.js';
-import { privateFields } from './ads.js';
+import { findOwnedAd, privateFields } from './ads.js';
 
 export const whatsappVerification = Router();
 const service = process.env.TWILIO_VERIFY_SERVICE_SID ?? '';
@@ -25,7 +25,7 @@ whatsappVerification.use((_req, res, next) => {
   next();
 });
 
-async function reserveRequest(user, number, attempt) {
+async function reserveRequest(user, number, attempt, adCode) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -33,7 +33,7 @@ async function reserveRequest(user, number, attempt) {
     await client.query('SELECT pg_advisory_xact_lock(364811, hashtext($1))', [number]);
     const { rowCount } = await client.query(
       `SELECT FROM candidate_promotions WHERE user_id = $1 AND whatsapp_number = $2
-       AND verified_whatsapp IS DISTINCT FROM $2`, [user, number]
+       AND verified_whatsapp IS DISTINCT FROM $2 AND code = $3`, [user, number, adCode]
     );
     if (!rowCount) {
       await client.query('ROLLBACK');
@@ -52,10 +52,10 @@ async function reserveRequest(user, number, attempt) {
     }
     await client.query('INSERT INTO promotion_otp_requests (user_id, number) VALUES ($1, $2)', [user, number]);
     await client.query(
-      `INSERT INTO promotion_whatsapp_challenges (user_id, number, attempt_id, expires_at)
-       VALUES ($1, $2, $3, now() + interval '10 minutes')
+      `INSERT INTO promotion_whatsapp_challenges (user_id, number, attempt_id, promotion_code, expires_at)
+       VALUES ($1, $2, $3, $4, now() + interval '10 minutes')
        ON CONFLICT (user_id) DO UPDATE SET number = EXCLUDED.number, attempt_id = EXCLUDED.attempt_id,
-         expires_at = EXCLUDED.expires_at, provider_id = NULL, checks = 0`, [user, number, attempt]
+         expires_at = EXCLUDED.expires_at, promotion_code = EXCLUDED.promotion_code, provider_id = NULL, checks = 0`, [user, number, attempt, adCode]
     );
     await client.query('COMMIT');
     return 202;
@@ -72,7 +72,9 @@ whatsappVerification.post('/send', async (req, res) => {
   if (!number) return res.status(400).json({ error: 'Masukkan nomor WhatsApp aktif.' });
   const user = res.locals.seekerId;
   const attempt = randomUUID();
-  const status = await reserveRequest(user, number, attempt);
+  const ad = await findOwnedAd(pool, user, res.locals.adCode);
+  if (!ad) return res.status(404).json({ error: 'Simpan draf iklan terlebih dahulu.' });
+  const status = await reserveRequest(user, number, attempt, ad.code);
   if (status === 409) return res.status(status).json({ error: 'Simpan nomor ini di draf terlebih dahulu, atau gunakan nomor yang sudah terverifikasi.' });
   if (status === 429) return res.status(status).json({ error: 'Tunggu sebelum meminta kode baru. Maksimal lima pengiriman per hari.' });
   try {
@@ -92,11 +94,14 @@ whatsappVerification.post('/check', async (req, res) => {
   const code = req.body?.code;
   if (typeof code !== 'string' || !/^\d{4,10}$/.test(code)) return res.status(400).json({ error: 'Masukkan kode verifikasi.' });
   const user = res.locals.seekerId;
+  const ad = await findOwnedAd(pool, user, res.locals.adCode);
+  if (!ad) return res.status(404).json({ error: 'Iklan Cari Kerja tidak tersedia.' });
   const { rows: [challenge] } = await pool.query(
     `UPDATE promotion_whatsapp_challenges AS challenge SET checks = checks + 1 FROM candidate_promotions AS ad
-     WHERE challenge.user_id = $1 AND ad.user_id = $1 AND challenge.number = ad.whatsapp_number
+     WHERE challenge.user_id = $1 AND ad.user_id = $1 AND ad.code = $2
+       AND challenge.promotion_code = ad.code AND challenge.number = ad.whatsapp_number
        AND challenge.expires_at > now() AND challenge.provider_id IS NOT NULL AND challenge.checks < 5
-     RETURNING challenge.provider_id, challenge.number, challenge.attempt_id`, [user]
+     RETURNING challenge.provider_id, challenge.number, challenge.attempt_id`, [user, ad.code]
   );
   if (!challenge) return res.status(409).json({ error: 'Kode kedaluwarsa atau batas percobaan tercapai. Minta kode baru.' });
   let result;
@@ -113,10 +118,10 @@ whatsappVerification.post('/check', async (req, res) => {
   const { rows: [promotion] } = await pool.query(
     `WITH approved AS (
        DELETE FROM promotion_whatsapp_challenges WHERE user_id = $1 AND attempt_id = $2 AND expires_at > now()
-       RETURNING number
+       RETURNING number, promotion_code
      )
      UPDATE candidate_promotions AS ad SET verified_whatsapp = approved.number
-     FROM approved WHERE ad.user_id = $1 AND ad.whatsapp_number = approved.number RETURNING ${privateFields}`,
+     FROM approved WHERE ad.user_id = $1 AND ad.code = approved.promotion_code AND ad.whatsapp_number = approved.number RETURNING ${privateFields}`,
     [user, challenge.attempt_id]
   );
   if (!promotion) return res.status(409).json({ error: 'Nomor berubah atau kode kedaluwarsa. Minta kode baru.' });

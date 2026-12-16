@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { requestJson } from '../../shared/http.js';
 import { useLocationList } from '../../shared/LocationRegion.jsx';
+import { wibDate } from '../../shared/wibDate.js';
 import { roleLabels } from '../../shared/roles.js';
 import { CreditActionDialog, employerPackagesPath } from '../job-packages/EmployerCredits.jsx';
 import JobEditDialog from './JobEditDialog.jsx';
@@ -113,7 +114,7 @@ export function PublicationManagement({ website = false, premiumOnly = false, ca
         job.status === 'active' && job.scheduled ? 'Terjadwal' : statuses[job.status]}</p>
         {job.postedAt && <p>Tanggal input {dateFormat.format(new Date(job.postedAt))} WIB</p>}
         {job.listingStartsAt && <p>Mulai tayang {dateFormat.format(new Date(job.listingStartsAt))} WIB</p>}
-        <p>{job.listingExpiresAt ? 'Akhir tayang ' + dateFormat.format(new Date(job.listingExpiresAt)) + ' WIB' : 'Tanpa batas akhir tayang'}</p>
+        {website && <p>Akhir tayang {wibDate(job.listingExpiresAt)}</p>}
         {job.premiumUntil && <p>{job.premium ? 'Premium aktif' : job.premiumAllocated ? 'Premium belum tayang' : 'Premium berakhir'} · {dateFormat.format(new Date(job.premiumUntil))} WIB</p>}
         {!website && job.premiumRequestStatus === 'pending' && <p>Permintaan Premium menunggu peninjauan.</p>}
         {!website && job.premiumRequestStatus === 'rejected' && <p>Permintaan Premium ditolak.</p>}
@@ -152,14 +153,14 @@ export function PublicationManagement({ website = false, premiumOnly = false, ca
   </section>;
 }
 
-export function PendingAccounts({ onUpdated, accountsRevision = 0 }) {
+export function PendingAccounts({ onUpdated, accountsRevision = 0, allAccounts = false }) {
   const [revision, setRevision] = useState(0);
   const [before, setBefore] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const url = websitePath + '/pending-users';
-  const params = new URLSearchParams({ before, revision, accountsRevision });
+  const params = new URLSearchParams({ before, revision, accountsRevision, all: allAccounts ? '1' : '0' });
   const list = useLocationList(url + '?' + params, null);
   const data = list?.items;
 
@@ -180,11 +181,12 @@ export function PendingAccounts({ onUpdated, accountsRevision = 0 }) {
   }
 
   return <section className="dashboard-panel">
-    <h2>Akun menunggu aktivasi</h2>
+    <h2>{allAccounts ? 'Daftar akun pencari kerja dan pemberi kerja' : 'Akun menunggu aktivasi'}</h2>
     {data?.users.length ? <ul className="company-list">{data.users.map(user => <li key={user.id}>
-      <div><strong>{user.email}</strong><p>{roleLabels[user.role]}</p></div>
-      <button className="secondary" disabled={busy} onClick={() => activate(user.id)}>Aktifkan</button>
-    </li>)}</ul> : data && <p>Antrean aktivasi kosong.</p>}
+      <div><strong>{user.email}</strong><p>{roleLabels[user.role]} · {user.active ? 'Aktif' : user.activationPending ? 'Menunggu aktivasi' : 'Nonaktif'}</p>
+        <p>Daftar {wibDate(user.registeredAt)} · Aktivasi {wibDate(user.activatedAt)}</p></div>
+      {user.canActivate && <button className="secondary" disabled={busy} onClick={() => activate(user.id)}>Aktifkan</button>}
+    </li>)}</ul> : data && <p>{allAccounts ? 'Belum ada akun.' : 'Antrean aktivasi kosong.'}</p>}
     {!list && <p role="status">Memuat akun…</p>}
     <div className="account-actions">
       {before && <button className="secondary" onClick={() => setBefore('')}>Halaman pertama</button>}

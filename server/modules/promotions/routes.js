@@ -5,7 +5,8 @@ import { sessionUser } from '../auth/routes.js';
 import { positiveId } from '../access/policy.js';
 import { activeCandidate, promotionVisible, validPromotionCode } from './visibility.js';
 import { ownAccessRequests } from './access-requests.js';
-import { privateFields, saveAd } from './ads.js';
+import { createOwnedAd, findOwnedAd, privateFields, saveAd, withSeekerAds } from './ads.js';
+import { readPromotionSettings } from './settings.js';
 import { whatsappEnabled, whatsappVerification } from './whatsapp.js';
 import { candidateCv } from '../storage/candidate-cv.js';
 import { readProfilePhoto } from '../storage/profile-photo.js';
@@ -106,17 +107,48 @@ ownPromotion.use(async (req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
   res.locals.seekerId = user.id;
   res.locals.seekerEmail = user.email;
+  if (req.query.ad !== undefined && !validPromotionCode(req.query.ad)) {
+    return res.status(400).json({ error: 'Kode iklan tidak valid.' });
+  }
+  res.locals.adCode = req.query.ad;
   next();
 });
 
 ownPromotion.get('/', async (_req, res) => {
   const userId = res.locals.seekerId;
-  const [{ rows: [promotion] }, defaults] = await Promise.all([
-    pool.query(`SELECT ${privateFields} FROM candidate_promotions WHERE user_id = $1`, [userId]),
-    readPromotionDefaults(userId)
+  const adCode = res.locals.adCode ?? null;
+  const [{ rows }, defaults, settings, { rows: [slots] }] = await Promise.all([
+    pool.query(`SELECT ${privateFields} FROM candidate_promotions WHERE user_id = $1
+      AND ($2::uuid IS NULL OR code = $2) ORDER BY id DESC LIMIT 1`, [userId, adCode]),
+    readPromotionDefaults(userId),
+    readPromotionSettings(),
+    pool.query(`SELECT count(*)::integer AS used FROM candidate_promotions WHERE user_id = $1 AND paid_at IS NULL
+      AND published_at IS NOT NULL AND hired_at IS NULL AND expires_at > now()`, [userId])
   ]);
-  res.json({ promotion: promotion ?? null, ...defaults, accountEmail: res.locals.seekerEmail,
-    photoEnabled: photoEnabled(), whatsappEnabled });
+  if (adCode && !rows.length) return res.status(404).json({ error: 'Iklan Cari Kerja tidak tersedia.' });
+  res.json({ promotion: rows[0] ?? null, ...defaults, accountEmail: res.locals.seekerEmail,
+    freeLimit: settings.freeLimit, freeUsed: slots.used, paymentAvailable: Boolean(settings.walletPhone && settings.priceRupiah > 0),
+    priceRupiah: settings.priceRupiah, photoEnabled: photoEnabled(), whatsappEnabled });
+});
+
+ownPromotion.get('/ads', async (req, res) => {
+  const before = req.query.before === undefined ? null : positiveId(req.query.before);
+  if (req.query.before !== undefined && !before) return res.status(400).json({ error: 'Halaman iklan tidak valid.' });
+  const { rows } = await pool.query(`SELECT id, ${privateFields} FROM candidate_promotions
+    WHERE user_id = $1 AND ($2::integer IS NULL OR id < $2) ORDER BY id DESC LIMIT 26`, [res.locals.seekerId, before]);
+  res.json({ ads: rows.slice(0, 25), next: rows.length > 25 ? rows[24].id : null });
+});
+
+ownPromotion.post('/ads', async (req, res) => {
+  if (!validPromotionCode(req.body?.code)) return res.status(400).json({ error: 'Kode draf tidak valid.' });
+  const code = req.body.code;
+  const ad = await withSeekerAds(res.locals.seekerId, async client => {
+    await client.query('INSERT INTO candidate_promotions (code, user_id) VALUES ($1, $2) ON CONFLICT (code) DO NOTHING',
+      [code, res.locals.seekerId]);
+    return findOwnedAd(client, res.locals.seekerId, code);
+  });
+  if (!ad) return res.status(409).json({ error: 'Kode draf sudah digunakan.' });
+  res.status(201).json({ code });
 });
 
 ownPromotion.use('/requests', ownAccessRequests);
@@ -125,41 +157,29 @@ ownPromotion.use('/cv', (_req, res, next) => {
   res.locals.userId = res.locals.seekerId;
   res.locals.ensureCvProfile = userId => pool.query(
     `INSERT INTO job_seeker_profiles (user_id, full_name)
-     SELECT user_id, display_name FROM candidate_promotions WHERE user_id = $1 AND display_name <> ''
+     SELECT user_id, display_name FROM candidate_promotions WHERE user_id = $1 AND display_name <> '' ORDER BY id DESC LIMIT 1
      ON CONFLICT (user_id) DO NOTHING`, [userId]
   );
   next();
 }, candidateCv);
 ownPromotion.put('/', saveAd);
 
-ownPromotion.post('/hide', async (_req, res) => {
-  const { rows: [promotion] } = await pool.query(
-    `UPDATE candidate_promotions SET published_at = NULL, updated_at = now()
-     WHERE user_id = $1 RETURNING ${privateFields}`, [res.locals.seekerId]
-  );
-  if (!promotion) return res.status(404).json({ error: 'Iklan Cari Kerja tidak tersedia.' });
-  res.json({ promotion });
-});
+function stopAd(hired) {
+  return async (_req, res) => {
+    const { rows: [promotion] } = await pool.query(
+      `UPDATE candidate_promotions SET published_at = NULL, updated_at = now(),
+         hired_at = CASE WHEN $3 THEN now() ELSE hired_at END
+       WHERE code = (SELECT code FROM candidate_promotions WHERE user_id = $1 AND ($2::uuid IS NULL OR code = $2)
+         ORDER BY id DESC LIMIT 1) AND published_at IS NOT NULL RETURNING ${privateFields}`,
+      [res.locals.seekerId, res.locals.adCode ?? null, hired]
+    );
+    if (!promotion) return res.status(404).json({ error: 'Iklan Cari Kerja tidak sedang tayang.' });
+    res.json({ promotion });
+  };
+}
 
-ownPromotion.post('/hired', async (_req, res) => {
-  const { rows: [promotion] } = await pool.query(
-    `UPDATE candidate_promotions SET hired_at = now(), published_at = NULL, updated_at = now()
-     WHERE user_id = $1 RETURNING ${privateFields}`, [res.locals.seekerId]
-  );
-  if (!promotion) return res.status(404).json({ error: 'Iklan Cari Kerja tidak tersedia.' });
-  res.json({ promotion });
-});
-
-ownPromotion.post('/renew', async (_req, res) => {
-  const { rows: [promotion] } = await pool.query(
-    `UPDATE candidate_promotions AS promotion SET expires_at = now() + interval '30 days',
-       reminder_sent_at = NULL, reminder_claimed_at = NULL, updated_at = now()
-     WHERE user_id = $1 AND ${promotionVisible} AND expires_at <= now() + interval '7 days'
-     RETURNING ${privateFields}`, [res.locals.seekerId]
-  );
-  if (!promotion) return res.status(409).json({ error: 'Perpanjangan tersedia mulai tujuh hari sebelum masa tayang berakhir. Iklan kedaluwarsa dapat diterbitkan kembali.' });
-  res.json({ promotion });
-});
+ownPromotion.post('/hide', stopAd(false));
+ownPromotion.post('/hired', stopAd(true));
 
 async function sendPhoto(res, photo) {
   if (!photo?.photo_version) return res.sendStatus(404);
@@ -192,7 +212,7 @@ async function cleanPhoto(code, version) {
   }
 }
 
-async function replacePhoto(seekerId, image) {
+async function replacePhoto(seekerId, adCode, image) {
   const external = Boolean(image) && storageEnabled('media');
   const version = image ? randomUUID() : null;
   let client;
@@ -200,14 +220,12 @@ async function replacePhoto(seekerId, image) {
   let previous;
   let promotion;
   try {
-    if (image) {
-      const { rows: [draft] } = await pool.query(
-        `INSERT INTO candidate_promotions (user_id, code) VALUES ($1, $2)
-         ON CONFLICT (user_id) DO UPDATE SET user_id = EXCLUDED.user_id RETURNING code`, [seekerId, randomUUID()]
-      );
-      code = draft.code;
-    }
-    if (external) {
+    code = await withSeekerAds(seekerId, async db => {
+      const ad = await findOwnedAd(db, seekerId, adCode);
+      return ad?.code ?? (image && !adCode ? await createOwnedAd(db, seekerId) : null);
+    });
+    if (!code) return null;
+    if (image && external) {
       try {
         await putObject('media', objectKey(code, version), image, resizedImageType);
       } catch (error) {
@@ -218,13 +236,13 @@ async function replacePhoto(seekerId, image) {
     client = await pool.connect();
     await client.query('BEGIN');
     const { rows: [row] } = await client.query(
-      'SELECT code, photo_version, local_photo IS NOT NULL AS local FROM candidate_promotions WHERE user_id = $1 FOR UPDATE', [seekerId]
+      'SELECT code, photo_version, local_photo IS NOT NULL AS local FROM candidate_promotions WHERE user_id = $1 AND code = $2 FOR UPDATE', [seekerId, code]
     );
     previous = row;
     if (previous) {
       const result = await client.query(
-        `UPDATE candidate_promotions SET photo_version = $2, local_photo = $3 WHERE user_id = $1 RETURNING ${privateFields}`,
-        [seekerId, version, external ? null : image]
+        `UPDATE candidate_promotions SET photo_version = $2, local_photo = $3 WHERE user_id = $1 AND code = $4 RETURNING ${privateFields}`,
+        [seekerId, version, external ? null : image, code]
       );
       promotion = result.rows[0];
     }
@@ -234,7 +252,7 @@ async function replacePhoto(seekerId, image) {
       if (client) await client.query('ROLLBACK');
       if (external && code) {
         const { rows: [current] } = await (client ?? pool).query(
-          'SELECT photo_version FROM candidate_promotions WHERE user_id = $1', [seekerId]
+          'SELECT photo_version FROM candidate_promotions WHERE user_id = $1 AND code = $2', [seekerId, code]
         );
         if (current?.photo_version !== version) await cleanPhoto(code, version);
       }
@@ -251,7 +269,8 @@ async function replacePhoto(seekerId, image) {
 
 ownPromotion.get('/photo', async (_req, res) => {
   const { rows: [photo] } = await pool.query(
-    'SELECT code, photo_version, local_photo FROM candidate_promotions WHERE user_id = $1', [res.locals.seekerId]
+    'SELECT code, photo_version, local_photo FROM candidate_promotions WHERE user_id = $1 AND ($2::uuid IS NULL OR code = $2) ORDER BY id DESC LIMIT 1',
+    [res.locals.seekerId, res.locals.adCode ?? null]
   );
   await sendPhoto(res, photo);
 });
@@ -262,7 +281,8 @@ ownPromotion.put('/photo', raw({ type: imageTypes, limit: '4mb' }), async (req, 
   const image = type && req.is(type) && await shrinkImage(req.body, { width: 480, height: 480 });
   if (!image) return res.status(400).json({ error: 'Pilih foto JPEG, PNG, atau WebP yang bisa diperkecil hingga di bawah 100 KB.' });
   try {
-    const promotion = await replacePhoto(res.locals.seekerId, image);
+    const promotion = await replacePhoto(res.locals.seekerId, res.locals.adCode, image);
+    if (!promotion) return res.status(404).json({ error: 'Iklan Cari Kerja tidak tersedia.' });
     res.json({ promotion });
   } catch (error) {
     if (error.code === 'UploadFailed') return res.status(502).json({ error: error.message });
@@ -276,7 +296,8 @@ ownPromotion.post('/photo/from-profile', async (_req, res) => {
   try {
     const image = await readProfilePhoto(userId);
     if (!image) return res.status(404).json({ error: 'Foto profil belum tersedia.' });
-    const promotion = await replacePhoto(userId, image);
+    const promotion = await replacePhoto(userId, res.locals.adCode, image);
+    if (!promotion) return res.status(404).json({ error: 'Iklan Cari Kerja tidak tersedia.' });
     res.json({ promotion });
   } catch (error) {
     console.error('Foto profil belum bisa digunakan pada iklan.', error.name);
@@ -285,7 +306,7 @@ ownPromotion.post('/photo/from-profile', async (_req, res) => {
 });
 
 ownPromotion.delete('/photo', async (_req, res) => {
-  const promotion = await replacePhoto(res.locals.seekerId, null);
+  const promotion = await replacePhoto(res.locals.seekerId, res.locals.adCode, null);
   if (!promotion) return res.status(404).json({ error: 'Iklan Cari Kerja tidak tersedia.' });
   res.json({ promotion });
 });

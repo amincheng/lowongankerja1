@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import CompanyDialog from '../employer/CompanyDialog.jsx';
 import ProfileDialog from '../job-seeker/ProfileDialog.jsx';
+import { wibDate } from '../../shared/wibDate.js';
 import { useLocationList } from '../../shared/LocationRegion.jsx';
 import { membershipLabels } from '../../shared/permissions.jsx';
 
@@ -15,6 +16,7 @@ function EmployerDetails({ user, onBack, onUpdated }) {
     <button className="dashboard-back" type="button" onClick={onBack}>← Daftar pemberi kerja</button>
     <h2>{user.email}</h2>
     <p>{accountStatus(data?.items?.account ?? user)}</p>
+    <p>Daftar {wibDate(user.registeredAt)} · Aktivasi {wibDate(user.activatedAt)}</p>
     <h3>Profil perusahaan atau perorangan</h3>
     {data?.items && (data.items.companies.length ? <ul className="company-list">{data.items.companies.map(company => <li key={company.id}>
       <div><strong>{company.name || 'Profil belum bernama'}</strong><p>
@@ -61,6 +63,7 @@ export default function PeopleDirectory({ role }) {
     {list?.items && (list.items.users.length ? <ul className="company-list">{list.items.users.map(user => <li key={user.id}>
       <div><strong>{user.fullName || user.email}</strong>
         <p>{[user.fullName && user.email, user.companyNames, accountStatus(user)].filter(Boolean).join(' · ')}</p>
+        <p>Daftar {wibDate(user.registeredAt)} · Aktivasi {wibDate(user.activatedAt)}</p>
       </div>
       <button className="secondary" type="button" onClick={() => setSelected(user)}>Lihat detail</button>
     </li>)}</ul> : <p>Tidak ada akun yang cocok.</p>)}

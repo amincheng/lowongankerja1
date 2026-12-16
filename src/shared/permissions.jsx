@@ -20,6 +20,7 @@ export const supportPermissions = [
   ['manage_job_publication', 'Moderasi tayang lowongan'],
   ['edit_job_listings', 'Lihat dan edit isi serta jadwal lowongan'],
   ['delete_job_listings', 'Hapus lowongan dari situs'],
+  ['manage_promotions', 'Moderasi dan konfirmasi pembayaran Cari Kerja'],
   ['activate_users', 'Aktifkan akun pendaftar'],
   ['post_employer_jobs', 'Posting lowongan dan kirim email atas nama perusahaan']
 ];

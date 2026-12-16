@@ -9,7 +9,7 @@ import { promotionExamplesPath, promotionExampleTitles } from './PromotionExampl
 import PromotionDomicile, { domicileReady, domicileValue, initialDomicile } from './PromotionDomicile.jsx';
 import {
   availabilityOptions, directoryPath, educationOptions, experienceOptions, genderOptions, jsonOptions, OptionField,
-  ownApi, RegionField, TaxonomyFields, Toggle, usePromotionCatalog, wibDate
+  ownApi, promotionPaymentDuration, promotionStatuses, RegionField, rupiah, TaxonomyFields, Toggle, usePromotionCatalog, wibDate
 } from './PromotionFields.jsx';
 
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp'];
@@ -20,10 +20,7 @@ const initialFields = {
   negotiable: false, skillIds: [], availability: '', age: null, gender: null, whatsapp: '', whatsappVisible: false,
   chatAllowed: true, contactEmail: '', emailAllowed: false, shareCv: false
 };
-const statuses = { active: 'Masih mencari kerja', hired: 'Sudah dapat kerja', expired: 'Kedaluwarsa',
-  hidden: 'Disembunyikan pengelola', draft: 'Draf' };
-
-export default function PromotionForm({ initial }) {
+export default function PromotionForm({ initial, onChanged }) {
   const hintsId = useId();
   const [promotion, setPromotion] = useState(initial.promotion);
   const [fields, setFields] = useState(() => {
@@ -49,7 +46,15 @@ export default function PromotionForm({ initial }) {
   const enteredNumber = normalizeIndonesianMobile(fields.whatsapp) ?? fields.whatsapp.trim();
   const matchingNumber = Boolean(promotion && promotion.whatsapp === enteredNumber);
   const verified = matchingNumber && promotion.whatsappVerified;
-  const nearExpiry = published && new Date(promotion.expiresAt).getTime() - Date.now() <= 7 * 86400000;
+  const awaitingPayment = promotion?.status === 'awaiting_payment';
+  const paidExpired = promotion?.paidAt && promotion.status === 'expired';
+  const quotaFull = initial.freeUsed >= initial.freeLimit;
+  const adUrl = (path = '', ad = promotion?.code) => ownApi + path + (ad ? '?ad=' + ad : '');
+
+  function updated(saved) {
+    setPromotion(saved);
+    onChanged?.(saved);
+  }
 
   function update(name, value) {
     setFields(previous => ({ ...previous, [name]: value }));
@@ -82,8 +87,8 @@ export default function PromotionForm({ initial }) {
 
   async function save(publish) {
     if (wordLimitExceeded) throw new Error('Judul dan ringkasan iklan Cari Kerja maksimal 500 kata.');
-    const { promotion: saved } = await requestJson(ownApi, jsonOptions('PUT', body(publish)));
-    setPromotion(saved);
+    const { promotion: saved } = await requestJson(adUrl(), jsonOptions('PUT', body(publish)));
+    updated(saved);
     if (saved.whatsapp !== enteredNumber) update('whatsapp', displayWhatsApp(saved.whatsapp ?? ''));
     return saved;
   }
@@ -95,7 +100,8 @@ export default function PromotionForm({ initial }) {
     }
     perform(async () => {
       const saved = matchingNumber ? promotion : await save(false);
-      await requestJson(ownApi + '/whatsapp/send', jsonOptions('POST', { whatsapp: saved.whatsapp }));
+      if (saved.whatsappVerified) return 'Nomor WhatsApp ini sudah terverifikasi pada iklan Anda.';
+      await requestJson(adUrl('/whatsapp/send', saved.code), jsonOptions('POST', { whatsapp: saved.whatsapp }));
       setRequested(true);
       setCode('');
       return 'Kode verifikasi dikirim ke WhatsApp.';
@@ -104,8 +110,8 @@ export default function PromotionForm({ initial }) {
 
   function checkCode() {
     perform(async () => {
-      const { promotion: saved } = await requestJson(ownApi + '/whatsapp/check', jsonOptions('POST', { code: code.trim() }));
-      setPromotion(saved);
+      const { promotion: saved } = await requestJson(adUrl('/whatsapp/check'), jsonOptions('POST', { code: code.trim() }));
+      updated(saved);
       setRequested(false);
       setCode('');
       return 'WhatsApp terverifikasi. Anda dapat menerbitkan iklan setelah data wajib lengkap.';
@@ -114,8 +120,8 @@ export default function PromotionForm({ initial }) {
 
   function change(path, options, message) {
     perform(async () => {
-      const { promotion: saved } = await requestJson(ownApi + path, options);
-      setPromotion(saved);
+      const { promotion: saved } = await requestJson(adUrl(path), options);
+      updated(saved);
       return message;
     });
   }
@@ -170,7 +176,8 @@ export default function PromotionForm({ initial }) {
       return;
     }
     perform(async () => {
-      await save(publish);
+      const saved = await save(publish);
+      if (saved.status === 'awaiting_payment') return 'Iklan menunggu konfirmasi pembayaran.';
       return publish ? 'Iklan Cari Kerja tayang.' : 'Draf disimpan.';
     });
   }
@@ -184,9 +191,23 @@ export default function PromotionForm({ initial }) {
 
   return <div className="dashboard-panel promotion-editor">
     <div className="promotion-editor-heading">
-      <strong>{statuses[promotion?.status ?? 'draft']}</strong>
-      {published && <span>Tayang sampai {wibDate(promotion.expiresAt)} WIB</span>}
+      <strong>{promotionStatuses[promotion?.status ?? 'draft']}</strong>
+      {promotion?.expiresAt && <span>Akhir tayang iklan berbayar {wibDate(promotion.expiresAt)}</span>}
     </div>
+    <p>Kuota iklan gratis aktif per akun {initial.freeUsed} dari {initial.freeLimit}. Anda bisa mengedit iklan yang sudah tayang.</p>
+    {quotaFull && !published && !promotion?.paidAt && !awaitingPayment && <p>{initial.paymentAvailable
+      ? 'Iklan tambahan berbayar ' + rupiah(initial.priceRupiah) + '. Lengkapi iklan untuk mendapatkan kode dan petunjuk transfer.'
+      : 'Pembayaran iklan tambahan belum tersedia. Edit iklan yang sudah tayang untuk memperbaruinya.'}</p>}
+    {awaitingPayment && <section className="profile-fields">
+      <h3>Pembayaran iklan tambahan</h3>
+      <p>Transfer {rupiah(promotion.paymentAmount)} ke nomor {displayWhatsApp(promotion.paymentPhone)} melalui GoPay, OVO, atau ShopeePay.
+        Setelah transfer, kirim kode iklan <strong>{promotion.code}</strong> dan bukti pembayaran via WhatsApp ke nomor yang sama.
+        Iklan tayang selama {promotionPaymentDuration(promotion)} setelah pengelola mengonfirmasi pembayaran.</p>
+      <a className="secondary" href={'https://wa.me/' + promotion.paymentPhone.slice(1) + '?text=' +
+        encodeURIComponent('Halo, saya ingin mengonfirmasi pembayaran iklan Cari Kerja ' + promotion.code +
+          ' sebesar ' + rupiah(promotion.paymentAmount) + '.')} target="_blank" rel="noopener noreferrer">Konfirmasi via WhatsApp</a>
+    </section>}
+    {paidExpired && <p>Masa iklan berbayar sudah habis. Buat iklan baru untuk kembali tayang.</p>}
     {catalog.error && <p className="error" role="alert">{catalog.error}</p>}
     <form className="application" onSubmit={submit}>
       <fieldset className="profile-fields" disabled={busy}>
@@ -339,16 +360,16 @@ export default function PromotionForm({ initial }) {
       </fieldset>
 
       <div className="account-actions">
-        {!published && <button className="secondary" type="submit" value="draft" disabled={busy || wordLimitExceeded}>Simpan draf</button>}
-        <button className="primary" type="submit" value="publish" disabled={busy || wordLimitExceeded || !verified || promotion?.status === 'hidden'}>
-          {published ? 'Simpan perubahan' : 'Terbitkan iklan'}
+        {!published && !awaitingPayment && !paidExpired && <button className="secondary" type="submit" value="draft" disabled={busy || wordLimitExceeded}>Simpan draf</button>}
+        <button className="primary" type="submit" value="publish" disabled={busy || wordLimitExceeded || !verified || paidExpired || promotion?.status === 'hidden'}>
+          {published || awaitingPayment ? 'Simpan perubahan' : quotaFull && !promotion?.paidAt && initial.paymentAvailable
+            ? 'Lanjut ke pembayaran' : 'Terbitkan iklan'}
         </button>
         {published && <button className="secondary" type="button" disabled={busy}
           onClick={() => change('/hired', { method: 'POST' }, 'Status diubah menjadi Sudah dapat kerja.')}>Sudah dapat kerja</button>}
         {published && <button className="secondary" type="button" disabled={busy}
           onClick={() => change('/hide', { method: 'POST' }, 'Iklan disembunyikan.')}>Sembunyikan iklan</button>}
-        {nearExpiry && <button className="secondary" type="button" disabled={busy}
-          onClick={() => change('/renew', { method: 'POST' }, 'Masa tayang diperpanjang 30 hari.')}>Perpanjang iklan</button>}
+
       </div>
       {published && <a className="dashboard-link" href={directoryPath + '/' + promotion.code}>Lihat iklan yang terbit</a>}
       {feedback?.error && <p className="error" role="alert">{feedback.error}</p>}

@@ -10,7 +10,7 @@ export const recruitment = Router();
 export const chatAdmin = Router();
 
 const seekerName = `COALESCE(CASE WHEN conversation.job_id IS NULL THEN
-  (SELECT COALESCE(NULLIF(display_name, ''), 'Pencari kerja') FROM candidate_promotions WHERE user_id = conversation.seeker_id)
+  (SELECT COALESCE(NULLIF(display_name, ''), 'Pencari kerja') FROM candidate_promotions WHERE user_id = conversation.seeker_id AND display_name <> '' ORDER BY id DESC LIMIT 1)
   END, NULLIF(profile.full_name, ''), 'Pencari kerja')`;
 
 const chatAccess = `($2 OR conversation.seeker_id = $1 OR EXISTS (

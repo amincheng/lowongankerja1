@@ -8,7 +8,7 @@ import CandidatePortrait from '../storage/CandidatePortrait.jsx';
 import PromotionSignup from './PromotionSignup.jsx';
 import {
   availabilityOptions, directoryPath, educationOptions, experienceOptions, genderOptions, jsonOptions, OptionField,
-  optionLabel, ownApi, promotionEditorPath, publicApi, RegionField, TaxonomyFields, usePromotionCatalog
+  optionLabel, ownApi, promotionEditorPath, promotionStatuses, publicApi, RegionField, TaxonomyFields, usePromotionCatalog
 } from './PromotionFields.jsx';
 
 export { promotionEditorPath };
@@ -109,11 +109,53 @@ export function PromotionList({ directory = false, user, checkingSession }) {
 }
 
 function OwnAdForm() {
-  const data = useLocationList(ownApi, null);
-  return data?.items ? <Suspense fallback={<p role="status">Memuat formulir…</p>}>
-    <PromotionForm initial={data.items} />
-  </Suspense> :
-    <p role={data?.error ? 'alert' : 'status'}>{data?.error || 'Memuat iklan…'}</p>;
+  const [selected, setSelected] = useState(null);
+  const [revision, setRevision] = useState(0);
+  const [before, setBefore] = useState(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const newCode = useRef(null);
+  const data = useLocationList(ownApi + (selected ? '?ad=' + selected : ''), null);
+  const listing = useLocationList(ownApi + '/ads?' + new URLSearchParams({ revision, ...(before && { before }) }), null);
+  const refresh = () => setRevision(value => value + 1);
+
+  async function add() {
+    setPending(true);
+    setError('');
+    try {
+      newCode.current ??= crypto.randomUUID();
+      const { code } = await requestJson(ownApi + '/ads', jsonOptions('POST', { code: newCode.current }));
+      newCode.current = null;
+      setBefore(null);
+      setSelected(code);
+      refresh();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return <>
+    <section className="dashboard-panel">
+      <h3>Iklan Cari Kerja saya</h3>
+      <p>Pilih iklan untuk mengedit isi atau melihat status pembayarannya.</p>
+      <div className="account-actions">
+        <button className="secondary" type="button" onClick={add} disabled={pending}>Buat iklan baru</button>
+        {before && <button className="secondary" type="button" onClick={() => setBefore(null)}>Halaman pertama</button>}
+        {listing?.items?.next && <button className="secondary" type="button" onClick={() => setBefore(listing.items.next)}>Berikutnya</button>}
+      </div>
+      {listing?.items?.ads.length > 0 && <ul className="company-list">{listing.items.ads.map(ad => <li key={ad.code}>
+        <div><strong>{ad.headline || 'Draf tanpa judul'}</strong><p>{promotionStatuses[ad.status]}</p></div>
+        <button className="secondary" type="button" aria-pressed={ad.code === (selected ?? data?.items?.promotion?.code)}
+          onClick={() => setSelected(ad.code)}>Buka iklan</button>
+      </li>)}</ul>}
+      {(error || listing?.error) && <p role="alert">{error || listing.error}</p>}
+    </section>
+    {data?.items ? <Suspense fallback={<p role="status">Memuat formulir…</p>}>
+      <PromotionForm key={selected ?? 'default'} initial={data.items} onChanged={refresh} />
+    </Suspense> : <p role={data?.error ? 'alert' : 'status'}>{data?.error || 'Memuat iklan…'}</p>}
+  </>;
 }
 
 function SeekerEditor() {
@@ -143,7 +185,7 @@ export function PromotionEditor({ user, checkingSession, onSignIn }) {
   return <main className="container promotion-page promotion-compose">
     <a className="dashboard-back" href={directoryPath}>← Daftar Cari Kerja</a>
     <h1>Pasang Iklan Cari Kerja</h1>
-    <p>Tampilkan posisi yang Anda cari agar perekrut bisa menemukan dan menghubungi Anda. Iklan tayang selama 30 hari.</p>
+    <p>Tampilkan posisi yang Anda cari agar perekrut bisa menemukan dan menghubungi Anda.</p>
     {checkingSession ? <p role="status">Memeriksa akun…</p> : !user ?
       <PromotionSignup onSignIn={onSignIn} /> : user.role !== 'job_seeker' ?
       <><p>Gunakan akun pencari kerja untuk memasang iklan.</p>

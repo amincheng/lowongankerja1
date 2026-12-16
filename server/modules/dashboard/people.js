@@ -20,15 +20,16 @@ function listPeople(role) {
     }
     const { rows } = await pool.query(
       `SELECT users.id, email, active, activation_pending AS "activationPending", profile.full_name AS "fullName",
-         businesses.names AS "companyNames"
+         businesses.names AS "companyNames", users.registered_at AS "registeredAt", users.activated_at AS "activatedAt"
        FROM users LEFT JOIN job_seeker_profiles AS profile ON profile.user_id = users.id AND $1 = 'job_seeker'
        LEFT JOIN LATERAL (
          SELECT string_agg(companies.name, ', ' ORDER BY companies.name) AS names
          FROM company_memberships JOIN companies ON companies.id = company_id WHERE user_id = users.id
        ) AS businesses ON $1 = 'employer'
-       WHERE users.archived_at IS NULL AND users.role = $1 AND ($3::integer IS NULL OR users.id < $3)
+       WHERE users.archived_at IS NULL AND users.role = $1 AND ($3::integer IS NULL OR (COALESCE(users.registered_at, '-infinity'), users.id) <
+         (COALESCE((SELECT registered_at FROM users WHERE id = $3), '-infinity'), $3))
          AND strpos(lower(concat_ws(' ', email, profile.full_name, businesses.names)), lower($2)) > 0
-       ORDER BY users.id DESC LIMIT 26`, [role, q.trim(), cursor]
+       ORDER BY users.registered_at DESC NULLS LAST, users.id DESC LIMIT 26`, [role, q.trim(), cursor]
     );
     res.json({ users: rows.slice(0, 25), next: rows.length > 25 ? rows[24].id : null });
   };
@@ -42,7 +43,7 @@ function loadAccount(role) {
   return async (req, res, next) => {
     const id = positiveId(req.params.userId);
     const { rows: [account] } = await pool.query(
-      'SELECT id, email, active, activation_pending AS "activationPending" FROM users WHERE id = $1 AND role = $2 AND archived_at IS NULL', [id, role]
+      'SELECT id, email, active, activation_pending AS "activationPending", registered_at AS "registeredAt", activated_at AS "activatedAt" FROM users WHERE id = $1 AND role = $2 AND archived_at IS NULL', [id, role]
     );
     if (!account) return res.status(404).json({ error: 'Akun tidak ditemukan.' });
     res.locals.account = account;

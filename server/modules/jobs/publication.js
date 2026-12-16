@@ -129,14 +129,21 @@ websiteManagement.delete('/jobs/:jobId', requireWebsitePermission('delete_job_li
 });
 
 websiteManagement.get('/pending-users', requireWebsitePermission('activate_users'), async (req, res) => {
-  const { before = '' } = req.query;
+  const { before = '', all = '0' } = req.query;
   const cursor = before === '' ? null : positiveId(before);
-  if (before !== '' && !cursor) return res.status(400).json({ error: 'Halaman akun tidak valid.' });
+  if ((before !== '' && !cursor) || !['0', '1'].includes(all)) {
+    return res.status(400).json({ error: 'Halaman akun tidak valid.' });
+  }
+  const pending = `NOT active AND activation_pending AND email_activation_hash IS NULL
+    AND (role <> 'employer' OR email_verified_at IS NOT NULL)`;
   const { rows } = await pool.query(
-    `SELECT id, email, role FROM users
-     WHERE NOT active AND activation_pending AND email_activation_hash IS NULL AND role IN ('job_seeker', 'employer')
-       AND (role <> 'employer' OR email_verified_at IS NOT NULL) AND archived_at IS NULL
-       AND ($1::integer IS NULL OR id < $1) ORDER BY id DESC LIMIT 26`, [cursor]
+    `SELECT id, email, role, active, activation_pending AS "activationPending",
+       registered_at AS "registeredAt", activated_at AS "activatedAt", (${pending}) AS "canActivate"
+     FROM users WHERE role IN ('job_seeker', 'employer') AND archived_at IS NULL
+       AND ($2::boolean OR (${pending}))
+       AND ($1::integer IS NULL OR (COALESCE(registered_at, '-infinity'), id) <
+         (COALESCE((SELECT registered_at FROM users WHERE id = $1), '-infinity'), $1))
+     ORDER BY registered_at DESC NULLS LAST, id DESC LIMIT 26`, [cursor, all === '1']
   );
   res.json({ users: rows.slice(0, 25), next: rows.length > 25 ? rows[24].id : null });
 });

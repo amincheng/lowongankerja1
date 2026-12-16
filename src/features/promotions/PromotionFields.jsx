@@ -16,7 +16,14 @@ export const availabilityOptions = [['now', 'Segera'], ['week', 'Satu minggu lag
 export const genderOptions = [['male', 'Pria'], ['female', 'Wanita']];
 export const optionLabel = (options, value) => options.find(([key]) => key === value)?.[1];
 export const jsonOptions = (method, body) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-export const wibDate = date => new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' }).format(new Date(date));
+export { wibDate } from '../../shared/wibDate.js';
+export const rupiah = value => new Intl.NumberFormat('id-ID', {
+  style: 'currency', currency: 'IDR', maximumFractionDigits: 0
+}).format(value);
+export const promotionPaymentDuration = ad => ad.paymentYears == null
+  ? ad.paymentDays + ' hari' : ad.paymentYears + ' tahun';
+export const promotionStatuses = { active: 'Tayang', hired: 'Sudah dapat kerja', expired: 'Kedaluwarsa',
+  hidden: 'Disembunyikan pengelola', draft: 'Draf', awaiting_payment: 'Menunggu konfirmasi pembayaran' };
 
 export function usePromotionCatalog() {
   const categories = useLocationList('/api/categories?scope=cari-kerja', null);

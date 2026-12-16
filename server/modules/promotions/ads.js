@@ -1,16 +1,22 @@
 import { randomUUID } from 'node:crypto';
 import { pool } from '../../database/pool.js';
 import { adInput, regionKey } from './validation.js';
+import { readPromotionSettings } from './settings.js';
 
 export const privateFields = `code, display_name AS "displayName", headline, location, summary,
   category, subcategory_id AS "subcategoryId", details, whatsapp_number AS whatsapp,
   COALESCE(verified_whatsapp = whatsapp_number, false) AS "whatsappVerified",
   whatsapp_visible AS "whatsappVisible", chat_allowed AS "chatAllowed", contact_email AS "contactEmail",
   (share_cv AND EXISTS (SELECT FROM candidate_cv_files AS cv WHERE cv.id = shared_cv_id AND cv.is_current)) AS "shareCv",
-  expires_at AS "expiresAt", published_at AS "publishedAt",
+  created_at AS "createdAt", listing_starts_at AS "publishedAt",
+  CASE WHEN paid_at IS NOT NULL THEN expires_at END AS "expiresAt",
+  payment_requested_at AS "paymentRequestedAt", payment_amount AS "paymentAmount", payment_phone AS "paymentPhone",
+  payment_years AS "paymentYears", payment_days AS "paymentDays", paid_at AS "paidAt",
   CASE WHEN moderated_at IS NOT NULL THEN 'hidden' WHEN hired_at IS NOT NULL THEN 'hired'
-    WHEN published_at IS NULL THEN 'draft' WHEN expires_at <= now() THEN 'expired' ELSE 'active' END AS status,
-  CASE WHEN photo_version IS NOT NULL THEN '/api/auth/promotion/photo?v=' || photo_version END AS "photoUrl"`;
+    WHEN payment_requested_at IS NOT NULL AND paid_at IS NULL THEN 'awaiting_payment'
+    WHEN expires_at <= now() AND (published_at IS NOT NULL OR paid_at IS NOT NULL) THEN 'expired'
+    WHEN published_at IS NULL THEN 'draft' ELSE 'active' END AS status,
+  CASE WHEN photo_version IS NOT NULL THEN '/api/auth/promotion/photo?ad=' || code || '&v=' || photo_version END AS "photoUrl"`;
 
 async function findRegion(key) {
   const parts = regionKey(key);
@@ -76,51 +82,101 @@ export async function saveAd(req, res) {
     return res.status(400).json({ error: 'Pilih kategori, tipe kerja, skill, dan lokasi dari daftar yang tersedia.' });
   }
   const recorded = { ...details, domicile, preferredCities: preferred };
-  const { rows: [promotion] } = await pool.query(
-    `WITH current_ad AS (
-       SELECT user_id, contact_email FROM candidate_promotions WHERE user_id = $1 AND verified_whatsapp = $9 AND whatsapp_number = $9
-         AND moderated_at IS NULL FOR UPDATE
-     )
-     INSERT INTO candidate_promotions (user_id, code, display_name, headline, location, summary, category,
-       subcategory_id, whatsapp_number, details, whatsapp_visible, chat_allowed, share_cv, shared_cv_id, contact_email)
-     SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
-       CASE WHEN $13 THEN (SELECT id FROM candidate_cv_files WHERE user_id = $1 AND is_current) END, $15
-     WHERE NOT $14 OR EXISTS (SELECT FROM current_ad
-       WHERE $11 OR $12 OR (CASE WHEN $16 THEN $15 ELSE contact_email END) IS NOT NULL)
-     ON CONFLICT (user_id) DO UPDATE SET display_name = EXCLUDED.display_name, headline = EXCLUDED.headline,
-       location = COALESCE(NULLIF(EXCLUDED.location, ''), candidate_promotions.location),
-       summary = EXCLUDED.summary, category = EXCLUDED.category,
-       subcategory_id = EXCLUDED.subcategory_id, details = EXCLUDED.details,
-       whatsapp_number = EXCLUDED.whatsapp_number, whatsapp_visible = EXCLUDED.whatsapp_visible,
-       whatsapp_access_version = CASE
-         WHEN candidate_promotions.whatsapp_number IS DISTINCT FROM EXCLUDED.whatsapp_number
-           OR candidate_promotions.whatsapp_visible IS DISTINCT FROM EXCLUDED.whatsapp_visible THEN gen_random_uuid()
-         ELSE candidate_promotions.whatsapp_access_version END,
-       chat_allowed = EXCLUDED.chat_allowed,
-       contact_email = CASE WHEN $16 THEN EXCLUDED.contact_email ELSE candidate_promotions.contact_email END,
-       share_cv = EXCLUDED.share_cv, shared_cv_id = EXCLUDED.shared_cv_id, updated_at = now(),
-       verified_whatsapp = CASE WHEN candidate_promotions.verified_whatsapp = EXCLUDED.whatsapp_number
-         THEN candidate_promotions.verified_whatsapp END,
-       published_at = CASE WHEN $14 THEN
-         CASE WHEN candidate_promotions.expires_at > now() AND candidate_promotions.hired_at IS NULL
-           THEN COALESCE(candidate_promotions.published_at, now()) ELSE now() END END,
-       expires_at = CASE WHEN $14 THEN
-         CASE WHEN candidate_promotions.expires_at > now() AND candidate_promotions.hired_at IS NULL
-           AND candidate_promotions.published_at IS NOT NULL THEN candidate_promotions.expires_at
-           ELSE now() + interval '30 days' END ELSE candidate_promotions.expires_at END,
-       reminder_sent_at = CASE WHEN $14 AND (candidate_promotions.expires_at > now()
-         AND candidate_promotions.published_at IS NOT NULL AND candidate_promotions.hired_at IS NULL)
-         THEN candidate_promotions.reminder_sent_at END,
-       reminder_claimed_at = CASE WHEN $14 AND candidate_promotions.expires_at > now()
-         AND candidate_promotions.published_at IS NOT NULL AND candidate_promotions.hired_at IS NULL
-         THEN candidate_promotions.reminder_claimed_at END, hired_at = CASE WHEN NOT $14 THEN candidate_promotions.hired_at END
-     RETURNING ${privateFields}`,
-    [res.locals.seekerId, randomUUID(), displayName, headline, domicile?.name ?? '', summary, category, subcategoryId,
-      phone, JSON.stringify(recorded), ad.whatsappVisible, ad.chatAllowed, ad.shareCv, publish, ad.email ?? null, ad.email !== undefined]
-  );
-
-  if (!promotion) return res.status(409).json({
-    error: 'Iklan dapat diterbitkan setelah nomor WhatsApp terverifikasi, minimal satu kontak aktif, dan iklan tidak disembunyikan pengelola.'
+  const result = await withSeekerAds(res.locals.seekerId, async client => {
+    const current = await findOwnedAd(client, res.locals.seekerId, res.locals.adCode, true);
+    if (!publish && current?.payment_requested_at && !current.paid_at) {
+      return { status: 409, error: 'Simpan perubahan iklan menunggu pembayaran dengan melengkapi seluruh data wajib.' };
+    }
+    if (!current && res.locals.adCode) return { status: 404, error: 'Iklan Cari Kerja tidak ditemukan.' };
+    if (publish && (!current || !phone || current.verified_whatsapp !== phone || current.whatsapp_number !== phone ||
+        current.moderated_at || (!ad.whatsappVisible && !ad.chatAllowed && !(ad.email ?? (ad.email === undefined && current.contact_email))))) {
+      return { status: 409, error: 'Verifikasi WhatsApp dan aktifkan cara untuk dihubungi sebelum menerbitkan iklan.' };
+    }
+    let action = 'save';
+    let settings;
+    if (publish && current.paid_at) {
+      if (current.expired) return { status: 409, error: 'Masa tayang berbayar sudah habis. Buat iklan baru untuk tayang kembali.' };
+      action = 'resume';
+    } else if (publish && !current.payment_requested_at) {
+      if (current.live) {
+        action = 'resume';
+      } else {
+        settings = await readPromotionSettings(client);
+        const { rows: [slots] } = await client.query(
+          `SELECT count(*)::integer AS used FROM candidate_promotions
+           WHERE user_id = $1 AND code <> $2 AND paid_at IS NULL
+             AND published_at IS NOT NULL AND hired_at IS NULL AND expires_at > now()`,
+          [res.locals.seekerId, current.code]
+        );
+        if (slots.used < settings.freeLimit) {
+          action = current.listing_starts_at && !current.expired && !current.hired_at ? 'resume' : 'free';
+        } else if (settings.walletPhone && settings.priceRupiah > 0) {
+          action = 'quote';
+        } else {
+          return { status: 409, error: 'Kuota gratis sudah terpakai. Edit iklan yang aktif. Pembayaran untuk iklan tambahan belum tersedia.' };
+        }
+      }
+    }
+    const target = current?.code ?? await createOwnedAd(client, res.locals.seekerId);
+    const { rows: [promotion] } = await client.query(
+      `UPDATE candidate_promotions SET display_name = $2, headline = $3,
+         location = COALESCE(NULLIF($4, ''), location), summary = $5, category = $6, subcategory_id = $7,
+         whatsapp_access_version = CASE WHEN whatsapp_number IS DISTINCT FROM $8 OR whatsapp_visible IS DISTINCT FROM $10
+           THEN gen_random_uuid() ELSE whatsapp_access_version END,
+         verified_whatsapp = CASE WHEN verified_whatsapp = $8 OR EXISTS (
+           SELECT FROM candidate_promotions AS owned WHERE owned.user_id = $18 AND owned.verified_whatsapp = $8
+             AND owned.whatsapp_number = $8
+         ) THEN $8 END,
+         whatsapp_number = $8, details = $9, whatsapp_visible = $10, chat_allowed = $11, share_cv = $12,
+         shared_cv_id = CASE WHEN $12 THEN (SELECT id FROM candidate_cv_files WHERE user_id = $18 AND is_current) END,
+         contact_email = CASE WHEN $14 THEN $13 ELSE contact_email END, updated_at = now(),
+         listing_starts_at = CASE WHEN $15 = 'free' THEN now() ELSE listing_starts_at END,
+         published_at = CASE WHEN $15 IN ('free', 'resume') THEN COALESCE(published_at, now()) ELSE published_at END,
+         expires_at = CASE WHEN $15 = 'free' THEN now() + interval '20 years' ELSE expires_at END,
+         hired_at = CASE WHEN $15 IN ('free', 'resume') THEN NULL ELSE hired_at END,
+         payment_requested_at = CASE WHEN $15 = 'quote' THEN now() ELSE payment_requested_at END,
+         payment_amount = CASE WHEN $15 = 'quote' THEN $16 ELSE payment_amount END,
+         payment_phone = CASE WHEN $15 = 'quote' THEN $17 ELSE payment_phone END,
+         payment_years = CASE WHEN $15 = 'quote' THEN $19 ELSE payment_years END
+       WHERE code = $1 AND user_id = $18 RETURNING ${privateFields}`,
+      [target, displayName, headline, domicile?.name ?? '', summary, category, subcategoryId, phone, JSON.stringify(recorded),
+        ad.whatsappVisible, ad.chatAllowed, ad.shareCv, ad.email ?? null, ad.email !== undefined, action,
+        settings?.priceRupiah ?? null, settings?.walletPhone ?? null, res.locals.seekerId, settings?.paidYears ?? null]
+    );
+    return { promotion };
   });
-  res.json({ promotion });
+  if (result.error) return res.status(result.status).json({ error: result.error });
+  res.json(result);
+}
+
+export async function withSeekerAds(user, action) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(364813, $1)', [user]);
+    const result = await action(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function findOwnedAd(db, user, code, lock = false) {
+  const { rows: [ad] } = await db.query(
+    `SELECT *, (expires_at <= now()) IS TRUE AS expired,
+       (published_at IS NOT NULL AND expires_at > now() AND hired_at IS NULL) IS TRUE AS live
+     FROM candidate_promotions WHERE user_id = $1 AND ($2::uuid IS NULL OR code = $2)
+     ORDER BY id DESC LIMIT 1 ${lock ? 'FOR UPDATE' : ''}`, [user, code ?? null]
+  );
+  return ad;
+}
+
+export async function createOwnedAd(db, user) {
+  const code = randomUUID();
+  await db.query('INSERT INTO candidate_promotions (code, user_id) VALUES ($1, $2)', [code, user]);
+  return code;
 }

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { requestJson } from '../../shared/http.js';
+import { wibDate } from '../../shared/wibDate.js';
 import { roleLabels } from '../../shared/roles.js';
 
 export default function AdminAccounts({ onChat, accountsRevision, onAccountUpdated, initialRole = '' }) {
@@ -122,7 +123,7 @@ export default function AdminAccounts({ onChat, accountsRevision, onAccountUpdat
       <button className="secondary">Cari akun</button>
     </form>
     {data?.users.length ? <div className="dashboard-table"><table>
-      <thead><tr><th scope="col">Pilih untuk hapus chat</th><th scope="col">Email</th><th scope="col">Peran</th><th scope="col">Status</th><th scope="col">Tindakan</th></tr></thead>
+      <thead><tr><th scope="col">Pilih untuk hapus chat</th><th scope="col">Email</th><th scope="col">Peran</th><th scope="col">Status</th><th scope="col">Daftar</th><th scope="col">Aktivasi</th><th scope="col">Tindakan</th></tr></thead>
       <tbody>{data.users.map(user => <tr key={user.id}>
         <td><input type="checkbox" aria-label={'Pilih ' + user.email} checked={selected.some(item => item.id === user.id)}
           disabled={all || pending || (!selected.some(item => item.id === user.id) && selected.length >= 100)} onChange={event => {
@@ -132,6 +133,7 @@ export default function AdminAccounts({ onChat, accountsRevision, onAccountUpdat
         <th scope="row">{user.email}</th><td>{roleLabels[user.role]}</td>
         <td>{user.archived ? 'Terarsip' : user.emailPending ? 'Menunggu verifikasi email' : user.activationPending ? 'Menunggu aktivasi' : user.active ? 'Aktif' : 'Nonaktif'}
           {user.chatEnabled === false && <span>Chat nonaktif</span>}</td>
+        <td>{wibDate(user.registeredAt)}</td><td>{wibDate(user.activatedAt)}</td>
         <td><div className="account-actions">
           {!user.archived && <button className="secondary" type="button" disabled={pending || user.emailPending || (user.isSelf && user.active)} onClick={() => changeStatus(user)}>
             {user.active ? 'Nonaktifkan akun' : 'Aktifkan akun'}

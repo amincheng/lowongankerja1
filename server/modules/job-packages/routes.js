@@ -185,7 +185,7 @@ employerPackages.post('/jobs/:jobId', async (req, res) => {
     if (!credit || (operation === 'premium' && credit.kind !== 'premium')) return { unavailable: true };
 
     const job = operation === 'premium' ? await activatePremium(client, jobId, credit.premiumDays) : (await client.query(
-      `UPDATE jobs SET listing_expires_at = now() + make_interval(days => $2), premium_until = now() + make_interval(days => $3)
+      `UPDATE jobs SET listing_starts_at = now(), listing_expires_at = now() + COALESCE(make_interval(days => $2), interval '5 years'), premium_until = now() + make_interval(days => $3)
        WHERE id = $1 AND deleted_at IS NULL AND listing_expires_at <= now()
        RETURNING id, slug, title, listing_expires_at AS "listingExpiresAt", premium_until AS "premiumUntil"`,
       [jobId, credit.listingDays, credit.premiumDays]

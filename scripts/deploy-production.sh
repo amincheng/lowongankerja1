@@ -44,6 +44,7 @@ previous_image=
 backup_temp=
 switched=0
 maintenance_on=0
+migration_started=0
 
 stage() {
   history -v id="$deployment_id" -v stage="$1" <<'SQL'
@@ -72,7 +73,9 @@ on_exit() {
   trap - EXIT
   if [[ -n $backup_temp ]]; then rm -f -- "$backup_temp"; fi
   if (( code != 0 )); then
-    if [[ -n $previous_image ]]; then
+    if (( migration_started )) && [[ ${DEPLOY_SCHEMA_REQUIRES_NEW_WEB:-0} == 1 ]]; then
+      stage 'Skema memerlukan versi web baru. Periksa migrasi dan cadangan sebelum pemulihan.' || true
+    elif [[ -n $previous_image ]]; then
       if ! docker image tag "$previous_image" lowongankerja1-web:latest; then
         stage 'Pemulihan image web gagal' || true
       elif (( switched || maintenance_on )); then
@@ -126,10 +129,23 @@ chgrp -- "$DB_BACKUP_READER_GID" "$backup_temp"
 mv -f -- "$backup_temp" .database-backups/latest.dump
 backup_temp=
 stage 'Migrasi database'
+migration_started=1
 compose run --rm -T -e "RELEASE_VERSION=$release" migrate
 stage 'Pemeriksaan web dan koneksi database'
 switched=1
 rollout
+if [[ ${DEPLOY_SCHEMA_REQUIRES_NEW_WEB:-0} == 1 ]]; then
+  compose exec -T web node --input-type=module -e '
+    import { pool } from "./server/database/pool.js";
+    try {
+      await pool.query("SELECT paid_years FROM promotion_settings WHERE singleton");
+      await pool.query("SELECT id, payment_years, listing_starts_at FROM candidate_promotions LIMIT 0");
+      await pool.query("SELECT registered_at, activated_at FROM users LIMIT 0");
+    } finally {
+      await pool.end();
+    }
+  '
+fi
 stage 'Web sehat'
 stop_maintenance
 finish succeeded
