@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowUpRight, BookOpen } from 'lucide-react';
 import { requestJson } from '../../shared/http.js';
 import { jobPageHref } from '../../shared/pageTitles.js';
+import { articleListingPath, articlePagePath } from './navigation.js';
 
 export function ArticleText({ text }) {
   return text.split(/(\blowongan\s+kerja\b)/gi).map((part, index) => index % 2
@@ -9,16 +10,12 @@ export function ArticleText({ text }) {
     : part);
 }
 
-function categoryPath(code) {
-  return code ? '/artikel/kategori/' + encodeURIComponent(code) : '/artikel';
-}
-
 function ArticleList({ articles }) {
   return <div className="article-list">
     {articles.length ? articles.map(article => (
       <article key={article.slug} className="article-card" lang={article.locale}>
         <div className="article-card-content">
-          {article.category && <a className="article-category" href={categoryPath(article.categoryCode)}>{article.category}</a>}
+          {article.category && <a className="article-category" href={articleListingPath(article.categoryCode)}>{article.category}</a>}
           <h2><a href={'/artikel/' + article.slug}>{article.title}</a></h2>
           <p>{article.preview ?? article.excerpt}</p>
         </div>
@@ -82,14 +79,6 @@ export default function ArticlePage({ slug, categoryCode }) {
     return () => controller.abort();
   }, [slug, retry, filters, category]);
 
-  function pageUrl(value) {
-    const params = new URLSearchParams(filters);
-    params.delete('category');
-    if (value === 1) params.delete('page');
-    else params.set('page', String(value));
-    return categoryPath(category) + (params.size ? '?' + params : '');
-  }
-
   useEffect(() => {
     if ((slug && !article) || (category && !slug && !categoryName)) return;
     const previous = document.title;
@@ -117,11 +106,11 @@ export default function ArticlePage({ slug, categoryCode }) {
         <form action="/artikel" className="article-filters application" onSubmit={event => {
           event.preventDefault();
           const params = new URLSearchParams(new FormData(event.currentTarget));
-          const path = categoryPath(params.get('category'));
+          const selectedCategory = params.get('category');
           params.delete('category');
           if (!params.get('q')) params.delete('q');
           if (filters.has('lang')) params.set('lang', filters.get('lang'));
-          window.location.assign(path + (params.size ? '?' + params : ''));
+          window.location.assign(articleListingPath(selectedCategory, params));
         }}>
           <label>Cari artikel<input type="search" name="q" maxLength={120} defaultValue={search} /></label>
           <label><span id="article-category-label">Kategori artikel</span>
@@ -133,7 +122,8 @@ export default function ArticlePage({ slug, categoryCode }) {
           <button className="primary">Cari artikel</button>
         </form>
         {data ? <ArticleList articles={data.articles} /> : loadingOrError}
-        {data && <ArticlePagination page={page} totalPages={data.totalPages} pageUrl={pageUrl} />}
+        {data && <ArticlePagination page={page} totalPages={data.totalPages}
+          pageUrl={value => articlePagePath(category, filters, value)} />}
       </div>
     </main>;
   }
@@ -143,7 +133,7 @@ export default function ArticlePage({ slug, categoryCode }) {
     {article ? (
       <article lang={article.locale}>
         <header className="article-heading">
-          {article.category && <a className="article-category" href={categoryPath(article.categoryCode)}>{article.category}</a>}
+          {article.category && <a className="article-category" href={articleListingPath(article.categoryCode)}>{article.category}</a>}
           <h1>{article.title}</h1>
           <p><ArticleText text={article.excerpt} /></p>
         </header>

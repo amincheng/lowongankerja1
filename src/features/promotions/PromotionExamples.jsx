@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
+import { X } from 'lucide-react';
 import { promotionEditorPath } from './PromotionFields.jsx';
 
 export const promotionExamplesPath = '/cari-kerja/contoh';
@@ -30,18 +31,40 @@ const extraTitles = [
 ];
 export const promotionExampleTitles = [...examples.map(([title]) => title), ...extraTitles];
 
+function ExampleListings({ heading: Heading }) {
+  return <>
+    <p>Sesuaikan posisi, lokasi, keterampilan, dan pengalaman dengan data Anda sendiri.</p>
+    <ol className="promotion-examples">
+      {examples.map(([title, location, summary]) => <li className="dashboard-panel" key={title}>
+        <Heading>{title}</Heading>
+        <p>{location}</p>
+        <p>{summary}</p>
+      </li>)}
+    </ol>
+  </>;
+}
+
+export function PromotionExamplesDialog({ onClose }) {
+  const dialog = useRef(null);
+  const titleId = useId();
+  useEffect(() => { if (!dialog.current.open) dialog.current.showModal(); }, []);
+  return <dialog ref={dialog} className="promotion-examples-dialog" aria-labelledby={titleId}
+    onClose={event => { event.stopPropagation(); onClose(); }}>
+    <div className="dialog-heading">
+      <h2 id={titleId}>10 Contoh Iklan Cari Kerja</h2>
+      <button className="save-icon" type="button" aria-label="Tutup contoh iklan"
+        onClick={() => dialog.current.close()}><X size={20} /></button>
+    </div>
+    <ExampleListings heading="h3" />
+    <button className="secondary" type="button" onClick={() => dialog.current.close()}>Kembali ke formulir</button>
+  </dialog>;
+}
+
 export default function PromotionExamples() {
   useEffect(() => { document.title = 'Contoh Iklan Cari Kerja | Lowongan1'; }, []);
   return <main className="container promotion-page promotion-compose">
     <a className="dashboard-back" href={promotionEditorPath}>← Pasang Iklan Cari Kerja</a>
     <h1>10 Contoh Iklan Cari Kerja</h1>
-    <p>Sesuaikan posisi, lokasi, keterampilan, dan pengalaman dengan data Anda sendiri.</p>
-    <ol className="promotion-examples">
-      {examples.map(([title, location, summary]) => <li className="dashboard-panel" key={title}>
-        <h2>{title}</h2>
-        <p>{location}</p>
-        <p>{summary}</p>
-      </li>)}
-    </ol>
+    <ExampleListings heading="h2" />
   </main>;
 }

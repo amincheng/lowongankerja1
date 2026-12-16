@@ -13,7 +13,8 @@ const files = [
   'schema/seeker-personal-details.sql', 'schema/education-levels.sql', 'schema/promotion-onboarding.sql', 'schema/promotion-domicile.sql',
   'schema/employer-dashboard.sql', 'schema/company-opening-template.sql', 'schema/company-profile-region.sql', 'schema/lowongan1-brand.sql', 'schema/email-activation.sql',
   'schema/demo-account-emails.sql', 'schema/email-settings.sql', 'schema/account-deletion.sql', 'schema/promotion-payments.sql', 'schema/promotion-payment-years.sql', 'schema/promotion-payment-contacts.sql', 'schema/jakarta-province-name.sql', 'schema/job-search-synonyms.sql',
-  'schema/promotion-shared-payment-phone.sql', 'schema/hybrid-label.sql', 'schema/skill-suggestions.sql'
+  'schema/promotion-shared-payment-phone.sql', 'schema/hybrid-label.sql', 'schema/skill-suggestions.sql',
+  'schema/promotion-reviews.sql', 'schema/promotion-review-decisions.sql', 'schema/promotion-contact-privacy.sql'
 ];
 const stages = files.map(file => [file, async client => {
   await client.query(await readFile(new URL('./database/' + file, import.meta.url), 'utf8'));

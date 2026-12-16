@@ -7,13 +7,11 @@ import { activeCandidate, promotionVisible, validPromotionCode } from './visibil
 import { ownAccessRequests } from './access-requests.js';
 import { createOwnedAd, findOwnedAd, privateFields, saveAd, withSeekerAds } from './ads.js';
 import { promotionPaymentsAvailable, readPromotionSettings } from './settings.js';
-import { whatsappEnabled, whatsappVerification } from './whatsapp.js';
 import { candidateCv } from '../storage/candidate-cv.js';
 import { readProfilePhoto } from '../storage/profile-photo.js';
 import { readPromotionDefaults } from './profile-defaults.js';
 import { validGender } from '../recruitment/rules.js';
-import { regionKey } from './validation.js';
-import { isCountryCode, isProvinceCode } from '../locations/tags.js';
+import { placementRegion, regionKey } from './validation.js';
 import { deleteObject, getObject, putObject, sendObject, storageEnabled } from '../storage/r2.js';
 import { detectImage, imageTypes, maxResizedBytes, resizedImageType, shrinkImage } from '../storage/image.js';
 
@@ -25,6 +23,17 @@ const cardFields = `promotion.code, display_name AS "displayName", headline,
     ELSE COALESCE(details->'domicile'->>'publicName', location) END AS location,
   CASE WHEN photo_version IS NOT NULL THEN '/api/promotions/' || promotion.code || '/photo?v=' || photo_version END AS "photoUrl"`;
 const publicFields = `${cardFields}, promotion.category, subcategories.name AS subcategory, subcategories.id AS "subcategoryId",
+  promotion.summary, promotion.summary_blocks AS "summaryBlocks",
+  jsonb_build_object('preferredCities', COALESCE((
+      SELECT jsonb_agg(jsonb_build_object('name', place.value->>'name') ORDER BY place.position)
+      FROM jsonb_array_elements(CASE WHEN jsonb_typeof(details->'preferredCities') = 'array'
+        THEN details->'preferredCities' ELSE '[]'::jsonb END) WITH ORDINALITY AS place(value, position)
+    ), '[]'::jsonb), 'relocate', details->'relocate', 'liveIn', details->'liveIn',
+    'employmentTypes', details->'employmentTypes', 'experience', details->'experience', 'education', details->'education',
+    'salaryMin', details->'salaryMin', 'salaryMax', details->'salaryMax', 'negotiable', details->'negotiable',
+    'age', details->'age', 'gender', details->'gender', 'availability', details->'availability') AS details,
+  ARRAY(SELECT skill.name FROM skills AS skill WHERE promotion.details->'skillIds' @> jsonb_build_array(skill.id)
+    ORDER BY skill.name) AS skills,
   (chat_allowed AND users.chat_suspended_at IS NULL) AS "chatAllowed", whatsapp_visible AS "whatsappAvailable",
   (promotion.contact_email IS NOT NULL) AS "emailAvailable",
   CASE WHEN promotion.whatsapp_visible AND promotion.whatsapp_number <> '' THEN
@@ -52,18 +61,6 @@ publicPromotions.use((_req, res, next) => {
   next();
 });
 
-function readCandidateLocation(key) {
-  if (key === '') return ['', null, null, null, null];
-  const city = regionKey(key, false);
-  if (city) return ['city', ...city.slice(0, 3), null];
-  const [kind, country, province, ...extra] = key.split(':');
-  if (kind === 'province' && !extra.length && isCountryCode(country) && isProvinceCode(province)) {
-    return [kind, country, province, null, null];
-  }
-  const groupId = kind === 'group' && province === undefined ? positiveId(country) : null;
-  return groupId ? [kind, null, null, null, groupId] : null;
-}
-
 publicPromotions.get('/', async (req, res) => {
   const { q = '', category = '', subcategory = '', city = '', locationKey = city, employment = '', experience = '',
     education = '', skill = '', skills = skill, minAge = '', maxAge = '', gender = '', page = '1', directory = '' } = req.query;
@@ -79,12 +76,15 @@ publicPromotions.get('/', async (req, res) => {
     (education && !integer(education, 1, 6)) || !integer(page, 1, 100)) {
     return res.status(400).json({ error: 'Periksa filter pencarian kandidat.' });
   }
-  const location = readCandidateLocation(locationKey);
+  const location = locationKey ? placementRegion(locationKey) : { kind: '' };
   if (!location) return res.status(400).json({ error: 'Pilih lokasi kandidat dari daftar.' });
-  const [kind, country, province, cityCode, groupId] = location;
+  const { kind, country, province, city: cityCode, groupId } = location;
   const limit = directory === '1' ? 20 : 10;
   const { rows } = await pool.query(
-    `WITH group_cities AS (
+    `WITH search_regions AS (
+       SELECT $11::text AS country_code, $12::text AS province_code, $13::text AS city_code
+       WHERE $4 IN ('province', 'city')
+       UNION ALL
        SELECT member.country_code, member.province_code, member.city_code
        FROM region_groups AS groups JOIN region_group_cities AS member ON member.region_group_id = groups.id
        WHERE groups.active AND groups.id = $14::integer
@@ -98,18 +98,20 @@ publicPromotions.get('/', async (req, res) => {
        SELECT FROM (
          SELECT details->'domicile'->>'key' AS key
          UNION ALL
-         SELECT city->>'key' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(details->'preferredCities') = 'array'
-           THEN details->'preferredCities' ELSE '[]'::jsonb END) AS city
+         SELECT saved.value->>'key' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(details->'preferredCities') = 'array'
+           THEN details->'preferredCities' ELSE '[]'::jsonb END) AS saved(value)
        ) AS candidate
-       CROSS JOIN LATERAL (SELECT split_part(candidate.key, ':', 1) AS kind, split_part(candidate.key, ':', 2) AS country,
-         split_part(candidate.key, ':', 3) AS province, split_part(candidate.key, ':', 4) AS city) AS region
-       WHERE ($4 = 'province' AND region.kind IN ('province', 'city', 'district')
-         AND (region.country, region.province) = ($11, $12))
-         OR (region.kind IN ('city', 'district') AND (
-           ($4 = 'city' AND (region.country, region.province, region.city) = ($11, $12, $13))
-           OR ($4 = 'group' AND EXISTS (SELECT FROM group_cities AS member
-             WHERE (member.country_code, member.province_code, member.city_code) = (region.country, region.province, region.city)))
-         ))
+       CROSS JOIN LATERAL (
+         SELECT split_part(candidate.key, ':', 2) AS country_code, split_part(candidate.key, ':', 3) AS province_code,
+           NULLIF(split_part(candidate.key, ':', 4), '') AS city_code
+         WHERE split_part(candidate.key, ':', 1) IN ('province', 'city', 'district')
+         UNION ALL
+         SELECT member.country_code, member.province_code, member.city_code
+         FROM region_groups AS groups JOIN region_group_cities AS member ON member.region_group_id = groups.id
+         WHERE groups.active AND candidate.key = 'group:' || groups.id
+       ) AS region
+       JOIN search_regions AS target USING (country_code, province_code)
+       WHERE region.city_code IS NULL OR target.city_code IS NULL OR region.city_code = target.city_code
      ))
      AND ($5 = '' OR details->'employmentTypes' ? $5)
      AND ($6 = '' OR details->>'experience' = $6)
@@ -157,11 +159,15 @@ ownPromotion.use(async (req, res, next) => {
   next();
 });
 
-ownPromotion.get('/', async (_req, res) => {
+ownPromotion.get('/', async (req, res) => {
   const userId = res.locals.seekerId;
   const adCode = res.locals.adCode ?? null;
+  const fresh = req.query.mode === 'new';
+  if (req.query.mode !== undefined && (!fresh || adCode)) {
+    return res.status(400).json({ error: 'Pilih formulir baru atau iklan yang ingin diedit.' });
+  }
   const [{ rows }, defaults, settings, { rows: [slots] }] = await Promise.all([
-    pool.query(`SELECT ${privateFields} FROM candidate_promotions WHERE user_id = $1
+    fresh ? { rows: [] } : pool.query(`SELECT ${privateFields} FROM candidate_promotions WHERE user_id = $1
       AND ($2::uuid IS NULL OR code = $2) ORDER BY id DESC LIMIT 1`, [userId, adCode]),
     readPromotionDefaults(userId),
     readPromotionSettings(),
@@ -171,14 +177,18 @@ ownPromotion.get('/', async (_req, res) => {
   if (adCode && !rows.length) return res.status(404).json({ error: 'Iklan Cari Kerja tidak tersedia.' });
   res.json({ promotion: rows[0] ?? null, ...defaults, accountEmail: res.locals.seekerEmail,
     freeLimit: settings.freeLimit, freeUsed: slots.used, paymentAvailable: promotionPaymentsAvailable(settings),
-    priceRupiah: settings.priceRupiah, photoEnabled: photoEnabled(), whatsappEnabled });
+    priceRupiah: settings.priceRupiah, photoEnabled: photoEnabled() });
 });
 
 ownPromotion.get('/ads', async (req, res) => {
   const before = req.query.before === undefined ? null : positiveId(req.query.before);
   if (req.query.before !== undefined && !before) return res.status(400).json({ error: 'Halaman iklan tidak valid.' });
   const { rows } = await pool.query(`SELECT id, ${privateFields} FROM candidate_promotions
-    WHERE user_id = $1 AND ($2::integer IS NULL OR id < $2) ORDER BY id DESC LIMIT 26`, [res.locals.seekerId, before]);
+    WHERE user_id = $1 AND ($2::integer IS NULL OR id < $2)
+      AND (headline <> '' OR display_name <> '' OR summary <> '' OR location <> '' OR category IS NOT NULL
+        OR details <> '{}'::jsonb OR photo_version IS NOT NULL OR NULLIF(whatsapp_number, '') IS NOT NULL OR contact_email IS NOT NULL
+        OR listing_starts_at IS NOT NULL OR payment_requested_at IS NOT NULL)
+    ORDER BY id DESC LIMIT 26`, [res.locals.seekerId, before]);
   res.json({ ads: rows.slice(0, 25), next: rows.length > 25 ? rows[24].id : null });
 });
 
@@ -195,7 +205,6 @@ ownPromotion.post('/ads', async (req, res) => {
 });
 
 ownPromotion.use('/requests', ownAccessRequests);
-ownPromotion.use('/whatsapp', whatsappVerification);
 ownPromotion.use('/cv', (_req, res, next) => {
   res.locals.userId = res.locals.seekerId;
   res.locals.ensureCvProfile = userId => pool.query(
@@ -224,7 +233,7 @@ function stopAd(hired) {
 ownPromotion.post('/hide', stopAd(false));
 ownPromotion.post('/hired', stopAd(true));
 
-async function sendPhoto(res, photo) {
+export async function sendPhoto(res, photo) {
   if (!photo?.photo_version) return res.sendStatus(404);
   if (photo.local_photo) {
     return res.type(resizedImageType).set('Cache-Control', 'private, no-store').send(photo.local_photo);
@@ -284,7 +293,12 @@ async function replacePhoto(seekerId, adCode, image) {
     previous = row;
     if (previous) {
       const result = await client.query(
-        `UPDATE candidate_promotions SET photo_version = $2, local_photo = $3 WHERE user_id = $1 AND code = $4 RETURNING ${privateFields}`,
+        `UPDATE candidate_promotions SET photo_version = $2, local_photo = $3, updated_at = now(),
+           review_ready = CASE WHEN review_version IS NULL AND published_at IS NOT NULL THEN true ELSE review_ready END,
+           review_version = CASE WHEN review_version IS NOT NULL OR listing_starts_at IS NOT NULL OR published_at IS NOT NULL
+             THEN gen_random_uuid() ELSE review_version END
+         WHERE user_id = $1 AND code = $4 AND (photo_version IS NOT NULL OR $2::uuid IS NOT NULL)
+         RETURNING ${privateFields}`,
         [seekerId, version, external ? null : image, code]
       );
       promotion = result.rows[0];

@@ -58,7 +58,8 @@ export function jobEditorValues(form) {
   return { content };
 }
 
-export default function JobContentEditor({ label, name, limit, required = false, disabled, initialBlocks, initialText }) {
+export default function JobContentEditor({ label, name, limit, required = false, disabled, initialBlocks, initialText,
+  describedBy, invalid = false, onContentChange, showCharacterCount = true }) {
   const editor = useRef(null);
   const selection = useRef(null);
   const [length, setLength] = useState(0);
@@ -101,7 +102,9 @@ export default function JobContentEditor({ label, name, limit, required = false,
 
   function update() {
     rememberSelection();
-    setLength(lengthOf(readBlocks(editor.current)));
+    const blocks = readBlocks(editor.current);
+    setLength(lengthOf(blocks));
+    onContentChange?.(blocks, blocks.flatMap(block => block.lines).join('\n'));
   }
 
   function format(command) {
@@ -125,7 +128,9 @@ export default function JobContentEditor({ label, name, limit, required = false,
         onMouseDown={event => event.preventDefault()} onClick={() => format('insertOrderedList')}><ListOrdered size={16} /> Daftar bernomor</button>
     </div>
     <div ref={editor} className="job-editor-area" role="textbox" aria-label={label} aria-multiline="true" aria-required={required}
-      aria-describedby={hint} aria-invalid={length > limit || undefined} aria-disabled={disabled || undefined}
+      aria-describedby={[showCharacterCount && hint, describedBy].filter(Boolean).join(' ') || undefined}
+      aria-invalid={invalid || length > limit || undefined}
+      aria-disabled={disabled || undefined}
       contentEditable={!disabled} data-job-content={name} data-limit={limit} onInput={update}
       onKeyUp={rememberSelection} onMouseUp={rememberSelection} onBlur={rememberSelection}
       onPaste={event => {
@@ -134,8 +139,8 @@ export default function JobContentEditor({ label, name, limit, required = false,
         update();
       }}
       onDrop={event => event.preventDefault()} />
-    <p className={length > limit ? 'error' : undefined} id={hint}>
+    {showCharacterCount && <p className={length > limit ? 'error' : undefined} id={hint}>
       {length.toLocaleString('id-ID')} / {limit.toLocaleString('id-ID')} karakter
-    </p>
+    </p>}
   </div>;
 }

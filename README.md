@@ -204,9 +204,9 @@ Lowongan dan perusahaan contoh bersifat fiktif. Gunakan data contoh saat menguji
 
 ## Cari Kerja
 
-Jalankan `npm run db:init` sebelum menjalankan versi web ini. Data iklan promosi diri lama dipertahankan sebagai draf agar pemiliknya dapat melengkapi isian baru dan memverifikasi nomor WhatsApp. Pencari kerja dapat mengedit iklan aktif atau mengajukan iklan tambahan.
+Jalankan `npm run db:init` sebelum menjalankan versi web ini. Pencari kerja dapat menyimpan draf, mengajukan iklan baru, atau mengirim perubahan iklan aktif untuk ditinjau pengelola. Pengajuan memerlukan minimal satu cara dihubungi. Nomor WhatsApp yang dipilih diperiksa formatnya.
 
-Isi `TWILIO_VERIFY_SERVICE_SID`, `TWILIO_API_KEY_SID`, dan `TWILIO_API_KEY_SECRET` di konfigurasi server dengan kredensial dari Twilio Verify dan aktifkan kanal WhatsApp pada layanan tersebut. Tanpa konfigurasi ini, pengguna dapat menyimpan draf. Penerbitan mensyaratkan verifikasi nomor WhatsApp melalui OTP. [Dokumentasi Twilio Verify WhatsApp](https://www.twilio.com/docs/verify/whatsapp)
+Isi iklan Cari Kerja yang tayang dapat dilihat pengunjung. Pemberi kerja yang telah masuk dengan akun aktif dapat membuka email dan nomor WhatsApp yang diaktifkan pencari kerja. Pemberi kerja dengan izin rekrutmen dapat mengirim pesan dari iklan jika pencari kerja mengaktifkan chat. Dashboard pencari kerja menampilkan status iklan, tanggal input, dan tanggal mulai tayang dalam WIB.
 
 Pengingat email untuk iklan berbayar menggunakan pengaturan SMTP dan URL situs yang sama dengan email posting lowongan. Dengan konfigurasi SMTP tersebut, proses web memeriksa pengingat secara berkala dan mengirimnya dalam tiga hari terakhir masa tayang. Foto dan CV menggunakan pengaturan penyimpanan R2 yang sudah ada.
 

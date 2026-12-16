@@ -19,7 +19,7 @@ import AdvancedJobFilters, { initialAdvancedFilters } from '../features/jobs/Adv
 import SitePage from '../features/site/SitePage.jsx';
 import { defaultCopyright, employerPostingPath, sitePages } from '../../server/site-pages.js';
 import { PromotionDetail, PromotionEditor, PromotionList } from '../features/promotions/PromotionPages.jsx';
-import { directoryPath, promotionEditorPath } from '../features/promotions/PromotionFields.jsx';
+import { directoryPath, promotionEditorPath, promotionManagePath } from '../features/promotions/PromotionFields.jsx';
 import PromotionExamples, { promotionExamplesPath } from '../features/promotions/PromotionExamples.jsx';
 
 const initialFilters = {
@@ -51,6 +51,8 @@ export default function App() {
   const dashboardSection = dashboardRoute?.[1] ?? 'overview';
   const isPostPage = path === employerPostingPath;
   const isPromotionEditor = path === promotionEditorPath;
+  const ownedPromotionCode = path.startsWith(promotionManagePath + '/') ? path.slice(promotionManagePath.length + 1) : undefined;
+  const isPromotionManager = path === promotionManagePath || Boolean(ownedPromotionCode);
   const isPromotionDirectory = path === directoryPath;
   const isPromotionExamples = path === promotionExamplesPath;
   const promotionCode = !isPromotionEditor && !isPromotionExamples && path.match(/^\/(?:cari-kerja|promosi-pencari-kerja)\/([^/]+)$/)?.[1];
@@ -58,7 +60,7 @@ export default function App() {
   const sitePage = siteSettings.pages.find(page => page.path === path);
   const isArticlesPage = Boolean(articleRoute || articleCategoryRoute);
   const isListingPage = !dashboardOpen && !isPostPage && !isArticlesPage && !companyReference &&
-    !jobDetailRoute && !sitePage && !promotionCode && !isPromotionEditor && !isPromotionDirectory && !isPromotionExamples;
+    !jobDetailRoute && !sitePage && !promotionCode && !isPromotionEditor && !isPromotionManager && !isPromotionDirectory && !isPromotionExamples;
   const employerSetup = new URLSearchParams(window.location.search).get('setup-employer') === '1';
   const [filters, setFilters] = useState(initialFilters);
   const [taxonomy, setTaxonomy] = useState(readJobTaxonomy);
@@ -388,8 +390,9 @@ export default function App() {
                 </div>
               </>}
           </main> : sitePage ?
-          <SitePage page={sitePage} /> : isPromotionEditor ?
-          <PromotionEditor user={user} checkingSession={checkingSession} onSignIn={(email = '') => {
+          <SitePage page={sitePage} /> : isPromotionEditor || isPromotionManager ?
+          <PromotionEditor key={path} user={user} checkingSession={checkingSession} manage={isPromotionManager}
+            code={ownedPromotionCode} onSignIn={(email = '') => {
             setLoginEmail(email);
             setAccountOpen(true);
           }} /> : isPromotionExamples ? <PromotionExamples /> : isPromotionDirectory ?

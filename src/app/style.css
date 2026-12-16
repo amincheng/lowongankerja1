@@ -403,11 +403,9 @@ dialog h2 { margin: 14px 0 3px; letter-spacing: -.035em; }
 .promotion-directory { padding-block: 36px 56px; min-height: 60vh; }
 .promotion-directory h1 { margin: 0; }
 .promotion-compose { max-width: 860px; }
+.promotion-editor-page { max-width: 1280px; }
 .promotion-signup { max-width: 620px; margin-top: 18px; }
 .promotion-signup small { color: var(--muted); }
-.promotion-fullscreen { padding: clamp(12px, 3vw, 32px); }
-.promotion-fullscreen h2 { margin: 0; font-size: clamp(23px, 4vw, 34px); }
-.promotion-fullscreen .promotion-editor { margin-top: 16px; }
 .promotion-examples { display: grid; gap: 12px; padding-left: 24px; }
 .promotion-examples h2 { font-size: 19px; margin: 0; }
 .promotion-examples p { color: var(--muted); margin: 8px 0 0; line-height: 1.55; }
@@ -415,9 +413,8 @@ dialog h2 { margin: 14px 0 3px; letter-spacing: -.035em; }
 .promotion-title-examples ul, .promotion-title-examples ol { margin-block: 4px; padding-left: 24px; }
 .promotion-title-examples summary, .promotion-example-title { color: #285942; text-decoration: underline; cursor: pointer; }
 .promotion-example-title { background: none; border: 0; padding: 3px 0; text-align: left; }
-.promotion-verification { margin-top: 8px; }
 @media (max-width: 680px) {
-  .promotion-fullscreen .form-columns, .promotion-filters .form-columns { grid-template-columns: minmax(0, 1fr); }
+  .promotion-editor-page .form-columns, .promotion-filters .form-columns { grid-template-columns: minmax(0, 1fr); }
 }
 .promotion-filters { margin: 16px 0; }
 .promotion-filters summary { cursor: pointer; margin-block: 6px 12px; font-weight: 600; }
@@ -454,4 +451,12 @@ dialog h2 { margin: 14px 0 3px; letter-spacing: -.035em; }
 
 .recruitment-tabs button[aria-pressed="true"] { border-color: #285942; background: #eaf4ed; color: #1c4235; }
 .promotion-category { color: var(--muted); }
+.suggestion-input { position: relative; display: grid; gap: 6px; min-width: 0; align-content: start; }
+.suggestion-input .location-suggestions { inset-block-start: calc(100% + 4px); }
+.promotion-examples-trigger { justify-self: start; }
+.promotion-examples-dialog { width: min(740px, calc(100% - 24px)); overscroll-behavior: contain; }
+.promotion-examples-dialog .dialog-heading { gap: 12px; }
+.promotion-examples-dialog .dialog-heading button { flex-shrink: 0; }
+.promotion-examples-dialog h3 { margin: 0 0 6px; }
+.promotion-summary-editor .job-editor-area { min-height: 230px; }
 #permintaan-cari-kerja { margin-top: 14px; }

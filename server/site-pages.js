@@ -2,6 +2,7 @@ import { defaultSiteContent } from './site-content-defaults.js';
 
 export const employerPostingPath = '/pasang-iklan-lowongan-kerja';
 export const promotionEditorPath = '/pasang-iklan-cari-kerja';
+export const promotionManagePath = '/iklan-cari-kerja-saya';
 
 export const sitePages = [
   {

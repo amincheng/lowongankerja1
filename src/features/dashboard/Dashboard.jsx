@@ -26,8 +26,9 @@ import RecentChats from './RecentChats.jsx';
 import DatabaseBackup from './DatabaseBackup.jsx';
 import PromotionAdmin from '../promotions/PromotionAdmin.jsx';
 import PromotionSettings from '../promotions/PromotionSettings.jsx';
-import { directoryPath, promotionEditorPath } from '../promotions/PromotionFields.jsx';
+import { directoryPath, promotionEditorPath, promotionManagePath } from '../promotions/PromotionFields.jsx';
 import { PromotionAccessInbox } from '../promotions/PromotionAccess.jsx';
+import { MyPromotionList } from '../promotions/PromotionPages.jsx';
 import { ApplicationHistory, CandidateDirectory, HiringInbox } from '../recruitment/RecruitmentDashboard.jsx';
 import ChatDialog from '../recruitment/ChatDialog.jsx';
 
@@ -269,6 +270,7 @@ function SeekerOverview({ data, savedCount, onProfile, onSaved, onBrowse, onChat
     <div className="dashboard-actions">
       <button className="primary" onClick={onProfile}><UserRound size={18} /> Data diri &amp; skill</button>
       <a className="secondary" href={promotionEditorPath}>Pasang Iklan Cari Kerja</a>
+      <a className="secondary" href={promotionManagePath}>Iklan Cari Kerja Saya</a>
       <button className="secondary" onClick={onBrowse}><BriefcaseBusiness size={18} /> Jelajahi lowongan</button>
       <button className="secondary" onClick={onSaved}><Bookmark size={18} /> Lowongan tersimpan</button>
       <button className="secondary" onClick={() => onChat()}>Chat rekrutmen</button>
@@ -277,6 +279,10 @@ function SeekerOverview({ data, savedCount, onProfile, onSaved, onBrowse, onChat
     <section className="dashboard-panel">
       <h2>Profil pencari kerja</h2>
       <p>{data.fullName || 'Isi data diri dan skill untuk melengkapi profilmu.'}</p>
+    </section>
+    <section className="dashboard-panel">
+      <h2>Status Iklan Cari Kerja</h2>
+      <MyPromotionList />
     </section>
     <PromotionAccessInbox />
     <ApplicationHistory />

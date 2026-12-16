@@ -1,12 +1,13 @@
-import React, { useId, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import CandidatePortrait from '../storage/CandidatePortrait.jsx';
 import { maxCvBytes } from '../storage/CandidateCvUpload.jsx';
 import { useLocationList } from '../../shared/LocationRegion.jsx';
 import { requestJson } from '../../shared/http.js';
 import { displayWhatsApp, normalizeIndonesianMobile } from '../../../server/indonesian-mobile.js';
 import { promotionHeadlineLimit, promotionSummaryLength, promotionWordCount, promotionWordLimit } from '../../../server/promotion-word-limit.js';
-import { promotionExamplesPath, promotionExampleTitles } from './PromotionExamples.jsx';
+import { PromotionExamplesDialog, promotionExampleTitles } from './PromotionExamples.jsx';
 import PromotionDomicile, { domicileReady, domicileValue, initialDomicile } from './PromotionDomicile.jsx';
+import JobContentEditor from '../jobs/JobContentEditor.jsx';
 import {
   availabilityOptions, directoryPath, educationOptions, experienceOptions, genderOptions, jsonOptions, OptionField,
   ownApi, promotionPaymentDuration, promotionStatuses, RegionField, rupiah, TaxonomyFields, Toggle, usePromotionCatalog, wibDate
@@ -14,14 +15,16 @@ import {
 
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const cvApi = ownApi + '/cv';
+const approvalMessage = 'Iklan Cari Kerja akan tayang setelah mendapatkan persetujuan dari admin Lowongan1.';
 const initialFields = {
   displayName: '', headline: '', summary: '', category: '', subcategoryId: null, domicile: null, preferredCities: [],
   relocate: false, liveIn: false, employmentTypes: [], experience: '', education: null, salaryMin: null, salaryMax: null,
   negotiable: false, skillIds: [], availability: '', age: null, gender: null, whatsapp: '', whatsappVisible: false,
   chatAllowed: true, contactEmail: '', emailAllowed: false, shareCv: false
 };
-export default function PromotionForm({ initial, onChanged }) {
+export default function PromotionForm({ initial }) {
   const hintsId = useId();
+  const newDraft = useRef(null);
   const [promotion, setPromotion] = useState(initial.promotion);
   const [fields, setFields] = useState(() => {
     const { details, ...rest } = initial.promotion ?? {};
@@ -32,30 +35,42 @@ export default function PromotionForm({ initial, onChanged }) {
       whatsapp: displayWhatsApp(saved?.whatsapp || initial.suggestions?.whatsapp || ''),
       contactEmail: rest.contactEmail || initial.accountEmail || '', emailAllowed: Boolean(rest.contactEmail) };
   });
+  const [savedFields, setSavedFields] = useState(fields);
+  const [initialSummary] = useState(() => ({ text: fields.summary, blocks: fields.summaryBlocks }));
   const [busy, setBusy] = useState(false);
+  const [showExamples, setShowExamples] = useState(false);
   const [feedback, setFeedback] = useState(null);
-  const [code, setCode] = useState('');
-  const [requested, setRequested] = useState(false);
   const [cvRevision, setCvRevision] = useState(0);
   const [skill, setSkill] = useState('');
   const catalog = usePromotionCatalog();
   const cv = useLocationList(cvApi + '?refresh=' + cvRevision, null);
   const published = promotion?.status === 'active';
+  const waitingForReview = promotion?.status === 'pending_review';
+  const needsResubmission = ['changes_requested', 'rejected'].includes(promotion?.status);
+  const hasChanges = waitingForReview && JSON.stringify(fields) !== JSON.stringify(savedFields);
   const headlineLimitExceeded = fields.headline.length > promotionHeadlineLimit;
   const wordCount = promotionWordCount(fields.summary);
   const wordLimitExceeded = wordCount > promotionWordLimit;
-  const contentLimitExceeded = headlineLimitExceeded || wordLimitExceeded;
+  const summaryLengthExceeded = fields.summary.length > promotionSummaryLength;
+  const contentLimitExceeded = headlineLimitExceeded || wordLimitExceeded || summaryLengthExceeded;
   const enteredNumber = normalizeIndonesianMobile(fields.whatsapp) ?? fields.whatsapp.trim();
-  const matchingNumber = Boolean(promotion && promotion.whatsapp === enteredNumber);
-  const verified = matchingNumber && promotion.whatsappVerified;
   const awaitingPayment = promotion?.status === 'awaiting_payment';
   const paidExpired = promotion?.paidAt && promotion.status === 'expired';
   const quotaFull = initial.freeUsed >= initial.freeLimit;
   const adUrl = (path = '', ad = promotion?.code) => ownApi + path + (ad ? '?ad=' + ad : '');
 
+  async function ensureAdCode() {
+    if (promotion?.code) return promotion.code;
+    newDraft.current ??= { code: crypto.randomUUID(), created: false };
+    if (!newDraft.current.created) {
+      await requestJson(ownApi + '/ads', jsonOptions('POST', { code: newDraft.current.code }));
+      newDraft.current.created = true;
+    }
+    return newDraft.current.code;
+  }
+
   function updated(saved) {
     setPromotion(saved);
-    onChanged?.(saved);
   }
 
   function update(name, value) {
@@ -81,7 +96,7 @@ export default function PromotionForm({ initial, onChanged }) {
   function body(publish) {
     return {
       ...fields, domicile: domicileValue(fields.domicile), preferredCities: fields.preferredCities.map(city => city.key),
-      category: fields.category ?? '', whatsapp: enteredNumber,
+      category: fields.category ?? '', whatsapp: fields.whatsappVisible ? enteredNumber : '',
       contactEmail: fields.emailAllowed ? fields.contactEmail.trim() : null,
       shareCv: Boolean(fields.shareCv && cv?.items?.document), publish
     };
@@ -90,42 +105,18 @@ export default function PromotionForm({ initial, onChanged }) {
   async function save(publish) {
     if (headlineLimitExceeded) throw new Error('Judul iklan Cari Kerja maksimal 80 karakter.');
     if (wordLimitExceeded) throw new Error('Ringkasan diri dan pengalaman maksimal 500 kata.');
-    const { promotion: saved } = await requestJson(adUrl(), jsonOptions('PUT', body(publish)));
+    if (summaryLengthExceeded) throw new Error('Ringkasan diri dan pengalaman terlalu panjang.');
+    const { promotion: saved } = await requestJson(adUrl('', await ensureAdCode()), jsonOptions('PUT', body(publish)));
+    setSavedFields(fields);
     updated(saved);
-    if (saved.whatsapp !== enteredNumber) update('whatsapp', displayWhatsApp(saved.whatsapp ?? ''));
     return saved;
-  }
-
-  function sendCode() {
-    if (!fields.whatsapp.trim()) {
-      setFeedback({ error: 'Isi nomor WhatsApp terlebih dahulu.' });
-      return;
-    }
-    perform(async () => {
-      const saved = matchingNumber ? promotion : await save(false);
-      if (saved.whatsappVerified) return 'Nomor WhatsApp ini sudah terverifikasi pada iklan Anda.';
-      await requestJson(adUrl('/whatsapp/send', saved.code), jsonOptions('POST', { whatsapp: saved.whatsapp }));
-      setRequested(true);
-      setCode('');
-      return 'Kode verifikasi dikirim ke WhatsApp.';
-    });
-  }
-
-  function checkCode() {
-    perform(async () => {
-      const { promotion: saved } = await requestJson(adUrl('/whatsapp/check'), jsonOptions('POST', { code: code.trim() }));
-      updated(saved);
-      setRequested(false);
-      setCode('');
-      return 'WhatsApp terverifikasi. Anda dapat menerbitkan iklan setelah data wajib lengkap.';
-    });
   }
 
   function change(path, options, message) {
     perform(async () => {
-      const { promotion: saved } = await requestJson(adUrl(path), options);
+      const { promotion: saved } = await requestJson(adUrl(path, await ensureAdCode()), options);
       updated(saved);
-      return message;
+      return saved.status === 'pending_review' ? message + ' Iklan menunggu moderasi ulang.' : message;
     });
   }
 
@@ -167,6 +158,7 @@ export default function PromotionForm({ initial, onChanged }) {
 
   function submit(event) {
     event.preventDefault();
+    if (waitingForReview && !hasChanges) return;
     const publish = event.nativeEvent.submitter?.value === 'publish';
     if (publish && !domicileReady(fields.domicile)) {
       setFeedback({ error: fields.domicile.countryCode === 'ID'
@@ -178,29 +170,43 @@ export default function PromotionForm({ initial, onChanged }) {
       setFeedback({ error: 'Isi alamat email untuk kontak, atau hapus centang Lewat email.' });
       return;
     }
+    if (fields.whatsappVisible && !enteredNumber) {
+      setFeedback({ error: 'Isi nomor WhatsApp untuk kontak, atau hapus centang Lewat WhatsApp.' });
+      return;
+    }
+    if (publish && !fields.chatAllowed && !fields.emailAllowed && !fields.whatsappVisible) {
+      setFeedback({ error: 'Aktifkan minimal satu cara untuk dihubungi.' });
+      return;
+    }
     perform(async () => {
       const saved = await save(publish);
-      if (saved.status === 'awaiting_payment') return 'Iklan menunggu konfirmasi pembayaran.';
-      return publish ? 'Iklan Cari Kerja tayang.' : 'Draf disimpan.';
+      if (saved.status === 'awaiting_payment') return 'Pembayaran perlu dikonfirmasi sebelum iklan ditinjau. ' + approvalMessage;
+      return publish ? approvalMessage : 'Draf disimpan.';
     });
   }
 
   const whatsappField = <label>Nomor WhatsApp
     <input type="tel" maxLength={35} autoComplete="tel"
       placeholder={fields.domicile.countryCode === 'ID' ? 'Contoh 081234567890' : 'Contoh +60123456789'} value={fields.whatsapp}
-      onChange={event => { update('whatsapp', event.target.value); setRequested(false); }}
+      onChange={event => update('whatsapp', event.target.value)}
       onBlur={() => update('whatsapp', displayWhatsApp(fields.whatsapp.trim()))} />
   </label>;
 
   return <div className="dashboard-panel promotion-editor">
-    <div className="promotion-editor-heading">
-      <strong>{promotionStatuses[promotion?.status ?? 'draft']}</strong>
+    {promotion && <div className="promotion-editor-heading">
+      <strong>{promotionStatuses[promotion.status]}</strong>
       {promotion?.expiresAt && <span>Akhir tayang iklan berbayar {wibDate(promotion.expiresAt)}</span>}
-    </div>
-    <p>Kuota iklan gratis aktif per akun {initial.freeUsed} dari {initial.freeLimit}. Anda bisa mengedit iklan yang sudah tayang.</p>
-    {quotaFull && !published && !promotion?.paidAt && !awaitingPayment && <p>{initial.paymentAvailable
+    </div>}
+    {promotion?.reviewMessage && <section className="profile-fields">
+      <strong>Pesan admin {promotion.reviewedAt && '· ' + wibDate(promotion.reviewedAt)}</strong>
+      <p className="promotion-summary">{promotion.reviewMessage}</p>
+      {needsResubmission && <p>Perbaiki iklan sesuai catatan sebelum mengajukannya kembali.</p>}
+    </section>}
+    {published && <p>Setelah perubahan disimpan, iklan berhenti tayang sementara sampai disetujui pengelola.</p>}
+    {waitingForReview && !feedback?.message && <p>{approvalMessage}</p>}
+    {quotaFull && !published && !waitingForReview && !promotion?.paidAt && !awaitingPayment && <p>{initial.paymentAvailable
       ? 'Iklan tambahan berbayar ' + rupiah(initial.priceRupiah) + '. Lengkapi iklan untuk mendapatkan kode dan petunjuk transfer.'
-      : 'Pembayaran iklan tambahan belum tersedia. Edit iklan yang sudah tayang untuk memperbaruinya.'}</p>}
+      : 'Pembayaran iklan tambahan belum tersedia. Buka Iklan Cari Kerja Saya untuk mengelola iklan sebelumnya.'}</p>}
     {awaitingPayment && <section className="profile-fields">
       <h3>Pembayaran iklan tambahan</h3>
       {promotion.paymentWhatsappPhone ? <>
@@ -219,7 +225,8 @@ export default function PromotionForm({ initial, onChanged }) {
     <form className="application" onSubmit={submit}>
       <fieldset className="profile-fields" disabled={busy}>
         <legend>Data wajib</legend>
-        <a className="dashboard-link" href={promotionExamplesPath} target="_blank" rel="noopener">Lihat 10 contoh iklan Cari Kerja</a>
+        <button className="secondary promotion-examples-trigger" type="button" aria-haspopup="dialog"
+          onClick={() => setShowExamples(true)}>Lihat 10 contoh iklan Cari Kerja</button>
         <div className="promotion-field">
           <label>Judul iklan / posisi yang dicari
             <input maxLength={promotionHeadlineLimit} value={fields.headline} aria-invalid={headlineLimitExceeded}
@@ -250,17 +257,17 @@ export default function PromotionForm({ initial, onChanged }) {
         </label>
         <PromotionDomicile region={fields.domicile} onChange={value => update('domicile', value)} />
         {promotion?.location && !promotion.details?.domicile && <p>Lokasi tersimpan sebelumnya {promotion.location}</p>}
-        <RegionField label="Kota penempatan yang diminati" scope="city" multiple
-          hint="Pilih satu per satu, misalnya Bandung dan Cimahi. Anda juga bisa memilih opsi luar kota atau tinggal dalam di bawah."
-          onChange={city => {
-            if (fields.preferredCities.length < 12 && !fields.preferredCities.some(item => item.key === city.key)) {
-              update('preferredCities', [...fields.preferredCities, city]);
+        <RegionField label="Lokasi penempatan yang diminati" scope="candidate" multiple
+          hint="Pilih hingga 12 lokasi. Bisa berupa kota atau kabupaten, provinsi, atau grup wilayah seperti Jabodetabek."
+          onChange={location => {
+            if (fields.preferredCities.length < 12 && !fields.preferredCities.some(item => item.key === location.key)) {
+              update('preferredCities', [...fields.preferredCities, location]);
             }
           }} />
-        {fields.preferredCities.length > 0 && <ul className="promotion-chips">{fields.preferredCities.map(city =>
-          <li key={city.key}><button type="button" onClick={() =>
-            update('preferredCities', fields.preferredCities.filter(item => item.key !== city.key))}>
-            {city.name} <span aria-label="Hapus">×</span></button></li>)}</ul>}
+        {fields.preferredCities.length > 0 && <ul className="promotion-chips">{fields.preferredCities.map(location =>
+          <li key={location.key}><button type="button" onClick={() =>
+            update('preferredCities', fields.preferredCities.filter(item => item.key !== location.key))}>
+            {location.name} <span aria-label="Hapus">×</span></button></li>)}</ul>}
         <Toggle checked={fields.relocate} onChange={value => update('relocate', value)}>Bersedia ditempatkan di luar kota</Toggle>
         <Toggle checked={fields.liveIn} onChange={value => update('liveIn', value)}>Bersedia menginap / tinggal dalam</Toggle>
         <fieldset className="promotion-options">
@@ -274,17 +281,18 @@ export default function PromotionForm({ initial, onChanged }) {
           <OptionField label="Pendidikan terakhir" options={educationOptions} value={fields.education} onChange={value => number('education', value)} />
         </div>
         <small>Untuk lama pengalaman, gunakan pekerjaan yang relevan. Magang di kasir selama enam bulan masuk pilihan Kurang dari 1 tahun.</small>
-        <div className="promotion-field">
-          <label>Ringkasan diri dan pengalaman
-            <textarea rows={11} maxLength={promotionSummaryLength} value={fields.summary}
-              aria-describedby={hintsId + '-summary ' + hintsId + '-words'} aria-invalid={wordLimitExceeded}
-              placeholder="Ceritakan pekerjaan yang pernah Anda lakukan, tugas utama, dan keterampilan yang dikuasai."
-              onChange={event => update('summary', event.target.value)} />
-          </label>
+        <div className="promotion-field promotion-summary-editor">
+          <JobContentEditor label="Ringkasan diri dan pengalaman" name="summaryBlocks" limit={promotionSummaryLength}
+            required disabled={busy} initialBlocks={initialSummary.blocks} initialText={initialSummary.text} showCharacterCount={false}
+            describedBy={hintsId + '-summary ' + hintsId + '-words'} invalid={wordLimitExceeded}
+            onContentChange={(summaryBlocks, summary) => setFields(previous => ({ ...previous, summary, summaryBlocks }))} />
           <small id={hintsId + '-summary'}>Contoh “Saya bekerja sebagai kasir minimarket selama dua tahun. Setiap hari saya melayani pembayaran tunai dan QRIS, mencatat retur, dan mencocokkan uang dengan laporan kas. Saya terbiasa bekerja dengan jadwal bergilir dan siap mulai minggu depan di Bandung.”</small>
           <small id={hintsId + '-words'} className={wordLimitExceeded ? 'error' : undefined}>
             {wordCount} dari {promotionWordLimit} kata.
           </small>
+          {summaryLengthExceeded && !wordLimitExceeded && <small className="error" role="status">
+            Ringkasan terlalu panjang. Pendekkan isi ringkasan untuk melanjutkan.
+          </small>}
         </div>
       </fieldset>
 
@@ -338,7 +346,7 @@ export default function PromotionForm({ initial, onChanged }) {
         </div>
         {cv?.items?.document ? <>
           <p>CV aktif di profil {cv.items.document.filename}</p>
-          <Toggle checked={fields.shareCv} onChange={value => update('shareCv', value)}>Bagikan CV ini dengan perekrut yang Anda setujui untuk melihat detail</Toggle>
+          <Toggle checked={fields.shareCv} onChange={value => update('shareCv', value)}>Bagikan CV ini dengan perekrut yang Anda setujui untuk melihat profil lengkap</Toggle>
         </> : cv?.items && !cv.items.enabled ? <p>Penyimpanan dokumen belum dikonfigurasi.</p> : null}
         {cv?.error && <p className="error">{cv.error}</p>}
       </fieldset>
@@ -353,32 +361,22 @@ export default function PromotionForm({ initial, onChanged }) {
         </label>}
         <Toggle checked={fields.whatsappVisible} onChange={value => update('whatsappVisible', value)}>Lewat WhatsApp</Toggle>
         {fields.whatsappVisible && whatsappField}
-        <small>Email tampil bagi perekrut yang Anda setujui untuk melihat detail. Nomor WhatsApp memerlukan persetujuan tersendiri.</small>
-        <fieldset className="profile-fields promotion-verification">
-          <legend>Verifikasi sebelum iklan tayang</legend>
-          {!fields.whatsappVisible && whatsappField}
-          <small>Nomor Indonesia tampil dalam format 08. Untuk nomor luar negeri, gunakan tanda + dan kode negara.
-            Verifikasi diperlukan sebelum iklan tayang. Perekrut dapat meminta nomor jika Anda mengaktifkan kontak lewat WhatsApp.</small>
-          {verified ? <p>Nomor WhatsApp terverifikasi.</p> : initial.whatsappEnabled ?
-            <button className="secondary" type="button" onClick={sendCode}>{requested ? 'Kirim ulang kode' : 'Kirim kode WhatsApp'}</button> :
-            <p>Verifikasi WhatsApp belum dikonfigurasi. Anda bisa menyimpan draf.</p>}
-          {!verified && requested && <div className="promotion-skill">
-            <label>Kode WhatsApp<input inputMode="numeric" autoComplete="one-time-code" value={code} maxLength={10}
-              onChange={event => setCode(event.target.value)} /></label>
-            <button className="secondary" type="button" disabled={!code.trim()} onClick={checkCode}>Verifikasi kode</button>
-          </div>}
-        </fieldset>
+        <small>Isi iklan dapat dilihat pengunjung saat tayang. Email dan WhatsApp yang diaktifkan hanya bisa dibuka oleh pemberi kerja yang masuk dengan akun aktif.</small>
       </fieldset>
 
       <div className="account-actions">
-        {!published && !awaitingPayment && !paidExpired && <button className="secondary" type="submit" value="draft" disabled={busy || contentLimitExceeded}>Simpan draf</button>}
-        <button className="primary" type="submit" value="publish" disabled={busy || contentLimitExceeded || !verified || paidExpired || promotion?.status === 'hidden'}>
-          {published || awaitingPayment ? 'Simpan perubahan' : quotaFull && !promotion?.paidAt && initial.paymentAvailable
-            ? 'Lanjut ke pembayaran' : 'Terbitkan iklan'}
-        </button>
-        {published && <button className="secondary" type="button" disabled={busy}
+        {!published && !waitingForReview && !awaitingPayment && !paidExpired &&
+          <button className="secondary" type="submit" value="draft" disabled={busy || contentLimitExceeded}>Simpan draf</button>}
+        {(!waitingForReview || hasChanges) && <button className="primary" type="submit" value="publish"
+          disabled={busy || contentLimitExceeded || paidExpired || promotion?.status === 'hidden'}>
+          {needsResubmission ? 'Ajukan ulang' : published || waitingForReview || (promotion?.reviewRequired && !awaitingPayment)
+            ? 'Kirim perubahan untuk persetujuan' :
+            awaitingPayment ? 'Simpan perubahan' : quotaFull && !promotion?.paidAt && initial.paymentAvailable
+            ? 'Lanjut ke pembayaran' : 'Ajukan iklan'}
+        </button>}
+        {(published || waitingForReview) && <button className="secondary" type="button" disabled={busy}
           onClick={() => change('/hired', { method: 'POST' }, 'Status diubah menjadi Sudah dapat kerja.')}>Sudah dapat kerja</button>}
-        {published && <button className="secondary" type="button" disabled={busy}
+        {(published || waitingForReview) && <button className="secondary" type="button" disabled={busy}
           onClick={() => change('/hide', { method: 'POST' }, 'Iklan disembunyikan.')}>Sembunyikan iklan</button>}
 
       </div>
@@ -386,5 +384,6 @@ export default function PromotionForm({ initial, onChanged }) {
       {feedback?.error && <p className="error" role="alert">{feedback.error}</p>}
       {feedback?.message && <p role="status">{feedback.message}</p>}
     </form>
+    {showExamples && <PromotionExamplesDialog onClose={() => setShowExamples(false)} />}
   </div>;
 }

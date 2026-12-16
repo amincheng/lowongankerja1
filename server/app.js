@@ -26,7 +26,7 @@ import { staffPosting } from './modules/staff-posting/routes.js';
 import { jobEditor } from './modules/jobs/admin.js';
 import { publicEmploymentTypes } from './modules/jobs/employment-types.js';
 import { serveCompanyLogo } from './modules/storage/company-logo.js';
-import { employerPostingPath, promotionEditorPath, sitePages, sitePageTitle } from './site-pages.js';
+import { employerPostingPath, promotionEditorPath, promotionManagePath, sitePages, sitePageTitle } from './site-pages.js';
 import { sendPage } from './render-page.js';
 import { adminSiteCopy, publicSiteCopy, readSitePage } from './modules/dashboard/site-copy.js';
 import { ownPromotion, publicPromotions, readPublicPromotion } from './modules/promotions/routes.js';
@@ -50,7 +50,8 @@ app.use((_req, res, next) => {
 });
 app.use('/api/auth/management/staff-postings', express.json({ limit: '64kb' }));
 app.post('/api/auth/employer/jobs', express.json({ limit: '64kb' }));
-app.put('/api/auth/promotion', express.json({ limit: '64kb' }));
+app.put('/api/auth/promotion', express.json({ limit: '96kb' }));
+app.post('/api/auth/admin/promotions/:code/review', express.json({ limit: '96kb' }));
 app.use('/api/auth/management/job-editor', express.json({ limit: '64kb' }));
 app.use('/api/auth/admin/site-copy', express.json({ limit: '96kb' }));
 app.use(express.json({ limit: '16kb' }));
@@ -118,14 +119,19 @@ for (const page of sitePages) {
   });
 }
 app.get('/butuh-kerjaan', (_req, res) => res.redirect(301, '/cari-kerja'));
-app.get(['/promosikan-diri', '/cari-kerja/iklan-saya'], (req, res) => {
+app.get('/promosikan-diri', (req, res) => {
   const queryStart = req.originalUrl.indexOf('?');
   res.redirect(301, promotionEditorPath + (queryStart < 0 ? '' : req.originalUrl.slice(queryStart)));
 });
+app.get('/cari-kerja/iklan-saya', (_req, res) => res.redirect(302, promotionManagePath));
 app.get(['/butuh-kerjaan/:code', '/promosi-pencari-kerja/:code'], (req, res) =>
   res.redirect(301, '/cari-kerja/' + encodeURIComponent(req.params.code)));
 app.get('/cari-kerja', (_req, res) => sendPage(res, 'Cari Kerja | Lowongan1'));
 app.get(promotionEditorPath, (_req, res) => sendPage(res, 'Pasang Iklan Cari Kerja | Lowongan1'));
+app.get([promotionManagePath, promotionManagePath + '/:code'], (req, res) => sendPage(
+  res.set('X-Robots-Tag', 'noindex'),
+  (req.params.code ? 'Edit Iklan Cari Kerja' : 'Iklan Cari Kerja Saya') + ' | Lowongan1'
+));
 app.get('/cari-kerja/contoh', (_req, res) => sendPage(res, 'Contoh Iklan Cari Kerja | Lowongan1'));
 app.get('/cari-kerja/:code', async (req, res) => {
   res.set('Cache-Control', 'private, no-store');

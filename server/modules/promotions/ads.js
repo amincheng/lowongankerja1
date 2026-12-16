@@ -1,15 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { pool } from '../../database/pool.js';
-import { adInput, regionKey } from './validation.js';
+import { adInput, placementRegion, regionKey } from './validation.js';
 import { promotionPaymentsAvailable, readPromotionSettings } from './settings.js';
 
-export const privateFields = `code, display_name AS "displayName", headline, location, summary,
+export const privateFields = `code, display_name AS "displayName", headline, location, summary, summary_blocks AS "summaryBlocks",
   category, subcategory_id AS "subcategoryId", details, whatsapp_number AS whatsapp,
-  COALESCE(verified_whatsapp = whatsapp_number, false) AS "whatsappVerified",
   whatsapp_visible AS "whatsappVisible", chat_allowed AS "chatAllowed", contact_email AS "contactEmail",
   (share_cv AND EXISTS (SELECT FROM candidate_cv_files AS cv WHERE cv.id = shared_cv_id AND cv.is_current)) AS "shareCv",
   created_at AS "createdAt", listing_starts_at AS "publishedAt",
-  CASE WHEN paid_at IS NOT NULL THEN expires_at END AS "expiresAt",
+  CASE WHEN paid_at IS NOT NULL AND listing_starts_at IS NOT NULL THEN expires_at END AS "expiresAt",
   payment_requested_at AS "paymentRequestedAt", payment_amount AS "paymentAmount", payment_phone AS "paymentPhone",
   CASE WHEN payment_requested_at IS NOT NULL THEN COALESCE(payment_whatsapp_phone, (
     SELECT whatsapp_phone FROM promotion_settings WHERE singleton
@@ -18,7 +17,14 @@ export const privateFields = `code, display_name AS "displayName", headline, loc
   CASE WHEN moderated_at IS NOT NULL THEN 'hidden' WHEN hired_at IS NOT NULL THEN 'hired'
     WHEN payment_requested_at IS NOT NULL AND paid_at IS NULL THEN 'awaiting_payment'
     WHEN expires_at <= now() AND (published_at IS NOT NULL OR paid_at IS NOT NULL) THEN 'expired'
+    WHEN review_version IS NOT NULL THEN CASE
+      WHEN review_ready AND published_at IS NOT NULL THEN 'pending_review'
+      WHEN NOT review_ready AND review_decision IN ('changes_requested', 'rejected') THEN review_decision
+      ELSE 'draft' END
     WHEN published_at IS NULL THEN 'draft' ELSE 'active' END AS status,
+  (review_version IS NOT NULL) AS "reviewRequired",
+  CASE WHEN NOT review_ready THEN review_message END AS "reviewMessage",
+  CASE WHEN NOT review_ready THEN reviewed_at END AS "reviewedAt",
   CASE WHEN photo_version IS NOT NULL THEN '/api/auth/promotion/photo?ad=' || code || '&v=' || photo_version END AS "photoUrl"`;
 
 async function findRegion(key) {
@@ -52,11 +58,23 @@ async function findDomicile({ key, countryCode, countryName, provinceName, cityN
   return findRegion(key);
 }
 
+async function findPlacement(key) {
+  const { kind, country, province, groupId } = placementRegion(key);
+  if (kind === 'city') return findRegion(key);
+  const { rows: [region] } = kind === 'province'
+    ? await pool.query('SELECT name FROM provinces WHERE country_code = $1 AND code = $2', [country, province])
+    : await pool.query(
+      `SELECT name FROM region_groups WHERE id = $1 AND active
+       AND EXISTS (SELECT FROM region_group_cities WHERE region_group_id = region_groups.id)`, [groupId]
+    );
+  return region && { key, name: region.name };
+}
+
 export async function saveAd(req, res) {
   const ad = adInput(req.body);
   if (!ad) return res.status(400).json({ error: 'Periksa data iklan dan format kontak. Cantumkan kontak di bagian Kontak dan privasi.' });
   if (ad.error) return res.status(400).json({ error: ad.error });
-  const { displayName, headline, summary, category, subcategoryId, details, phone, publish } = ad;
+  const { displayName, headline, summary, summaryBlocks, category, subcategoryId, details, phone, publish } = ad;
   if (publish && !details.domicile.countryCode && !details.domicile.key?.startsWith('district:ID:')) {
     return res.status(400).json({ error: 'Pilih provinsi, kabupaten/kota, dan kecamatan domisili dari daftar.' });
   }
@@ -65,14 +83,13 @@ export async function saveAd(req, res) {
   }
   if (publish && (!displayName || !headline || !summary || !category || !subcategoryId ||
       (!details.preferredCities.length && !details.relocate && !details.liveIn) ||
-      !details.employmentTypes.length || !details.experience || !details.education || !phone ||
-      (!ad.whatsappVisible && !ad.chatAllowed && ad.email === null))) {
-    return res.status(400).json({ error: 'Lengkapi data wajib dan aktifkan minimal satu cara untuk dihubungi.' });
+      !details.employmentTypes.length || !details.experience || !details.education)) {
+    return res.status(400).json({ error: 'Lengkapi data wajib sebelum mengajukan iklan.' });
   }
 
   const [domicile, preferred, master] = await Promise.all([
     findDomicile(details.domicile),
-    Promise.all(details.preferredCities.map(findRegion)),
+    Promise.all(details.preferredCities.map(findPlacement)),
     pool.query(
       `SELECT ($1::text IS NULL OR EXISTS (SELECT FROM categories WHERE name = $1 AND candidate_listing_enabled))
          AND ($2::integer IS NULL OR EXISTS (SELECT FROM subcategories WHERE category = $1 AND id = $2))
@@ -91,9 +108,14 @@ export async function saveAd(req, res) {
       return { status: 409, error: 'Simpan perubahan iklan menunggu pembayaran dengan melengkapi seluruh data wajib.' };
     }
     if (!current && res.locals.adCode) return { status: 404, error: 'Iklan Cari Kerja tidak ditemukan.' };
-    if (publish && (!current || !phone || current.verified_whatsapp !== phone || current.whatsapp_number !== phone ||
-        current.moderated_at || (!ad.whatsappVisible && !ad.chatAllowed && !(ad.email ?? (ad.email === undefined && current.contact_email))))) {
-      return { status: 409, error: 'Verifikasi WhatsApp dan aktifkan cara untuk dihubungi sebelum menerbitkan iklan.' };
+    if (current?.published_at && (!displayName || !headline || !summary)) {
+      return { status: 400, error: 'Nama, judul, dan ringkasan harus tetap diisi saat mengubah iklan yang pernah tayang.' };
+    }
+    if (publish && (!current || current.moderated_at)) {
+      return { status: 409, error: 'Iklan belum tersedia untuk diajukan.' };
+    }
+    if (publish && !ad.whatsappVisible && !ad.chatAllowed && !(ad.email ?? (ad.email === undefined && current.contact_email))) {
+      return { status: 400, error: 'Aktifkan minimal satu cara untuk dihubungi.' };
     }
     let action = 'save';
     let settings;
@@ -116,7 +138,7 @@ export async function saveAd(req, res) {
         } else if (promotionPaymentsAvailable(settings)) {
           action = 'quote';
         } else {
-          return { status: 409, error: 'Kuota gratis sudah terpakai. Edit iklan yang aktif. Pembayaran untuk iklan tambahan belum tersedia.' };
+          return { status: 409, error: 'Jatah iklan gratis sedang digunakan. Kelola iklan sebelumnya dari Iklan Cari Kerja Saya. Pembayaran iklan tambahan belum tersedia.' };
         }
       }
     }
@@ -124,16 +146,10 @@ export async function saveAd(req, res) {
     const { rows: [promotion] } = await client.query(
       `UPDATE candidate_promotions SET display_name = $2, headline = $3,
          location = COALESCE(NULLIF($4, ''), location), summary = $5, category = $6, subcategory_id = $7,
-         whatsapp_access_version = CASE WHEN whatsapp_number IS DISTINCT FROM $8 OR whatsapp_visible IS DISTINCT FROM $10
-           THEN gen_random_uuid() ELSE whatsapp_access_version END,
-         verified_whatsapp = CASE WHEN verified_whatsapp = $8 OR EXISTS (
-           SELECT FROM candidate_promotions AS owned WHERE owned.user_id = $18 AND owned.verified_whatsapp = $8
-             AND owned.whatsapp_number = $8
-         ) THEN $8 END,
          whatsapp_number = $8, details = $9, whatsapp_visible = $10, chat_allowed = $11, share_cv = $12,
          shared_cv_id = CASE WHEN $12 THEN (SELECT id FROM candidate_cv_files WHERE user_id = $18 AND is_current) END,
          contact_email = CASE WHEN $14 THEN $13 ELSE contact_email END, updated_at = now(),
-         listing_starts_at = CASE WHEN $15 = 'free' THEN now() ELSE listing_starts_at END,
+         listing_starts_at = CASE WHEN $15 = 'free' THEN NULL ELSE listing_starts_at END,
          published_at = CASE WHEN $15 IN ('free', 'resume') THEN COALESCE(published_at, now()) ELSE published_at END,
          expires_at = CASE WHEN $15 = 'free' THEN now() + interval '20 years' ELSE expires_at END,
          hired_at = CASE WHEN $15 IN ('free', 'resume') THEN NULL ELSE hired_at END,
@@ -141,12 +157,17 @@ export async function saveAd(req, res) {
          payment_amount = CASE WHEN $15 = 'quote' THEN $16 ELSE payment_amount END,
          payment_phone = CASE WHEN $15 = 'quote' THEN $17 ELSE payment_phone END,
          payment_years = CASE WHEN $15 = 'quote' THEN $19 ELSE payment_years END,
-         payment_whatsapp_phone = CASE WHEN $15 = 'quote' THEN $20 ELSE payment_whatsapp_phone END
+         payment_whatsapp_phone = CASE WHEN $15 = 'quote' THEN $20 ELSE payment_whatsapp_phone END,
+         summary_blocks = CASE WHEN $22 OR summary IS DISTINCT FROM $5 THEN $21::jsonb ELSE summary_blocks END,
+         review_version = CASE WHEN $23 OR review_version IS NOT NULL OR listing_starts_at IS NOT NULL OR published_at IS NOT NULL
+           THEN gen_random_uuid() ELSE review_version END,
+         review_ready = $23
        WHERE code = $1 AND user_id = $18 RETURNING ${privateFields}`,
       [target, displayName, headline, domicile?.name ?? '', summary, category, subcategoryId, phone, JSON.stringify(recorded),
         ad.whatsappVisible, ad.chatAllowed, ad.shareCv, ad.email ?? null, ad.email !== undefined, action,
         settings?.priceRupiah ?? null, settings?.walletPhone ?? null, res.locals.seekerId, settings?.paidYears ?? null,
-        settings?.whatsappPhone ?? null]
+        settings?.whatsappPhone ?? null, summaryBlocks ? JSON.stringify(summaryBlocks) : null,
+        req.body?.summaryBlocks !== undefined, publish]
     );
     return { promotion };
   });

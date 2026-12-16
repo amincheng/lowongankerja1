@@ -1,11 +1,12 @@
 import React, { useId, useState } from 'react';
 import LocationSearch from '../jobs/LocationSearch.jsx';
 import { useLocationList } from '../../shared/LocationRegion.jsx';
+import SuggestionInput from '../../shared/SuggestionInput.jsx';
 
 export const publicApi = '/api/promotions';
 export const ownApi = '/api/auth/promotion';
 export const directoryPath = '/cari-kerja';
-export { promotionEditorPath } from '../../../server/site-pages.js';
+export { promotionEditorPath, promotionManagePath } from '../../../server/site-pages.js';
 
 export { educationOptions } from '../../shared/candidateEducation.js';
 export const experienceOptions = [
@@ -23,7 +24,8 @@ export const rupiah = value => new Intl.NumberFormat('id-ID', {
 export const promotionPaymentDuration = ad => ad.paymentYears == null
   ? ad.paymentDays + ' hari' : ad.paymentYears + ' tahun';
 export const promotionStatuses = { active: 'Tayang', hired: 'Sudah dapat kerja', expired: 'Kedaluwarsa',
-  hidden: 'Disembunyikan pengelola', draft: 'Draf', awaiting_payment: 'Menunggu konfirmasi pembayaran' };
+  hidden: 'Disembunyikan pengelola', draft: 'Draf', awaiting_payment: 'Menunggu konfirmasi pembayaran',
+  pending_review: 'Menunggu moderasi', changes_requested: 'Perlu perbaikan', rejected: 'Ditolak' };
 
 export function usePromotionCatalog() {
   const categories = useLocationList('/api/categories?scope=cari-kerja', null);
@@ -45,8 +47,10 @@ export function OptionField({ label, options, value, onChange, empty = 'Pilih ' 
 export function TaxonomyFields({ categories, category, subcategory, onCategory, onSubcategory }) {
   const children = categories.find(item => item.name === category)?.subcategories ?? [];
   return <div className="form-columns">
-    <OptionField label="Kategori" options={categories.map(({ name }) => [name, name])} value={category} onChange={onCategory} />
-    <OptionField label="Subkategori" options={children.map(({ id, name }) => [id, name])} value={subcategory} onChange={onSubcategory} />
+    <SuggestionInput label="Kategori" options={categories.map(({ name }) => ({ value: name, name }))}
+      value={category} onChange={value => { if (value !== category) onCategory(value); }} />
+    <SuggestionInput key={category} label="Subkategori" disabled={!category} placeholder={category ? undefined : 'Pilih kategori dahulu'}
+      options={children.map(({ id, name }) => ({ value: String(id), name }))} value={subcategory} onChange={onSubcategory} />
   </div>;
 }
 

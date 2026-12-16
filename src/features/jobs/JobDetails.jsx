@@ -5,6 +5,7 @@ import { educationLabels, genderLabels } from '../recruitment/fields.jsx';
 import { useLocationList } from '../../shared/LocationRegion.jsx';
 import { cvEndpoint } from '../storage/CandidateCvUpload.jsx';
 import { jobPageHref } from '../../shared/pageTitles.js';
+import JobContent from './JobContent.jsx';
 
 const logos = { shapes: Shapes, code: Code2, megaphone: Megaphone, chart: BarChart3, wallet: Wallet, users: Users };
 
@@ -13,19 +14,6 @@ function relativeDate(value) {
   if (hours === 0) return 'Baru saja';
   if (hours < 24) return hours + ' jam lalu';
   return Math.floor(hours / 24) + ' hari lalu';
-}
-
-function JobContent({ blocks, text }) {
-  if (!blocks?.length) return <p className="description">{text}</p>;
-  return <div className="job-content-blocks">
-    {blocks.map(({ type, lines }, index) => {
-      if (type === 'paragraph') return <React.Fragment key={index}>
-        {lines.map((line, lineIndex) => <p key={lineIndex}>{line}</p>)}
-      </React.Fragment>;
-      const List = type === 'numbered' ? 'ol' : 'ul';
-      return <List key={index}>{lines.map((line, lineIndex) => <li key={lineIndex}>{line}</li>)}</List>;
-    })}
-  </div>;
 }
 
 function CompanyLogo({ job }) {
