@@ -34,11 +34,10 @@ test('pendaftaran umum menghormati mode aktivasi dan pendaftaran Cari Kerja teta
     return { rows: [{ email }] };
   });
 
-  async function register(auth, fields = {}) {
+  async function register(auth, fields = {}, path = '/register-job-seeker') {
     const { captchaId } = await issueCaptcha(ip);
     const body = { captchaId, captchaAnswer: '00042', email, password: 'sample-password', ...fields };
     return new Promise((resolve, reject) => {
-      const path = '/register-job-seeker';
       auth.handle({ method: 'POST', url: path, path, ip, body }, {
         set() {},
         status(code) { this.code = code; return this; },
@@ -60,6 +59,7 @@ test('pendaftaran umum menghormati mode aktivasi dan pendaftaran Cari Kerja teta
   const promotion = { registrationSource: 'promotion',
     seekerProfile: { name: 'Contoh Pencari Kerja', countryCode: 'ID', whatsapp: '081234567890' } };
   assert.equal((await register(adminAuth, promotion)).code, 503);
+  assert.equal((await register(adminAuth, {}, '/register-employer')).code, 503);
   assert.equal(created.length, 1);
 
   let message;
@@ -74,4 +74,9 @@ test('pendaftaran umum menghormati mode aktivasi dan pendaftaran Cari Kerja teta
   assert.match(created[1].at(-2), /^[0-9a-f]{64}$/);
   assert.equal(created[1].at(-1), true);
   assert.match(message.text, /https:\/\/example\.test\/pasang-iklan-cari-kerja#aktivasi=[0-9a-f]{64}/);
+
+  assert.equal((await register(adminAuth, {}, '/register-employer')).code, 201);
+  assert.equal(created[2][2], 'employer');
+  assert.match(created[2].at(-2), /^[0-9a-f]{64}$/);
+  assert.match(message.text, /menunggu persetujuan pengelola/);
 });

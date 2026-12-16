@@ -1,5 +1,6 @@
 import { validGender, validId } from '../recruitment/rules.js';
 import { normalizeIndonesianMobile } from '../../indonesian-mobile.js';
+import { domicileCountryName } from '../../country-codes.js';
 
 const experiences = ['none', 'under-1', '1-3', '3-5', 'over-5'];
 const availabilityOptions = ['now', 'week', 'month'];
@@ -18,6 +19,21 @@ export function regionKey(key, districtAllowed = true) {
   if (kind === 'city' && district === undefined) return [country, province, city, null];
   if (districtAllowed && kind === 'district' && regionParts.test(district ?? '')) return [country, province, city, district];
   return null;
+}
+
+function parseDomicile(value) {
+  if (value === '') return {};
+  if (typeof value === 'string') {
+    if (value === 'country:ID' || /^province:ID:[A-Za-z0-9.-]{1,30}$/.test(value) || regionKey(value)) return { key: value };
+    return null;
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const { countryCode, provinceName = '', cityName = '' } = value;
+  const countryName = domicileCountryName(countryCode);
+  const validName = name => text(name, 100) && !containsContact(name) &&
+    (!name.trim() || /^(?=.*\p{L})[\p{L}\p{M}\p{N}\p{Zs}.'’(),&/-]+$/u.test(name.trim()));
+  if (countryCode === 'ID' || !countryName || !validName(provinceName) || !validName(cityName)) return null;
+  return { countryCode, countryName, provinceName: provinceName.trim(), cityName: cityName.trim() };
 }
 
 export function normalizeWhatsApp(value) {
@@ -39,11 +55,12 @@ export function adInput(input) {
     availability = '', age = null, gender = null, whatsapp = '', whatsappVisible = false,
     chatAllowed = true, contactEmail, shareCv = false, publish } = input;
   const phone = whatsapp ? normalizePromotionWhatsApp(whatsapp) : null;
+  const region = parseDomicile(domicile);
   const email = typeof contactEmail === 'string' ? contactEmail.trim() : contactEmail;
   if (!text(displayName, 100) || !text(headline, 150) || !text(summary, 2500) ||
       [displayName, headline, summary].some(containsContact) ||
       !text(category, 150) || (subcategoryId !== null && (!category || !validId(subcategoryId))) ||
-      (domicile !== '' && !regionKey(domicile)) || !limitedList(preferredCities, 12, key => regionKey(key, false)) ||
+      !region || !limitedList(preferredCities, 12, key => regionKey(key, false)) ||
       !limitedList(employmentTypes, 12, name => text(name, 80) && name.trim()) ||
       (experience !== '' && !experiences.includes(experience)) ||
       (education !== null && (!Number.isInteger(education) || education < 1 || education > 6)) ||
@@ -54,7 +71,7 @@ export function adInput(input) {
       (email != null && (!text(email, 254) || (email && !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(email)))) ||
       [relocate, liveIn, negotiable, whatsappVisible, chatAllowed, shareCv, publish]
         .some(value => typeof value !== 'boolean')) return null;
-  const details = { domicile, preferredCities, relocate, liveIn, employmentTypes, experience, education,
+  const details = { domicile: region, preferredCities, relocate, liveIn, employmentTypes, experience, education,
     salaryMin, salaryMax, negotiable, skillIds, availability, age, gender };
   return { displayName: displayName.trim(), headline: headline.trim(), summary: summary.trim(), category: category || null,
     subcategoryId, details, phone, whatsappVisible, chatAllowed, email: email === undefined ? undefined : email || null, shareCv, publish };

@@ -1,9 +1,11 @@
 import React, { useId, useState } from 'react';
 import CandidatePortrait from '../storage/CandidatePortrait.jsx';
+import { maxCvBytes } from '../storage/CandidateCvUpload.jsx';
 import { useLocationList } from '../../shared/LocationRegion.jsx';
 import { requestJson } from '../../shared/http.js';
 import { displayWhatsApp, normalizeIndonesianMobile } from '../../../server/indonesian-mobile.js';
 import { promotionExamplesPath, promotionExampleTitles } from './PromotionExamples.jsx';
+import PromotionDomicile, { domicileReady, domicileValue, initialDomicile } from './PromotionDomicile.jsx';
 import {
   availabilityOptions, directoryPath, educationOptions, experienceOptions, genderOptions, jsonOptions, OptionField,
   ownApi, RegionField, TaxonomyFields, Toggle, usePromotionCatalog, wibDate
@@ -28,7 +30,8 @@ export default function PromotionForm({ initial }) {
     const hasDraft = rest.displayName || rest.headline || rest.summary || rest.location ||
       Object.keys(details ?? {}).length > 0;
     const saved = hasDraft ? { ...rest, ...details } : initial.suggestions;
-    return { ...initialFields, ...saved, whatsapp: displayWhatsApp(saved?.whatsapp || initial.suggestions?.whatsapp || ''),
+    return { ...initialFields, ...saved, domicile: initialDomicile(saved?.domicile, initial.suggestions?.countryCode),
+      whatsapp: displayWhatsApp(saved?.whatsapp || initial.suggestions?.whatsapp || ''),
       contactEmail: rest.contactEmail || initial.accountEmail || '', emailAllowed: Boolean(rest.contactEmail) };
   });
   const [busy, setBusy] = useState(false);
@@ -67,7 +70,7 @@ export default function PromotionForm({ initial }) {
 
   function body(publish) {
     return {
-      ...fields, domicile: fields.domicile?.key ?? '', preferredCities: fields.preferredCities.map(city => city.key),
+      ...fields, domicile: domicileValue(fields.domicile), preferredCities: fields.preferredCities.map(city => city.key),
       category: fields.category ?? '', whatsapp: enteredNumber,
       contactEmail: fields.emailAllowed ? fields.contactEmail.trim() : null,
       shareCv: Boolean(fields.shareCv && cv?.items?.document), publish
@@ -128,8 +131,8 @@ export default function PromotionForm({ initial }) {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    if (!file.name.toLowerCase().endsWith('.pdf') || file.size > 8 * 1024 * 1024) {
-      setFeedback({ error: 'Pilih CV PDF dengan ukuran maksimal 8 MB.' });
+    if (!file.name.toLowerCase().endsWith('.pdf') || file.size > maxCvBytes) {
+      setFeedback({ error: 'Pilih CV PDF dengan ukuran maksimal 2 MB.' });
       return;
     }
     if (!promotion?.displayName && !fields.displayName.trim()) {
@@ -152,6 +155,12 @@ export default function PromotionForm({ initial }) {
   function submit(event) {
     event.preventDefault();
     const publish = event.nativeEvent.submitter?.value === 'publish';
+    if (publish && !domicileReady(fields.domicile)) {
+      setFeedback({ error: fields.domicile.countryCode === 'ID'
+        ? 'Pilih provinsi, kabupaten/kota, dan kecamatan domisili.'
+        : 'Pilih negara dan isi nama kota domisili.' });
+      return;
+    }
     if (fields.emailAllowed && !fields.contactEmail.trim()) {
       setFeedback({ error: 'Isi alamat email untuk kontak, atau hapus centang Lewat email.' });
       return;
@@ -163,7 +172,8 @@ export default function PromotionForm({ initial }) {
   }
 
   const whatsappField = <label>Nomor WhatsApp
-    <input type="tel" maxLength={35} autoComplete="tel" placeholder="Contoh 081234567890" value={fields.whatsapp}
+    <input type="tel" maxLength={35} autoComplete="tel"
+      placeholder={fields.domicile.countryCode === 'ID' ? 'Contoh 081234567890' : 'Contoh +60123456789'} value={fields.whatsapp}
       onChange={event => { update('whatsapp', event.target.value); setRequested(false); }}
       onBlur={() => update('whatsapp', displayWhatsApp(fields.whatsapp.trim()))} />
   </label>;
@@ -202,10 +212,8 @@ export default function PromotionForm({ initial }) {
           <input maxLength={100} value={fields.displayName} placeholder="Contoh Siti R."
             onChange={event => update('displayName', event.target.value)} />
         </label>
-        <RegionField label="Domisili saat ini (kota atau kecamatan)" scope="domicile" selected={fields.domicile}
-          hint="Ketik nama wilayah tempat tinggal, misalnya Kec. Bandung Wetan, lalu pilih dari saran yang muncul."
-          onChange={value => update('domicile', value)} />
-        {promotion?.location && !fields.domicile && <p>Lokasi tersimpan sebelumnya {promotion.location}</p>}
+        <PromotionDomicile region={fields.domicile} onChange={value => update('domicile', value)} />
+        {promotion?.location && !promotion.details?.domicile && <p>Lokasi tersimpan sebelumnya {promotion.location}</p>}
         <RegionField label="Kota penempatan yang diminati" scope="city" multiple
           hint="Pilih satu per satu, misalnya Bandung dan Cimahi. Anda juga bisa memilih opsi luar kota atau tinggal dalam di bawah."
           onChange={city => {
@@ -232,10 +240,11 @@ export default function PromotionForm({ initial }) {
         <small>Untuk lama pengalaman, gunakan pekerjaan yang relevan. Magang di kasir selama enam bulan masuk pilihan Kurang dari 1 tahun.</small>
         <div className="promotion-field">
           <label>Ringkasan diri dan pengalaman
-            <textarea rows={6} maxLength={2500} value={fields.summary} aria-describedby={hintsId + '-summary'}
+            <textarea rows={11} maxLength={2500} value={fields.summary} aria-describedby={hintsId + '-summary'}
+              placeholder="Ceritakan pekerjaan yang pernah Anda lakukan, tugas utama, dan keterampilan yang dikuasai."
               onChange={event => update('summary', event.target.value)} />
           </label>
-          <small id={hintsId + '-summary'}>Misalnya “Saya bekerja sebagai kasir selama dua tahun. Saya terbiasa menerima pembayaran tunai dan QRIS, menutup kas harian, dan bekerja dengan jadwal bergilir.”</small>
+          <small id={hintsId + '-summary'}>Contoh “Saya bekerja sebagai kasir minimarket selama dua tahun. Setiap hari saya melayani pembayaran tunai dan QRIS, mencatat retur, dan mencocokkan uang dengan laporan kas. Saya terbiasa bekerja dengan jadwal bergilir dan siap mulai minggu depan di Bandung.”</small>
         </div>
       </fieldset>
 
@@ -285,7 +294,7 @@ export default function PromotionForm({ initial }) {
         <div className="promotion-field">
           <label>CV PDF<input type="file" accept="application/pdf,.pdf" aria-describedby={hintsId + '-cv'}
             disabled={!cv?.items?.enabled} onChange={uploadCv} /></label>
-          <small id={hintsId + '-cv'}>Contoh nama berkas CV-Siti.pdf. Ukuran maksimal 8 MB.</small>
+          <small id={hintsId + '-cv'}>Contoh nama berkas CV-Siti.pdf. Ukuran maksimal 2 MB.</small>
         </div>
         {cv?.items?.document ? <>
           <p>CV aktif di profil {cv.items.document.filename}</p>
@@ -308,7 +317,8 @@ export default function PromotionForm({ initial }) {
         <fieldset className="profile-fields promotion-verification">
           <legend>Verifikasi sebelum iklan tayang</legend>
           {!fields.whatsappVisible && whatsappField}
-          <small>Nomor Indonesia tampil dalam format 08. Verifikasi tetap diperlukan. Nomor hanya bisa diminta perekrut jika Anda mengaktifkan kontak lewat WhatsApp.</small>
+          <small>Nomor Indonesia tampil dalam format 08. Untuk nomor luar negeri, gunakan tanda + dan kode negara.
+            Verifikasi diperlukan sebelum iklan tayang. Perekrut dapat meminta nomor jika Anda mengaktifkan kontak lewat WhatsApp.</small>
           {verified ? <p>Nomor WhatsApp terverifikasi.</p> : initial.whatsappEnabled ?
             <button className="secondary" type="button" onClick={sendCode}>{requested ? 'Kirim ulang kode' : 'Kirim kode WhatsApp'}</button> :
             <p>Verifikasi WhatsApp belum dikonfigurasi. Anda bisa menyimpan draf.</p>}

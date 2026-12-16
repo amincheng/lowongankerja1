@@ -18,11 +18,18 @@ export const publicPromotions = Router();
 export const ownPromotion = Router();
 const visible = promotionVisible + ' AND ' + activeCandidate;
 const cardFields = `promotion.code, display_name AS "displayName", headline,
-  CASE WHEN details->'domicile'->>'key' LIKE 'district:%' THEN substring(location FROM ', (.*)$') ELSE location END AS location,
+  CASE WHEN details->'domicile'->>'key' LIKE 'district:%' THEN substring(location FROM ', (.*)$')
+    ELSE COALESCE(details->'domicile'->>'publicName', location) END AS location,
   CASE WHEN photo_version IS NOT NULL THEN '/api/promotions/' || promotion.code || '/photo?v=' || photo_version END AS "photoUrl"`;
 const publicFields = `${cardFields}, promotion.category, subcategories.name AS subcategory,
   (chat_allowed AND users.chat_suspended_at IS NULL) AS "chatAllowed", whatsapp_visible AS "whatsappAvailable",
-  (promotion.contact_email IS NOT NULL) AS "emailAvailable"`;
+  (promotion.contact_email IS NOT NULL) AS "emailAvailable",
+  CASE WHEN promotion.whatsapp_visible AND promotion.whatsapp_number <> '' THEN
+    left(regexp_replace(promotion.whatsapp_number, '^[+]?62', '0'), 4) || 'xxxx'
+  END AS "maskedWhatsApp",
+  CASE WHEN promotion.contact_email IS NOT NULL THEN
+    left(split_part(promotion.contact_email, '@', 1), 1) || '***@***'
+  END AS "maskedEmail"`;
 const publicSource = `FROM candidate_promotions AS promotion JOIN users ON users.id = promotion.user_id
   LEFT JOIN subcategories ON subcategories.id = promotion.subcategory_id`;
 const photoEnabled = () => storageEnabled('media') || process.env.NODE_ENV !== 'production';

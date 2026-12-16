@@ -85,7 +85,7 @@ R2_ACCESS_KEY_ID=
 R2_SECRET_ACCESS_KEY=
 ```
 
-Setelah migrasi database dan deploy, buka **Dashboard Super Admin → Penyimpanan Cloudflare R2** untuk mengecek koneksi dan menyalin logo bawaan atau mengunggah logo baru. Jika R2 belum dikonfigurasi, situs memakai logo bawaan. Pencari kerja dapat mengunggah CV PDF hingga 8 MB dari profil dan memilih versi CV yang aktif saat mengirim lamaran. Pemberi kerja dapat mengunduh lampiran dari lamaran perusahaan yang berhak ia kelola. Mengganti atau melepas CV dari profil tetap mempertahankan dokumen yang sudah dilampirkan pada lamaran lama.
+Setelah migrasi database dan deploy, buka **Dashboard Super Admin → Penyimpanan Cloudflare R2** untuk mengecek koneksi dan menyalin logo bawaan atau mengunggah logo baru. Jika R2 belum dikonfigurasi, situs memakai logo bawaan. Pencari kerja dapat mengunggah CV PDF hingga 2 MB dari profil atau formulir Cari Kerja dan memilih versi CV yang aktif saat mengirim lamaran. Pemberi kerja dapat mengunduh lampiran dari lamaran perusahaan yang berhak ia kelola. Mengganti atau melepas CV dari profil tetap mempertahankan dokumen yang sudah dilampirkan pada lamaran lama.
 
 Gunakan **Tes simpan file ke R2** untuk menguji bucket media atau dokumen. Sistem memverifikasi bahwa file percobaan berhasil ditulis, dibaca kembali dengan isi yang sama, dan dihapus.
 
@@ -121,9 +121,9 @@ Kode disimpan di memori proses web. Jika proses dimulai ulang, minta gambar baru
 
 Jalankan migrasi `server/database/schema/email-activation.sql` dan `server/database/schema/email-settings.sql` sebelum memperbarui aplikasi. Migrasi ini juga masuk dalam `npm run db:init`. Mode bawaan `REGISTRATION_ACTIVATION_MODE=email` mewajibkan konfigurasi SMTP untuk pendaftaran baru. Jika SMTP gagal saat mengirim, akun tetap menunggu verifikasi.
 
-Jika SMTP belum siap, pengelola dapat memilih `REGISTRATION_ACTIVATION_MODE=admin` secara eksplisit di konfigurasi server dan membuat ulang kontainer web. Akun baru akan menunggu persetujuan Super Admin di dashboard. Akun yang sudah menunggu verifikasi email tetap mengikuti alur email. Setelah tes pengiriman berhasil, kembalikan mode ke `email` untuk pendaftaran baru. Akun yang menunggu persetujuan admin tetap dapat diproses dari dashboard.
+Jika SMTP belum siap, pengelola dapat memilih `REGISTRATION_ACTIVATION_MODE=admin` secara eksplisit di konfigurasi server dan membuat ulang kontainer web. Pencari kerja yang mendaftar melalui formulir pendaftaran umum akan menunggu persetujuan Super Admin di dashboard. Akun yang sudah menunggu verifikasi email tetap mengikuti alur email. Setelah tes pengiriman berhasil, kembalikan mode ke `email` untuk pendaftaran baru. Akun yang menunggu persetujuan admin tetap dapat diproses dari dashboard.
 
-Pendaftaran dari **Pasang Iklan Cari Kerja** selalu memakai email aktivasi. Tautannya membawa pencari kerja kembali ke halaman pasang iklan. Setelah mengaktifkan akun dan masuk, pencari kerja dapat melanjutkan pengisian formulir.
+Pendaftaran dari **Pasang Iklan Cari Kerja** selalu memakai email aktivasi. Tautannya membawa pencari kerja kembali ke halaman pasang iklan. Setelah mengaktifkan akun dan masuk, pencari kerja dapat melanjutkan pengisian formulir. Pemberi kerja yang mendaftar sendiri selalu memverifikasi email terlebih dahulu, lalu menunggu aktivasi dari pengelola yang berizin.
 
 1. Buat kunci sekali dengan `openssl rand -hex 32`. Simpan hasilnya sebagai `SMTP_SETTINGS_KEY` di `.env` privat VPS dan cadangkan terpisah dari database. Semua proses web harus memakai kunci yang sama. Jika kunci hilang, konfigurasi tersimpan tidak dapat dibaca.
 2. Atur `PUBLIC_SITE_URL=https://www.lowongan1.com` dan buat ulang kontainer web agar variabel baru terbaca.

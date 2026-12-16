@@ -32,12 +32,13 @@ export function useLocationList(url, key) {
   return result?.url === url ? result : null;
 }
 
-export default function LocationRegion({ region, onChange, disabled, showDistrict = true, required = true, cityOptional = false, districtRequired = false }) {
+export default function LocationRegion({ region, onChange, disabled, showDistrict = true, required = true, cityOptional = false,
+  districtRequired = false, districtFieldRequired = districtRequired, countryOptions, showRegions = true }) {
   const { countryCode, provinceCode, cityCode, districtCode } = region;
-  const provincePath = countryCode && countriesPath + '/' + countryCode + '/provinces';
-  const cityListPath = provinceCode && provincePath + '/' + provinceCode + '/cities';
-  const districtsPath = showDistrict && cityPath(region);
-  const countries = useLocationList(countriesPath, 'countries');
+  const provincePath = showRegions && countryCode && countriesPath + '/' + countryCode + '/provinces';
+  const cityListPath = provincePath && provinceCode && provincePath + '/' + provinceCode + '/cities';
+  const districtsPath = showRegions && showDistrict && cityPath(region);
+  const countries = useLocationList(countryOptions ? '' : countriesPath, 'countries');
   const provinces = useLocationList(provincePath, 'provinces');
   const cities = useLocationList(cityListPath, 'cities');
   const districts = useLocationList(districtsPath && districtsPath + '/districts', 'districts');
@@ -54,16 +55,17 @@ export default function LocationRegion({ region, onChange, disabled, showDistric
 
   const error = [countries, provinces, cities, districts].find(data => data?.error)?.error;
   return <>
-    {select('Negara', countryCode, countries, code => onChange({ countryCode: code, provinceCode: '', cityCode: '', districtCode: '' }))}
-    <div className="form-columns">
+    {select('Negara', countryCode, countryOptions ? { items: countryOptions } : countries,
+      code => onChange({ countryCode: code, provinceCode: '', cityCode: '', districtCode: '' }))}
+    {showRegions && <div className="form-columns">
       {select('Provinsi', provinceCode, provinces, code => onChange({ provinceCode: code, cityCode: '', districtCode: '' }))}
       {select('Kabupaten/Kota', cityCode, cities, code => onChange({ cityCode: code, districtCode: '' },
         cities?.items?.find(city => city.code === code)?.name), {
         fieldRequired: required && !cityOptional, empty: cityOptional ? 'Seluruh provinsi' : undefined
       })}
-    </div>
-    {showDistrict && select(districtRequired ? 'Kecamatan' : 'Kecamatan (opsional)', districtCode, districts, code => onChange({ districtCode: code }), {
-      fieldRequired: districtRequired,
+    </div>}
+    {showRegions && showDistrict && select(districtRequired ? 'Kecamatan' : 'Kecamatan (opsional)', districtCode, districts, code => onChange({ districtCode: code }), {
+      fieldRequired: districtFieldRequired,
       empty: districtRequired ? 'Pilih kecamatan' : cityOptional ? 'Seluruh kabupaten/kota' : 'Tanpa kecamatan'
     })}
     {error && <p className="error" role="alert">{error}</p>}

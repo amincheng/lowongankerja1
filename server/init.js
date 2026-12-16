@@ -9,7 +9,7 @@ const files = [
   'schema/staff-posting.sql', 'schema/employer-profiles.sql', 'seeds/districts-id.sql', 'schema/master-data.sql', 'schema/job-content.sql',
   'schema/job-administration.sql', 'schema/job-subcategories.sql', 'schema/location-tag-regions.sql', 'schema/site-and-promotions.sql', 'schema/admin-operations.sql',
   'seeds/job-categories-domestic-and-services.sql', 'schema/cari-kerja.sql', 'schema/promotion-access.sql', 'schema/seeker-profile-details.sql',
-  'schema/seeker-personal-details.sql', 'schema/education-levels.sql', 'schema/promotion-onboarding.sql',
+  'schema/seeker-personal-details.sql', 'schema/education-levels.sql', 'schema/promotion-onboarding.sql', 'schema/promotion-domicile.sql',
   'schema/employer-dashboard.sql', 'schema/company-opening-template.sql', 'schema/lowongan1-brand.sql', 'schema/email-activation.sql',
   'schema/demo-account-emails.sql', 'schema/email-settings.sql', 'schema/account-deletion.sql',
   'seeds/skills-operasional-dan-jasa.sql', 'seeds/skills-percetakan-event-dan-jasa.sql', 'seeds/skills-properti-kuliner-dan-jasa.sql',

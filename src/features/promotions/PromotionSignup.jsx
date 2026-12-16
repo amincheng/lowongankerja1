@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { normalizeIndonesianMobile, displayWhatsApp } from '../../../server/indonesian-mobile.js';
-import { useLocationList } from '../../shared/LocationRegion.jsx';
+import { domicileCountries } from '../../../server/country-codes.js';
 import { requestJson } from '../../shared/http.js';
 import LoginCaptcha from '../account/LoginCaptcha.jsx';
 import { jsonOptions } from './PromotionFields.jsx';
@@ -12,7 +12,6 @@ export default function PromotionSignup({ onSignIn }) {
   const [captchaVersion, setCaptchaVersion] = useState(0);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const countries = useLocationList(step === 'identity' ? '/api/locations/countries' : '', 'countries');
   const indonesian = fields.countryCode === 'ID';
 
   function update(event) {
@@ -73,7 +72,7 @@ export default function PromotionSignup({ onSignIn }) {
         <label>Nama lengkap<input name="name" autoComplete="name" maxLength={100} required value={fields.name} onChange={update} /></label>
         <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} required value={fields.email} onChange={update} /></label>
         <label>Negara<select name="countryCode" autoComplete="country" value={fields.countryCode} onChange={update}>
-          {(countries?.items?.length ? countries.items : [{ code: 'ID', name: 'Indonesia' }]).map(country =>
+          {domicileCountries.map(country =>
             <option key={country.code} value={country.code}>{country.name}</option>)}
         </select></label>
         <label>Nomor WhatsApp<input name="whatsapp" type="tel" autoComplete="tel" maxLength={35} required

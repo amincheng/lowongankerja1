@@ -3,6 +3,7 @@ import { requestJson } from '../../shared/http.js';
 import { useLocationList } from '../../shared/LocationRegion.jsx';
 
 export const cvEndpoint = '/api/auth/profile/cv';
+export const maxCvBytes = 2 * 1024 * 1024;
 
 export default function CandidateCvUpload() {
   const [reload, setReload] = useState(0);
@@ -43,14 +44,14 @@ export default function CandidateCvUpload() {
     </div>}
     {state?.items?.enabled && <form className="application account-form" onSubmit={event => {
       event.preventDefault();
-      if (file) change(event.currentTarget);
+      if (file && file.size <= maxCvBytes) change(event.currentTarget);
     }}>
-      <label>Unggah CV PDF (maksimal 8 MB)
+      <label>Unggah CV PDF (maksimal 2 MB)
         <input type="file" accept="application/pdf,.pdf" disabled={busy} onChange={event => setFile(event.target.files[0] ?? null)} />
       </label>
       <p>Pilih lampirkan CV saat mengirim lamaran agar perekrut perusahaan terkait bisa mengunduhnya.</p>
-      <button className="primary" disabled={busy || !file || file.size > 8388608}>Simpan CV</button>
-      {file?.size > 8388608 && <p role="alert">Ukuran CV melebihi 8 MB.</p>}
+      <button className="primary" disabled={busy || !file || file.size > maxCvBytes}>Simpan CV</button>
+      {file?.size > maxCvBytes && <p role="alert">Ukuran CV melebihi 2 MB.</p>}
     </form>}
     {(state?.error || feedback?.error) && <p role="alert">{state?.error || feedback.error}</p>}
     {feedback?.message && <p role="status">{feedback.message}</p>}

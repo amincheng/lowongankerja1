@@ -390,7 +390,7 @@ export default function App() {
           }} /> : isPromotionExamples ? <PromotionExamples /> : isPromotionDirectory ?
           <PromotionList directory user={user} checkingSession={checkingSession} /> : promotionCode ?
           <PromotionDetail code={promotionCode} user={user} checkingSession={checkingSession} onSignIn={() => setAccountOpen(true)}
-            onChat={openChat} /> : isArticlesPage ?
+            onRegister={openEmployerRegistration} onChat={openChat} /> : isArticlesPage ?
           <ArticlePage slug={articleRoute?.[1]} categoryCode={articleCategoryRoute?.[1]} /> : companyReference ?
           <CompanyJobsPage key={companyReference} reference={companyReference} saved={saved} onSave={toggleSave} /> : jobDetailRoute ?
           <JobPage reference={jobDetailRoute[1]} user={user} checkingSession={checkingSession}

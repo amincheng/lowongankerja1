@@ -152,7 +152,7 @@ export function PromotionEditor({ user, checkingSession, onSignIn }) {
   </main>;
 }
 
-function PromotionContact({ promotion, user, onSignIn, onChat, checkingSession }) {
+function PromotionContact({ promotion, user, onSignIn, onRegister, onChat, checkingSession }) {
   const [companyId, setCompanyId] = useState('');
   const employer = user?.role === 'employer';
   const companies = useLocationList(employer ? '/api/auth/employer/companies' : '', 'companies');
@@ -161,8 +161,11 @@ function PromotionContact({ promotion, user, onSignIn, onChat, checkingSession }
   const initial = eligible.find(company => String(company.id) === preferred) ?? (eligible.length === 1 ? eligible[0] : null);
   const selected = companyId || (initial ? String(initial.id) : '');
   if (checkingSession) return null;
-  if (!user) return <button className="primary" type="button" onClick={onSignIn}>Masuk sebagai pemberi kerja</button>;
-  if (!employer) return null;
+  if (!user) return <div className="account-actions">
+    <button className="primary" type="button" onClick={onSignIn}>Masuk sebagai pemberi kerja</button>
+    <button className="secondary" type="button" onClick={onRegister}>Daftar sebagai pemberi kerja</button>
+  </div>;
+  if (!employer) return <p>Gunakan akun pemberi kerja untuk meminta akses kontak lengkap.</p>;
 
   return <div className="application">
     <label>Hubungi sebagai perusahaan
@@ -320,7 +323,7 @@ function PromotionDetails({ promotion }) {
   </>;
 }
 
-export function PromotionDetail({ code, user, onSignIn, onChat, checkingSession }) {
+export function PromotionDetail({ code, user, onSignIn, onRegister, onChat, checkingSession }) {
   const result = useLocationList(publicApi + '/' + encodeURIComponent(code), 'promotion');
   const promotion = result?.items;
   useEffect(() => {
@@ -331,10 +334,11 @@ export function PromotionDetail({ code, user, onSignIn, onChat, checkingSession 
     {promotion ? <article className="dashboard-panel promotion-profile">
       <PromotionIdentity promotion={promotion} />
       <p className="promotion-category">{[promotion.category, promotion.subcategory].filter(Boolean).join(' · ')}</p>
-      <p>Detail pribadi tersedia bagi perekrut setelah disetujui pencari kerja.</p>
-      {promotion.emailAvailable && <p>Kontak email tersedia setelah permintaan akses detail disetujui.</p>}
+      {promotion.maskedEmail && <p>Email {promotion.maskedEmail}</p>}
+      {promotion.maskedWhatsApp && <p>WhatsApp {promotion.maskedWhatsApp}</p>}
+      <p>Pemberi kerja dapat meminta akses detail dan kontak lengkap untuk disetujui pencari kerja.</p>
       <PromotionContact key={code + '/' + user?.email} promotion={promotion} user={user} onSignIn={onSignIn}
-        onChat={onChat} checkingSession={checkingSession} />
+        onRegister={onRegister} onChat={onChat} checkingSession={checkingSession} />
     </article> : <p role={result?.error ? 'alert' : 'status'}>{result?.error || 'Memuat iklan…'}</p>}
   </main>;
 }

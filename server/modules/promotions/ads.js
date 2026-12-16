@@ -26,11 +26,34 @@ async function findRegion(key) {
   return region && { key, name: region.name };
 }
 
+async function findDomicile({ key, countryCode, countryName, provinceName, cityName }) {
+  if (countryCode) {
+    return { countryCode, provinceName, cityName,
+      name: [cityName, provinceName, countryName].filter(Boolean).join(', '),
+      publicName: [cityName, countryName].filter(Boolean).join(', ') };
+  }
+  if (!key) return null;
+  if (key === 'country:ID') return { key, name: 'Indonesia' };
+  if (key.startsWith('province:')) {
+    const { rows: [province] } = await pool.query(
+      'SELECT name FROM provinces WHERE country_code = $1 AND code = $2', ['ID', key.split(':')[2]]
+    );
+    return province && { key, name: province.name };
+  }
+  return findRegion(key);
+}
+
 export async function saveAd(req, res) {
   const ad = adInput(req.body);
   if (!ad) return res.status(400).json({ error: 'Periksa data iklan dan format kontak. Cantumkan kontak di bagian Kontak dan privasi.' });
   const { displayName, headline, summary, category, subcategoryId, details, phone, publish } = ad;
-  if (publish && (!displayName || !headline || !summary || !category || !subcategoryId || !details.domicile ||
+  if (publish && !details.domicile.countryCode && !details.domicile.key?.startsWith('district:ID:')) {
+    return res.status(400).json({ error: 'Pilih provinsi, kabupaten/kota, dan kecamatan domisili dari daftar.' });
+  }
+  if (publish && details.domicile.countryCode && !details.domicile.cityName) {
+    return res.status(400).json({ error: 'Isi nama kota domisili di negara yang dipilih.' });
+  }
+  if (publish && (!displayName || !headline || !summary || !category || !subcategoryId ||
       (!details.preferredCities.length && !details.relocate && !details.liveIn) ||
       !details.employmentTypes.length || !details.experience || !details.education || !phone ||
       (!ad.whatsappVisible && !ad.chatAllowed && ad.email === null))) {
@@ -38,7 +61,7 @@ export async function saveAd(req, res) {
   }
 
   const [domicile, preferred, master] = await Promise.all([
-    details.domicile ? findRegion(details.domicile) : null,
+    findDomicile(details.domicile),
     Promise.all(details.preferredCities.map(findRegion)),
     pool.query(
       `SELECT ($1::text IS NULL OR EXISTS (SELECT FROM categories WHERE name = $1 AND candidate_listing_enabled))
@@ -48,7 +71,7 @@ export async function saveAd(req, res) {
       [category, subcategoryId, details.employmentTypes, details.skillIds]
     )
   ]);
-  if ((details.domicile && !domicile) || preferred.some(region => !region) || !master.rows[0].valid) {
+  if ((details.domicile.key && !domicile) || preferred.some(region => !region) || !master.rows[0].valid) {
     return res.status(400).json({ error: 'Pilih kategori, tipe kerja, skill, dan lokasi dari daftar yang tersedia.' });
   }
   const recorded = { ...details, domicile, preferredCities: preferred };

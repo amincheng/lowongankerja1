@@ -2,7 +2,7 @@ import { pool } from '../../database/pool.js';
 
 export async function searchLocations(req, res) {
   const { q = '', scope = '' } = req.query;
-  if (typeof q !== 'string' || q.length > 120 || q.includes('\0') || !['', 'city', 'domicile'].includes(scope)) {
+  if (typeof q !== 'string' || q.length > 120 || q.includes('\0') || !['', 'city', 'domicile', 'district'].includes(scope)) {
     return res.status(400).json({ error: 'Pencarian lokasi tidak valid.' });
   }
   const term = q.trim().toLowerCase();
@@ -51,7 +51,8 @@ export async function searchLocations(req, res) {
      )
      SELECT key, name, kind, context
      FROM choices
-     WHERE ($2 = '' OR choices.key LIKE 'city:%' OR ($2 = 'domicile' AND choices.key LIKE 'district:%'))
+     WHERE ($2 = '' OR ($2 IN ('city', 'domicile') AND choices.key LIKE 'city:%')
+       OR ($2 IN ('district', 'domicile') AND choices.key LIKE 'district:%'))
        AND (strpos(lower(name), $1) > 0
        OR (strpos($1, ',') > 0 AND strpos(lower(concat_ws(', ', name, NULLIF(context, ''))), $1) > 0)
        OR (strpos($1, ',') > 0 AND EXISTS (

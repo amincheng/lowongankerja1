@@ -64,7 +64,7 @@ async function setCurrentDocument(userId, key, filename, size) {
   }
 }
 
-candidateCv.put('/', raw({ type: 'application/pdf', limit: '8mb' }), async (req, res) => {
+candidateCv.put('/', raw({ type: 'application/pdf', limit: '2mb' }), async (req, res) => {
   if (!storageEnabled('documents')) return res.status(503).json({ error: 'Penyimpanan dokumen R2 belum dikonfigurasi.' });
   const filename = pdfName(req.get('X-File-Name'));
   if (!filename || !isPdf(req.body)) return res.status(400).json({ error: 'Pilih berkas CV dalam format PDF.' });
@@ -93,6 +93,11 @@ candidateCv.put('/', raw({ type: 'application/pdf', limit: '8mb' }), async (req,
     return res.status(409).json({ error: 'Profil belum tersedia.' });
   }
   res.json({ document });
+});
+
+candidateCv.use((error, _req, res, next) => {
+  if (error.type === 'entity.too.large') return res.status(413).json({ error: 'Ukuran CV PDF maksimal 2 MB.' });
+  next(error);
 });
 
 candidateCv.delete('/', async (_req, res) => {

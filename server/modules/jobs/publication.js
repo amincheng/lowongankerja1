@@ -135,6 +135,7 @@ websiteManagement.get('/pending-users', requireWebsitePermission('activate_users
   const { rows } = await pool.query(
     `SELECT id, email, role FROM users
      WHERE NOT active AND activation_pending AND email_activation_hash IS NULL AND role IN ('job_seeker', 'employer')
+       AND (role <> 'employer' OR email_verified_at IS NOT NULL) AND archived_at IS NULL
        AND ($1::integer IS NULL OR id < $1) ORDER BY id DESC LIMIT 26`, [cursor]
   );
   res.json({ users: rows.slice(0, 25), next: rows.length > 25 ? rows[24].id : null });
@@ -145,7 +146,8 @@ websiteManagement.put('/pending-users/:userId', requireWebsitePermission('activa
   if (!id) return res.status(400).json({ error: 'Akun tidak valid.' });
   const { rowCount } = await pool.query(
     `UPDATE users SET active = true, activation_pending = false
-     WHERE id = $1 AND NOT active AND activation_pending AND email_activation_hash IS NULL AND role IN ('job_seeker', 'employer')`, [id]
+     WHERE id = $1 AND NOT active AND activation_pending AND email_activation_hash IS NULL AND role IN ('job_seeker', 'employer')
+       AND (role <> 'employer' OR email_verified_at IS NOT NULL) AND archived_at IS NULL`, [id]
   );
   if (!rowCount) return res.status(409).json({ error: 'Akun ini sudah tidak menunggu aktivasi.' });
   res.json({ id, active: true });

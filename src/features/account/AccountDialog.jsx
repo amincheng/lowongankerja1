@@ -19,6 +19,7 @@ export default function AccountDialog({ user, initialSetup, initialEmployerRegis
   const [setup, setSetup] = useState(initialSetup);
   const [setupEmail, setSetupEmail] = useState('');
   const [activatedEmail, setActivatedEmail] = useState('');
+  const [approvalPending, setApprovalPending] = useState(false);
 
   useEffect(() => {
     if (window.location.hash.startsWith('#aktivasi=')) {
@@ -40,6 +41,7 @@ export default function AccountDialog({ user, initialSetup, initialEmployerRegis
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token })
       });
       setActivatedEmail(data.email);
+      setApprovalPending(Boolean(data.adminApprovalRequired));
       setToken(undefined);
     } catch (error) {
       setError(error.message);
@@ -107,6 +109,7 @@ export default function AccountDialog({ user, initialSetup, initialEmployerRegis
         body: JSON.stringify({ email, temporaryPassword, password })
       });
       setActivatedEmail(data.email);
+      setApprovalPending(false);
       setSetup(false);
     } catch (error) {
       setError(error.message);
@@ -148,6 +151,7 @@ export default function AccountDialog({ user, initialSetup, initialEmployerRegis
     setDelivery('');
     setRegisteredEmail('');
     setActivatedEmail('');
+    setApprovalPending(false);
     setCaptchaReady(false);
     setRegistering(value);
   }
@@ -185,7 +189,7 @@ export default function AccountDialog({ user, initialSetup, initialEmployerRegis
       ) : registering ? (
         <form key="registration" className="application account-form" onSubmit={register}>
           <p>{registering === 'job-seeker' ? 'Setelah akun aktif, Anda bisa masuk untuk melamar dan mengisi profil.' :
-            'Setelah akun aktif, Anda bisa masuk dan mengunggah logo profil.'}</p>
+            'Verifikasi email terlebih dahulu. Setelah pengelola menyetujui akun, Anda bisa masuk.'}</p>
           {registering === 'employer' && <>
             <EmployerTypeField value={employerType} onChange={event => setEmployerType(event.target.value)} disabled={pending} />
             <label>{employerType === 'individual' ? 'Nama pemberi kerja' : 'Nama perusahaan'}
@@ -204,7 +208,9 @@ export default function AccountDialog({ user, initialSetup, initialEmployerRegis
           </div>
         </form>
       ) : <form key="session" className="application account-form" onSubmit={changeSession}>
-        {activatedEmail && <p className="success" role="status">Akun {activatedEmail} sudah aktif.{!user && ' Silakan masuk.'}</p>}
+        {activatedEmail && <p className="success" role="status">{approvalPending ?
+          'Email ' + activatedEmail + ' sudah terverifikasi. Akun menunggu persetujuan pengelola situs.' :
+          'Akun ' + activatedEmail + ' sudah aktif.' + (!user ? ' Silakan masuk.' : '')}</p>}
         {user ? (
           <div className="account-identity">
             <strong>{user.email}</strong>

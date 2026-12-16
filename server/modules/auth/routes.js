@@ -7,6 +7,7 @@ import { Router } from 'express';
 import { pool } from '../../database/pool.js';
 import { validEmployerType } from '../companies/profile.js';
 import { normalizeIndonesianMobile } from '../../indonesian-mobile.js';
+import { domicileCountryName } from '../../country-codes.js';
 import { normalizePromotionWhatsApp } from '../promotions/validation.js';
 
 const deriveKey = promisify(scrypt);
@@ -109,9 +110,9 @@ auth.use((_req, res, next) => {
 
 const mailUnavailable = 'Pengiriman email aktivasi belum tersedia. Coba lagi nanti.';
 
-async function deliverActivation(config, email, token, fromPromotion) {
+async function deliverActivation(config, email, token, fromPromotion, requiresAdminApproval) {
   try {
-    await sendActivationEmail(config, email, token, fromPromotion);
+    await sendActivationEmail(config, email, token, fromPromotion, requiresAdminApproval);
     return true;
   } catch (error) {
     console.error('Pengiriman aktivasi gagal', error.code ?? 'SMTP');
@@ -139,7 +140,8 @@ auth.post(['/register-employer', '/register-job-seeker'], async (req, res) => {
   if (registrationSource !== undefined && (!fromPromotion || !seekerProfile)) {
     return res.status(400).json({ error: 'Periksa alur dan data pendaftaran.' });
   }
-  const needsEmail = fromPromotion || registrationActivation === 'email';
+  const requiresAdminApproval = role === 'employer';
+  const needsEmail = requiresAdminApproval || fromPromotion || registrationActivation === 'email';
   const config = needsEmail ? await mailConfig() : null;
   if (needsEmail && !config) return res.status(503).json({ error: mailUnavailable });
   const token = needsEmail ? randomBytes(32).toString('hex') : null;
@@ -168,7 +170,8 @@ auth.post(['/register-employer', '/register-job-seeker'], async (req, res) => {
     return res.status(429).json({ error: 'Terlalu banyak percobaan daftar. Coba lagi nanti.' });
   }
   attempt.count++;
-  if (seeker && !(await pool.query('SELECT 1 FROM countries WHERE code = $1', [seeker.countryCode])).rowCount) {
+  if (seeker && !domicileCountryName(seeker.countryCode) &&
+      !(await pool.query('SELECT 1 FROM countries WHERE code = $1', [seeker.countryCode])).rowCount) {
     return res.status(400).json({ error: 'Pilih negara dari daftar yang tersedia.' });
   }
 
@@ -195,7 +198,7 @@ auth.post(['/register-employer', '/register-job-seeker'], async (req, res) => {
   );
   if (!user) return res.status(409).json({ error: 'Email sudah terdaftar. Silakan masuk dengan akun tersebut.' });
   res.status(201).json({ email: user.email, activation: needsEmail ? 'email' : 'admin',
-    sent: needsEmail && await deliverActivation(config, user.email, token, fromPromotion) });
+    sent: needsEmail && await deliverActivation(config, user.email, token, fromPromotion, requiresAdminApproval) });
 });
 
 auth.post('/activate-email', async (req, res) => {
@@ -203,11 +206,11 @@ auth.post('/activate-email', async (req, res) => {
   const invalid = 'Tautan aktivasi tidak valid, sudah dipakai, atau kedaluwarsa. Silakan masuk untuk meminta tautan baru.';
   if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) return res.status(400).json({ error: invalid });
   const { rows: [user] } = await pool.query(
-    `UPDATE users SET active = true, activation_pending = false, email_verified_at = now(),
+    `UPDATE users SET active = (role <> 'employer'), activation_pending = (role = 'employer'), email_verified_at = now(),
        email_activation_hash = NULL, email_activation_sent_at = NULL, email_activation_promotion = false
      WHERE email_activation_hash = $1 AND email_activation_sent_at > now() - interval '24 hours'
        AND activation_pending AND NOT active AND archived_at IS NULL
-     RETURNING email`, [digest(token)]
+     RETURNING email, (role = 'employer') AS "adminApprovalRequired"`, [digest(token)]
   );
   if (!user) return res.status(400).json({ error: invalid });
   res.json(user);
@@ -235,7 +238,7 @@ auth.post(['/login', '/resend-activation'], async (req, res) => {
   if (!attempt) return;
 
   const { rows: [user] } = await pool.query(
-    `SELECT users.id, email, role, active, activation_pending, email_activation_hash, email_activation_promotion,
+    `SELECT users.id, email, role, active, activation_pending, email_verified_at, email_activation_hash, email_activation_promotion,
        employer_setups.user_id IS NOT NULL AS setup_pending,
        CASE WHEN employer_setups.user_id IS NULL THEN users.password_hash
             WHEN employer_setups.expires_at > now() THEN employer_setups.temporary_hash END AS password_hash
@@ -246,7 +249,8 @@ auth.post(['/login', '/resend-activation'], async (req, res) => {
   if (!user || !valid) return res.status(401).json({ error: 'Email atau kata sandi salah.' });
   attempt.count--;
   const resend = req.path.toLowerCase().startsWith('/resend-activation');
-  if (user.activation_pending && user.email_activation_hash) {
+  const requiresAdminApproval = user.role === 'employer';
+  if (user.activation_pending && (user.email_activation_hash || (requiresAdminApproval && !user.email_verified_at))) {
     if (!resend) return res.status(403).json({ activationRequired: true, error: 'Aktifkan akun melalui tautan di email Anda.' });
     const config = await mailConfig();
     if (!config) return res.status(503).json({ error: mailUnavailable });
@@ -254,11 +258,14 @@ auth.post(['/login', '/resend-activation'], async (req, res) => {
     const { rowCount } = await pool.query(
       `UPDATE users SET email_activation_hash = $2, email_activation_sent_at = now()
        WHERE id = $1 AND activation_pending AND NOT active AND archived_at IS NULL
-         AND email_activation_hash = $3 AND email_activation_sent_at <= now() - interval '1 minute'`,
+         AND (role <> 'employer' OR email_verified_at IS NULL)
+         AND email_activation_hash IS NOT DISTINCT FROM $3
+         AND (email_activation_sent_at IS NULL OR email_activation_sent_at <= now() - interval '1 minute')`,
       [user.id, digest(token), user.email_activation_hash]
     );
     if (!rowCount) return res.status(429).json({ error: 'Tunggu satu menit sebelum meminta tautan baru.' });
-    return res.json({ email: user.email, sent: await deliverActivation(config, user.email, token, user.email_activation_promotion) });
+    return res.json({ email: user.email,
+      sent: await deliverActivation(config, user.email, token, user.email_activation_promotion, requiresAdminApproval) });
   }
   if (resend) return res.status(409).json({ error: 'Akun ini tidak memerlukan aktivasi email. Silakan masuk.' });
   if (user.activation_pending) return res.status(403).json({ error: 'Akun masih menunggu aktivasi oleh pengelola situs.' });

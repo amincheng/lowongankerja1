@@ -106,7 +106,9 @@ access.get('/users', async (req, res) => {
     return res.status(400).json({ error: 'Filter akun tidak valid.' });
   }
   const { rows } = await pool.query(
-    `SELECT id, email, role, active, activation_pending AS "activationPending", email_activation_hash IS NOT NULL AS "emailPending", id = $4 AS "isSelf",
+    `SELECT id, email, role, active, activation_pending AS "activationPending",
+       (email_activation_hash IS NOT NULL OR (role='employer' AND activation_pending AND email_verified_at IS NULL)) AS "emailPending",
+       id = $4 AS "isSelf",
        chat_suspended_at IS NULL AS "chatEnabled", archived_at IS NOT NULL AS archived FROM users
      WHERE (archived_at IS NOT NULL) = $5 AND strpos(email, lower($1)) > 0 AND ($2 = '' OR role = $2) AND ($3::integer IS NULL OR id < $3)
      ORDER BY id DESC LIMIT 26`,
@@ -135,7 +137,10 @@ access.put('/users/:userId/status', async (req, res) => {
       return res.status(403).json({ error: 'Akses Super Admin tidak aktif.' });
     }
     const { rows: [user] } = await client.query(
-      'UPDATE users SET active = $2, activation_pending = false WHERE id = $1 AND archived_at IS NULL AND email_activation_hash IS NULL RETURNING id, active', [userId, active]
+      `UPDATE users SET active = $2, activation_pending = false
+       WHERE id = $1 AND archived_at IS NULL AND email_activation_hash IS NULL
+         AND (role <> 'employer' OR NOT activation_pending OR email_verified_at IS NOT NULL)
+       RETURNING id, active`, [userId, active]
     );
     if (!user) {
       await client.query('ROLLBACK');
