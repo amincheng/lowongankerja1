@@ -24,7 +24,7 @@ const cardFields = `promotion.code, display_name AS "displayName", headline,
   CASE WHEN details->'domicile'->>'key' LIKE 'district:%' THEN substring(location FROM ', (.*)$')
     ELSE COALESCE(details->'domicile'->>'publicName', location) END AS location,
   CASE WHEN photo_version IS NOT NULL THEN '/api/promotions/' || promotion.code || '/photo?v=' || photo_version END AS "photoUrl"`;
-const publicFields = `${cardFields}, promotion.category, subcategories.name AS subcategory,
+const publicFields = `${cardFields}, promotion.category, subcategories.name AS subcategory, subcategories.id AS "subcategoryId",
   (chat_allowed AND users.chat_suspended_at IS NULL) AS "chatAllowed", whatsapp_visible AS "whatsappAvailable",
   (promotion.contact_email IS NOT NULL) AS "emailAvailable",
   CASE WHEN promotion.whatsapp_visible AND promotion.whatsapp_number <> '' THEN

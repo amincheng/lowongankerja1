@@ -94,7 +94,7 @@ function PostingForm({ categories, logoEnabled, canSearchAllTags, onSaved, onPen
         <label>Tipe kerja<select name="employmentType" defaultValue="" required>
           <EmploymentTypeOptions empty="Pilih tipe kerja" />
         </select></label>
-        <label>Cara kerja<select name="arrangement"><option>Di kantor</option><option>Hibrida</option><option>Remote</option></select></label>
+        <label>Cara kerja<select name="arrangement"><option>Di kantor</option><option>Hybrid</option><option>Remote</option></select></label>
       </div>
       <label>Gaji (opsional)<input name="salary" maxLength={80} /></label>
       {locations.map((location, index) => (

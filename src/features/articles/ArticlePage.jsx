@@ -1,6 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowUpRight, BookOpen } from 'lucide-react';
 import { requestJson } from '../../shared/http.js';
+import { jobPageHref } from '../../shared/pageTitles.js';
+
+export function ArticleText({ text }) {
+  return text.split(/(\blowongan\s+kerja\b)/gi).map((part, index) => index % 2
+    ? <a key={index} href="https://www.lowongan1.com">{part}</a>
+    : part);
+}
 
 function categoryPath(code) {
   return code ? '/artikel/kategori/' + encodeURIComponent(code) : '/artikel';
@@ -138,12 +145,20 @@ export default function ArticlePage({ slug, categoryCode }) {
         <header className="article-heading">
           {article.category && <a className="article-category" href={categoryPath(article.categoryCode)}>{article.category}</a>}
           <h1>{article.title}</h1>
-          <p>{article.excerpt}</p>
+          <p><ArticleText text={article.excerpt} /></p>
         </header>
         <div className="article-body">
           {article.body.map((block, index) => block.type === 'heading'
-            ? <h2 key={index}>{block.text}</h2>
-            : <p key={index}>{block.text}</p>)}
+            ? <h2 key={index}><ArticleText text={block.text} /></h2>
+            : <p key={index}><ArticleText text={block.text} /></p>)}
+          {article.related && <p>Baca juga{' '}
+            <a href={'/artikel/' + article.related.slug + (article.locale === 'id' ? '' : '?lang=' + article.locale)}>
+              {article.related.title}
+            </a>
+          </p>}
+          {article.jobCategory && <p>
+            <a href={jobPageHref(article.jobCategory)}>Lihat lowongan di bidang {article.jobCategory.name}</a>
+          </p>}
         </div>
       </article>
     ) : loadingOrError}

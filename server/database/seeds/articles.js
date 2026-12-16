@@ -106,7 +106,7 @@ const articles = [
   {
     slug: 'kolaborasi-tim-hibrida',
     category: 'kehidupan-kerja',
-    title: 'Menata Kolaborasi untuk Tim Hibrida',
+    title: 'Menata Kolaborasi untuk Tim Hybrid',
     excerpt: 'Buat keputusan, bahan kerja, dan jalur komunikasi mudah diakses anggota tim di berbagai lokasi.'
   },
   {
@@ -2008,7 +2008,7 @@ const articles = [
   {
     slug: 'membaca-perbedaan-pola-kerja-hibrida',
     category: 'tren-dunia-kerja',
-    title: 'Apa Arti Kerja Hibrida di Dua Lowongan yang Tampak Serupa?',
+    title: 'Apa Arti Kerja Hybrid di Dua Lowongan yang Tampak Serupa?',
     excerpt: 'Bandingkan siapa yang memilih hari masuk kantor, seberapa sering jadwal berubah, dan kegiatan apa yang tetap memerlukan kehadiran langsung.'
   },
   {

@@ -66,6 +66,7 @@ export default function App() {
   const [location, setLocation] = useState('');
   const [locationKey, setLocationKey] = useState('');
   const [searchSubmitted, setSearchSubmitted] = useState(false);
+  const [completedSearch, setCompletedSearch] = useState(null);
   const [browseAll, setBrowseAll] = useState(() => window.location.hash === '#lowongan');
   const [jobs, setJobs] = useState([]);
   const [saved, setSaved] = useState(readSaved);
@@ -103,6 +104,9 @@ export default function App() {
   const advancedValues = Object.keys(initialAdvancedFilters).map(key => filters[key]);
   const hasFilters = filters.q || filters.location || filters.locationKey || category || filters.type || advancedValues.some(Boolean);
   const showFeatured = view === 'all' && !browseAll && !searchSubmitted && !hasFilters && !taxonomyUnresolved;
+  const searchKey = JSON.stringify([searchSubmitted, filters.q, filters.location, filters.locationKey, category, subcategory]);
+  const canRefineSearch = view === 'all' && !taxonomyUnresolved && (searchSubmitted || Boolean(category)) &&
+    completedSearch === searchKey && !error;
 
   useEffect(() => {
     if (dashboardOpen) {
@@ -179,6 +183,7 @@ export default function App() {
       .then(data => {
         if (!controller.signal.aborted) {
           setJobs(data);
+          if (view === 'all') setCompletedSearch(searchKey);
           setLoading(false);
         }
       })
@@ -186,7 +191,7 @@ export default function App() {
         if (!controller.signal.aborted) { setError(true); setLoading(false); }
       });
     return () => controller.abort();
-  }, [filters, view, retry, isListingPage, category, subcategory, taxonomyUnresolved, showFeatured]);
+  }, [filters, view, retry, isListingPage, category, subcategory, taxonomyUnresolved, showFeatured, searchKey]);
 
   useEffect(() => {
     if (['#lowongan', '#tersimpan'].includes(window.location.hash)) results.current?.scrollIntoView();
@@ -407,14 +412,11 @@ export default function App() {
                 onSelect={(key, label) => { setLocation(label); setLocationKey(key); }} />
               <button className="primary" type="submit">Cari lowongan <ArrowRight size={18} /></button>
             </form>
-            {!path && <div className="account-actions home-post-actions">
-              {(!user || user.role === 'job_seeker') && <a className="primary" href={promotionEditorPath}>Pasang Iklan Cari Kerja</a>}
-              <a className="secondary" href={employerPostingPath}>Pasang Iklan Lowongan Kerja</a>
-            </div>}
             <div className="quick-search">
               <span>Pencarian populer</span>
               {['Frontend', 'Desain', 'Remote'].map(term => (
                 <button key={term} onClick={() => {
+                  setSearchSubmitted(true);
                   setQuery(term === 'Remote' ? '' : term);
                   setLocation(term === 'Remote' ? term : '');
                   setLocationKey(term === 'Remote' ? 'remote' : '');
@@ -451,12 +453,12 @@ export default function App() {
               </div>
             </nav>
           )}
-          {view === 'all' && !taxonomyMissing && (
+          {canRefineSearch && (
             <div className="filter-bar">
               <label className="select"><select aria-label="Tipe pekerjaan" value={filters.type} onChange={event => updateFilters({ type: event.target.value })}><EmploymentTypeOptions empty="Semua tipe" selected={filters.type} /></select><ChevronDown size={14} /></label>
             </div>
           )}
-          {view === 'all' && !taxonomyUnresolved && (searchSubmitted || hasFilters) && (
+          {canRefineSearch && (
             <AdvancedJobFilters key={JSON.stringify(advancedValues)} filters={filters} onApply={updateFilters} />
           )}
           <div className="job-list" aria-busy={loading}>

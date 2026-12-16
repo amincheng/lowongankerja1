@@ -12,7 +12,7 @@ export const privateFields = `code, display_name AS "displayName", headline, loc
   CASE WHEN paid_at IS NOT NULL THEN expires_at END AS "expiresAt",
   payment_requested_at AS "paymentRequestedAt", payment_amount AS "paymentAmount", payment_phone AS "paymentPhone",
   CASE WHEN payment_requested_at IS NOT NULL THEN COALESCE(payment_whatsapp_phone, (
-    SELECT whatsapp_phone FROM promotion_settings WHERE singleton AND whatsapp_phone IS DISTINCT FROM payment_phone
+    SELECT whatsapp_phone FROM promotion_settings WHERE singleton
   )) END AS "paymentWhatsappPhone",
   payment_years AS "paymentYears", payment_days AS "paymentDays", paid_at AS "paidAt",
   CASE WHEN moderated_at IS NOT NULL THEN 'hidden' WHEN hired_at IS NOT NULL THEN 'hired'

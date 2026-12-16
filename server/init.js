@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { runDatabaseOperation } from './database/operations.js';
 import { seedArticles } from './database/seeds/articles.js';
+import { expandSkillCatalog, seedSkillCatalog } from './database/seeds/skill-catalog.js';
 
 const files = [
   'schema/core.sql', 'schema/profile.sql', 'schema/companies.sql', 'schema/access.sql',
@@ -11,18 +12,15 @@ const files = [
   'seeds/job-categories-domestic-and-services.sql', 'schema/cari-kerja.sql', 'schema/promotion-access.sql', 'schema/seeker-profile-details.sql',
   'schema/seeker-personal-details.sql', 'schema/education-levels.sql', 'schema/promotion-onboarding.sql', 'schema/promotion-domicile.sql',
   'schema/employer-dashboard.sql', 'schema/company-opening-template.sql', 'schema/company-profile-region.sql', 'schema/lowongan1-brand.sql', 'schema/email-activation.sql',
-  'schema/demo-account-emails.sql', 'schema/email-settings.sql', 'schema/account-deletion.sql', 'schema/promotion-payments.sql', 'schema/promotion-payment-years.sql', 'schema/promotion-payment-contacts.sql', 'schema/jakarta-province-name.sql',
-  'seeds/skills-operasional-dan-jasa.sql', 'seeds/skills-percetakan-event-dan-jasa.sql', 'seeds/skills-properti-kuliner-dan-jasa.sql',
-  'seeds/skills-hewan-perawatan-dan-operasional.sql', 'seeds/skills-penataan-kelompok.sql', 'seeds/skills-ritel-kuliner-dan-layanan-lapangan.sql',
-  'seeds/skills-bengkel-ritel-dan-layanan.sql', 'seeds/skills-konveksi-toko-dan-rumah-tangga.sql', 'seeds/skills-perawatan-hajatan-dan-lapangan.sql',
-  'seeds/skills-teknologi-digital-dan-jasa.sql', 'seeds/skills-low-code-media-dan-layanan.sql', 'seeds/skills-cloud-otomotif-dan-perawatan.sql',
-  'seeds/skills-integrasi-umkm-dan-perawatan.sql', 'seeds/skills-aplikasi-bisnis-dan-jasa-rumahan.sql',
-  'seeds/skills-hapus-entri-mirip.sql'
+  'schema/demo-account-emails.sql', 'schema/email-settings.sql', 'schema/account-deletion.sql', 'schema/promotion-payments.sql', 'schema/promotion-payment-years.sql', 'schema/promotion-payment-contacts.sql', 'schema/jakarta-province-name.sql', 'schema/job-search-synonyms.sql',
+  'schema/promotion-shared-payment-phone.sql', 'schema/hybrid-label.sql', 'schema/skill-suggestions.sql'
 ];
 const stages = files.map(file => [file, async client => {
   await client.query(await readFile(new URL('./database/' + file, import.meta.url), 'utf8'));
 }]);
 stages.push(['Artikel', seedArticles]);
+stages.push(['Master skill', seedSkillCatalog]);
+stages.push(['Perluasan master skill', expandSkillCatalog]);
 
 await runDatabaseOperation('migration', stages);
 console.log('Migrasi database selesai.');

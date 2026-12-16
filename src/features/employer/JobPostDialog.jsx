@@ -229,7 +229,7 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
             </label>
             <label><span id="post-arrangement-label">Cara kerja</span>
               <select aria-labelledby="post-arrangement-label" name="arrangement" defaultValue="" required>
-                <option value="">Pilih cara kerja</option><option>Di kantor</option><option>Hibrida</option><option>Remote</option>
+                <option value="">Pilih cara kerja</option><option>Di kantor</option><option>Hybrid</option><option>Remote</option>
               </select>
             </label>
           </div>

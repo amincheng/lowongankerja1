@@ -6,7 +6,7 @@ Mulai dengan produk atau layanan utama dan siapa yang menggunakannya. Jika perus
 
 ## Nyatakan lokasi kerja dengan cara yang dapat dipakai
 
-Gunakan nama gedung, kawasan, atau lokasi lain yang membantu kandidat membayangkan penempatan. Jika perusahaan beroperasi di beberapa tempat, jelaskan apakah setiap lowongan memiliki lokasi tertentu atau kandidat dapat memilih. Untuk pekerjaan hibrida, sebutkan informasi lokasi yang relevan dengan pertemuan tim. Rincian kecil seperti apakah pekerjaan berpusat di lokasi pelanggan atau di kantor dapat mengubah penilaian kandidat. Periksa apakah lokasi pada profil sesuai dengan iklan aktif. Jika ada perubahan, tentukan siapa yang bertanggung jawab memperbaruinya.
+Gunakan nama gedung, kawasan, atau lokasi lain yang membantu kandidat membayangkan penempatan. Jika perusahaan beroperasi di beberapa tempat, jelaskan apakah setiap lowongan memiliki lokasi tertentu atau kandidat dapat memilih. Untuk pekerjaan Hybrid, sebutkan informasi lokasi yang relevan dengan pertemuan tim. Rincian kecil seperti apakah pekerjaan berpusat di lokasi pelanggan atau di kantor dapat mengubah penilaian kandidat. Periksa apakah lokasi pada profil sesuai dengan iklan aktif. Jika ada perubahan, tentukan siapa yang bertanggung jawab memperbaruinya.
 
 ## Gunakan contoh untuk menjelaskan cara tim bekerja
 

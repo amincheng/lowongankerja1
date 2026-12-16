@@ -23,10 +23,9 @@ export async function savePromotionSettings(req, res) {
   const { rows: [settings] } = await pool.query(
     `UPDATE promotion_settings SET wallet_phone = $1, price_rupiah = $2, free_limit = $3, paid_years = $4,
        whatsapp_phone = CASE WHEN $6 THEN $5::text ELSE whatsapp_phone END
-     WHERE singleton AND ($1::text IS NULL OR $1::text IS DISTINCT FROM CASE WHEN $6 THEN $5::text ELSE whatsapp_phone END)
+     WHERE singleton
      RETURNING ${fields}`,
     [wallet, priceRupiah, freeLimit, paidYears, whatsapp, whatsappPhone !== undefined]
   );
-  if (!settings) return res.status(400).json({ error: 'Gunakan nomor e-wallet dan nomor WhatsApp yang berbeda.' });
   res.json({ settings });
 }

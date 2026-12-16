@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { educationLabels } from '../../shared/candidateEducation.js';
+import { useSkillSearch } from '../../shared/useSkillSearch.js';
 
 export const genderLabels = { male: 'Laki-laki', female: 'Perempuan' };
 export { educationLabels };
@@ -53,8 +54,8 @@ export function RecruitmentFields({ catalog, skillIds, onSkillsChange, initial }
 export function SkillPicker({ catalog, skillIds, onSkillsChange, searchLabel, selectLabel, limit = 30 }) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState('');
-  const choices = catalog.filter(skill => !skillIds.includes(skill.id) &&
-    (skill.name + ' ' + skill.group).toLowerCase().includes(query.trim().toLowerCase()));
+  const { matches } = useSkillSearch(query);
+  const choices = catalog.filter(skill => !skillIds.includes(skill.id) && matches(skill));
 
   return <>
     <label>{searchLabel}<input type="search" value={query} onChange={event => {

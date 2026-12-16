@@ -18,7 +18,7 @@ Tanyakan bagaimana hasil ditinjau dan bagaimana orang baru mengetahui bagian yan
 
 ## Periksa jadwal dan kondisi sehari-hari
 
-Jika lokasi, perjalanan, atau jadwal penting bagi kebutuhanmu, mintalah contoh ritme pekan biasa. Tanyakan kapan kegiatan tim berlangsung, bagaimana perubahan diumumkan, dan seberapa sering pola beralih karena kebutuhan pekerjaan. Untuk posisi yang memiliki beberapa lokasi, cari tahu apakah penempatan tetap atau berubah menurut proyek. Hindari menebak dari istilah seperti fleksibel atau hibrida. Informasi yang spesifik membantu kamu menilai bagaimana pekerjaan akan dijalani. Jika pertanyaannya perlu dibahas dengan orang lain, tanyakan siapa yang dapat memberi jawaban sebelum proses mendekati keputusan akhir.
+Jika lokasi, perjalanan, atau jadwal penting bagi kebutuhanmu, mintalah contoh ritme pekan biasa. Tanyakan kapan kegiatan tim berlangsung, bagaimana perubahan diumumkan, dan seberapa sering pola beralih karena kebutuhan pekerjaan. Untuk posisi yang memiliki beberapa lokasi, cari tahu apakah penempatan tetap atau berubah menurut proyek. Hindari menebak dari istilah seperti fleksibel atau Hybrid. Informasi yang spesifik membantu kamu menilai bagaimana pekerjaan akan dijalani. Jika pertanyaannya perlu dibahas dengan orang lain, tanyakan siapa yang dapat memberi jawaban sebelum proses mendekati keputusan akhir.
 
 ## Bedakan pertanyaan untuk perekrut dan calon atasan
 

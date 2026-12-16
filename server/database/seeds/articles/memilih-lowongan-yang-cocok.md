@@ -14,7 +14,7 @@ Perhatikan keterangan seperti wajib, diutamakan, atau nilai tambah. Sebutkan man
 
 ## Cek lokasi dan pola kerja dengan konteks nyata
 
-Untuk pekerjaan di kantor, lihat lokasi kerja yang disebut serta pola perjalanan yang dapat kamu jalani pada jam masuk. Lowongan untuk beberapa lokasi layak ditanyakan apakah kandidat akan ditempatkan di satu tempat atau berpindah. Untuk posisi hibrida, cari tahu kapan anggota tim datang dan apakah ada pertemuan rutin yang membutuhkan kehadiran. Praktikkan juga membayangkan satu minggu biasa. Informasi ini membantu kamu memahami dampaknya pada jadwal, bukan hanya mengetahui istilah yang tertera di iklan.
+Untuk pekerjaan di kantor, lihat lokasi kerja yang disebut serta pola perjalanan yang dapat kamu jalani pada jam masuk. Lowongan untuk beberapa lokasi layak ditanyakan apakah kandidat akan ditempatkan di satu tempat atau berpindah. Untuk posisi Hybrid, cari tahu kapan anggota tim datang dan apakah ada pertemuan rutin yang membutuhkan kehadiran. Praktikkan juga membayangkan satu minggu biasa. Informasi ini membantu kamu memahami dampaknya pada jadwal, bukan hanya mengetahui istilah yang tertera di iklan.
 
 ## Tentukan informasi apa yang perlu dikonfirmasi
 

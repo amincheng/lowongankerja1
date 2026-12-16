@@ -1,4 +1,4 @@
-Satu lowongan yang dipublikasikan dalam dua bahasa bisa terlihat seperti dua pekerjaan berbeda jika detailnya ikut bergeser ketika diterjemahkan. Judulnya mungkin sepadan, tetapi versi pertama menyebut dua hari bekerja dari kantor, sementara versi kedua hanya menulis hibrida. Pelamar memakai informasi itu untuk menilai perjalanan, kesiapan jadwal, dan kecocokan pengalaman. Tim rekrutmen bisa mengurangi kebingungan dengan memeriksa kesetaraan fakta sebelum memeriksa gaya kalimat. Pemeriksaan ini juga berguna setiap kali detail posisi diperbarui.
+Satu lowongan yang dipublikasikan dalam dua bahasa bisa terlihat seperti dua pekerjaan berbeda jika detailnya ikut bergeser ketika diterjemahkan. Judulnya mungkin sepadan, tetapi versi pertama menyebut dua hari bekerja dari kantor, sementara versi kedua hanya menulis Hybrid. Pelamar memakai informasi itu untuk menilai perjalanan, kesiapan jadwal, dan kecocokan pengalaman. Tim rekrutmen bisa mengurangi kebingungan dengan memeriksa kesetaraan fakta sebelum memeriksa gaya kalimat. Pemeriksaan ini juga berguna setiap kali detail posisi diperbarui.
 
 ## Mulai dari daftar fakta yang harus sama
 

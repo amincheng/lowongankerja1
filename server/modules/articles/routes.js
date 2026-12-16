@@ -1,3 +1,4 @@
+import { jobCategoryName, relatedArticle } from './links.js';
 import { Router } from 'express';
 import { pool } from '../../database/pool.js';
 import { sendPage } from '../../render-page.js';
@@ -96,7 +97,22 @@ async function findPublishedArticle(slug, locale) {
 articles.get('/:slug', async (req, res) => {
   const article = await findPublishedArticle(req.params.slug, res.locals.articleLocale);
   if (!article) return res.status(404).json({ error: 'Artikel tidak ditemukan.' });
-  res.json({ article });
+  const { rows: [links] } = await pool.query(
+    `SELECT
+       (SELECT json_build_object('name', name, 'slug', slug)
+        FROM categories WHERE name = $1 AND slug IS NOT NULL) AS "jobCategory",
+       (SELECT json_agg(json_build_object('slug', t.slug, 'title', t.title)
+                       ORDER BY (t.slug > $2) DESC, t.slug)
+        FROM article_translations t JOIN articles a ON a.id = t.article_id
+        WHERE t.locale = $3 AND t.published_at <= now() AND t.slug <> $2
+          AND a.category_code = $4) AS candidates`,
+    [jobCategoryName(article), article.slug, article.locale, article.categoryCode]
+  );
+  res.json({ article: {
+    ...article,
+    jobCategory: links.jobCategory,
+    related: relatedArticle(article, links.candidates ?? [])
+  } });
 });
 
 export async function renderArticlePage(req, res) {

@@ -11,7 +11,7 @@ import { jobTitleLimit } from '../../../server/job-title.js';
 
 const root = '/api/auth/management/job-editor/';
 const dateFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
-const arrangements = ['Di kantor', 'Hibrida', 'Remote'];
+const arrangements = ['Di kantor', 'Hybrid', 'Remote'];
 const subcategoryLabels = ['Subkategori utama', 'Subkategori kedua (opsional)', 'Subkategori ketiga (opsional)'];
 
 function EditForm({ job, categories, skills, onSaved, onPending }) {

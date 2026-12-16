@@ -10,6 +10,8 @@ import MaintenanceHistory from './MaintenanceHistory.jsx';
 import PageTitleSettings from './PageTitleSettings.jsx';
 import AdminAccounts from '../recruitment/AdminAccounts.jsx';
 import RegionGroups from './RegionGroups.jsx';
+import SearchSynonyms from './SearchSynonyms.jsx';
+import SkillSuggestions from './SkillSuggestions.jsx';
 import { PendingAccounts, PublicationManagement } from './PublicationManagement.jsx';
 import PackageAdministration from '../job-packages/PackageAdministration.jsx';
 import { CompanyCredits } from '../job-packages/EmployerCredits.jsx';
@@ -104,7 +106,8 @@ const adminMenu = [
   ['Master data', [
     ['categories', 'Kategori lowongan'], ['subcategories', 'Subkategori lowongan'], ['employment-types', 'Tipe kerja'], ['skills', 'Master skill'],
     ['article-categories', 'Kategori artikel'], ['locations', 'Master wilayah'], ['location-tags', 'Tag lokasi'], ['tag-types', 'Jenis tag lokasi'],
-    ['region-groups', 'Grup wilayah pencarian'], ['packages', 'Paket iklan dan kuota']
+    ['skill-suggestions', 'Usulan skill'],
+    ['region-groups', 'Grup wilayah pencarian'], ['search-synonyms', 'Sinonim pencarian lowongan'], ['packages', 'Paket iklan dan kuota']
   ]],
   ['Pengaturan', [
     ['page-titles', 'Judul halaman'], ['site-copy', 'Isi halaman dan copyright'], ['email', 'Pengaturan Email'], ['storage', 'Penyimpanan R2'],
@@ -145,6 +148,8 @@ function SuperAdminSections({ data, categories, section, onNavigate, onUpdated, 
       case 'locations': return <LocationMaster />;
       case 'location-tags': return <LocationTagCatalog onTotalChanged={onUpdated} />;
       case 'region-groups': return <RegionGroups />;
+      case 'search-synonyms': return <SearchSynonyms />;
+      case 'skill-suggestions': return <SkillSuggestions onUpdated={onUpdated} />;
       case 'packages': return <PackageAdministration />;
       case 'page-titles': return <PageTitleSettings categories={categories} />;
       case 'site-copy': return <SiteCopySettings settings={siteSettings} onSaved={onSiteCopySaved} />;

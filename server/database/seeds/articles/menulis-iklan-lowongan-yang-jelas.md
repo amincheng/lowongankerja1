@@ -14,7 +14,7 @@ Untuk setiap kualifikasi, tanyakan bagaimana syarat itu akan dipakai dalam peker
 
 ## Tulis lokasi dan jam kerja secara spesifik
 
-Cantumkan wilayah atau lokasi yang cukup jelas untuk membantu pelamar memperkirakan perjalanannya. Jika iklan mencakup beberapa lokasi, tulis apakah peserta akan memilih penempatan atau perlu berpindah antar lokasi. Untuk kerja hibrida, berikan gambaran tentang kebutuhan datang ke kantor dan bagian pekerjaan yang dilakukan dari tempat lain. Bila jam kerja berbeda antar tim, jelaskan pola yang berlaku untuk posisi itu. Informasi ini penting karena terkadang seseorang cocok dengan tugasnya tetapi tidak dapat memenuhi kondisi harian pekerjaan.
+Cantumkan wilayah atau lokasi yang cukup jelas untuk membantu pelamar memperkirakan perjalanannya. Jika iklan mencakup beberapa lokasi, tulis apakah peserta akan memilih penempatan atau perlu berpindah antar lokasi. Untuk kerja Hybrid, berikan gambaran tentang kebutuhan datang ke kantor dan bagian pekerjaan yang dilakukan dari tempat lain. Bila jam kerja berbeda antar tim, jelaskan pola yang berlaku untuk posisi itu. Informasi ini penting karena terkadang seseorang cocok dengan tugasnya tetapi tidak dapat memenuhi kondisi harian pekerjaan.
 
 ## Terangkan cara melamar dan bahan yang perlu disiapkan
 

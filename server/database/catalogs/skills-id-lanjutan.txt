@@ -1,0 +1,687 @@
+# Administrasi & Perkantoran
+Pengelolaan Arsip Digital
+Penyusunan Jadwal Shift
+Penyusunan Daftar Hadir Rapat
+Pengelolaan Ruang Rapat
+Penyusunan Laporan Perjalanan Dinas
+Pemeriksaan Kelengkapan Formulir
+Penyusunan Indeks Arsip
+Penerapan Retensi Arsip
+Pengelolaan Buku Tamu Digital
+Pengoperasian Pemindai Dokumen
+Pembuatan Formulir Daring
+Pengolahan Surat Massal dengan Mail Merge
+Microsoft Outlook
+Microsoft SharePoint
+Google Workspace Administration
+Notion
+# Akuntansi, Keuangan & Pajak
+Pencatatan Penyusutan Aset
+Rekonsiliasi Antarperusahaan
+Penyusunan Laporan Keuangan Konsolidasian
+Penyusunan Laporan Arus Kas
+Pencocokan Faktur dengan Pesanan Pembelian
+Pengelolaan Umur Piutang
+Penyusunan Jadwal Pembayaran Vendor
+Perhitungan Titik Impas
+Evaluasi Belanja Modal
+Pemodelan Keuangan
+Perhitungan Pajak Pertambahan Nilai
+Pembuatan Bukti Potong Pajak
+Rekonsiliasi Fiskal
+Pemeriksaan Internal Keuangan
+Analisis Rasio Keuangan
+Administrasi Koperasi Simpan Pinjam
+Verifikasi Dokumen Kredit
+Pembukuan Accurate
+Pembukuan Mekari Jurnal
+Pembukuan Odoo
+# SDM, Rekrutmen & Pelatihan
+Pemetaan Kompetensi Jabatan
+Penyusunan Pedoman Wawancara
+Penjadwalan Seleksi Kandidat
+Pengelolaan Sistem Pelacakan Kandidat
+Penyusunan Surat Penawaran Kerja
+Administrasi Kontrak Karyawan
+Perhitungan Lembur
+Penghitungan Hak Cuti
+Administrasi Perubahan Data Kepegawaian
+Penyusunan Jalur Karier
+Perencanaan Suksesi
+Evaluasi Hasil Pelatihan
+Penyusunan Modul Pelatihan
+Penanganan Hubungan Industrial
+Pelaksanaan Wawancara Keluar
+Survei Keterlibatan Karyawan
+# Penjualan, Ritel & Layanan Pelanggan
+Demonstrasi Produk Teknis
+Penyusunan Target Penjualan
+Perencanaan Wilayah Penjualan
+Peramalan Penjualan
+Pengelolaan Pipeline Penjualan
+Penjualan Silang Produk
+Penyusunan Proposal Tender
+Pengelolaan Akun Pelanggan Utama
+Pencegahan Kehilangan Pelanggan
+Penanganan Eskalasi Layanan
+Pengukuran Kepuasan Pelanggan
+Pengaturan Antrean Pelanggan
+Pelayanan Pelanggan dengan Disabilitas
+Pembuatan Planogram Toko
+Penerapan Promosi di Titik Penjualan
+Penanganan Selisih Harga Rak dan Kasir
+Pencegahan Kehilangan Barang Ritel
+Pelayanan Penjualan Grosir
+# Pemasaran, Marketplace & Media
+Segmentasi Pasar
+Perumusan Posisi Merek
+Penyusunan Strategi Kampanye
+Perancangan Program Loyalitas
+Pengelolaan Komunitas Daring
+Riset Kata Kunci
+Audit SEO Teknis
+Pengelolaan Google Search Console
+Pemasangan Pelacakan Konversi
+Analisis Corong Pemasaran
+Penyusunan Naskah Video Pendek
+Pembuatan Halaman Arahan Kampanye
+Pengelolaan Google Business Profile
+Pengelolaan Program Afiliasi
+Pembuatan Foto Katalog dengan Ponsel
+Penyiapan Studio Siaran Langsung
+Moderasi Siaran Langsung
+Pembuatan Animasi Grafis
+Perekaman Video Acara
+Desain Identitas Visual
+Kurasi Tipografi
+# Pengembangan Perangkat Lunak & Pengujian
+Vue.js
+Angular
+Next.js
+Laravel
+Django
+FastAPI
+C#
+Kotlin
+Swift
+Dart
+Flutter
+React Native
+Go
+Rust
+Bash
+PowerShell
+MySQL
+MongoDB
+Redis
+Perancangan API GraphQL
+Integrasi Pembayaran Daring
+Pengelolaan Migrasi Skema Basis Data
+Optimasi Kueri SQL
+Pembuatan Prosedur Tersimpan
+Pembuatan Aplikasi Luring PWA
+Penerbitan Aplikasi Seluler
+Pengujian Integrasi
+Pengujian Penerimaan Pengguna
+Pengujian Kompatibilitas Peramban
+Pengujian Regresi
+Peninjauan Kode
+Pembuatan Sistem Desain
+Pemeliharaan Situs WordPress
+Pembuatan Situs dengan Webflow
+Otomasi Alur Kerja dengan n8n
+# Data, AI & Analitik
+Analisis Kohor
+Peramalan Permintaan
+Analisis Kualitas Data
+Pemetaan Sumber dan Tujuan Data
+Pembuatan Kamus Data
+Pengelolaan Metadata Data
+Pengelolaan Gudang Data
+Apache Airflow
+Apache Kafka
+BigQuery
+Snowflake
+dbt
+Power Query
+DAX
+Pemodelan Spasial GIS
+Digitasi Peta GIS
+Pembuatan Dataset Beranotasi
+Perancangan Fitur Model
+Penerapan Model ke Produksi
+Pemantauan Pergeseran Data Model
+Penyetelan Model Bahasa
+Pengembangan Asisten Berbasis RAG
+Pengelolaan Basis Data Vektor
+Evaluasi Bias dalam Model
+Pengenalan Teks dari Gambar (OCR)
+# Infrastruktur, Jaringan & Keamanan TI
+Pengelolaan Active Directory
+Pengelolaan Mesin Virtual
+Pengelolaan Penyimpanan NAS
+Konfigurasi VLAN
+Konfigurasi VPN
+Konfigurasi Firewall
+Pemantauan Ketersediaan Jaringan
+Konfigurasi IPv6
+Konfigurasi Reverse Proxy
+Pengelolaan Sertifikat TLS
+Pengelolaan Penyimpanan Objek S3
+Penyusunan Rencana Pemulihan Bencana TI
+Pengujian Pemulihan Cadangan
+Pengelolaan Infrastruktur dengan Terraform
+Konfigurasi Penerapan Kubernetes dengan Helm
+Otomasi Konfigurasi dengan Ansible
+Penerapan Autentikasi Multifaktor
+Pengelolaan Siklus Hidup Akun TI
+Penerapan Kebijakan Pembaruan Perangkat
+Pengamanan Konfigurasi Server
+Pengelolaan Keamanan Titik Akhir
+Penyusunan Kebijakan Keamanan Informasi
+Pengelolaan Server Email
+Konfigurasi SPF, DKIM, dan DMARC
+Pemasangan Jaringan Serat Optik
+Diagnosis Gangguan Perangkat Cetak
+Pemulihan Berkas dari Media Penyimpanan
+# Gudang, Logistik & Pengadaan
+Pemeriksaan Kondisi Segel Pengiriman
+Penetapan Lokasi Simpan Gudang
+Penempatan Barang di Palet
+Pengelompokan Barang Retur
+Penyiapan Kiriman dari Banyak Pesanan
+Pengiriman Barang Rantai Dingin
+Pengukuran Berat Dimensi Paket
+Penyusunan Manifes Pengiriman
+Pelacakan Pengiriman Terlambat
+Penjadwalan Armada
+Pemeriksaan Kepatuhan Pemasok
+Permintaan Penawaran Pemasok
+Negosiasi Kontrak Pengadaan
+Perencanaan Kebutuhan Material
+Analisis Tingkat Persediaan
+Penyusunan Proyeksi Permintaan Gudang
+Pengoperasian Pallet Jack
+Pemasangan Peti Kayu Pengiriman
+Pengurusan Dokumen Kepabeanan
+Penghitungan Biaya Angkut Barang
+# Produksi, Kualitas & Keselamatan Kerja
+Penyeimbangan Lini Produksi
+Pengukuran Waktu Siklus
+Penghitungan Efektivitas Peralatan (OEE)
+Pelaksanaan Pemeliharaan Mandiri Operator
+Penerapan 5R di Tempat Kerja
+Penerapan Perbaikan Berkelanjutan Kaizen
+Penyusunan Laporan Ketidaksesuaian
+Pengelolaan Tindakan Korektif dan Pencegahan
+Inspeksi Visual Sambungan Las
+Inspeksi Dimensi Komponen
+Pengoperasian Mesin Frais Manual
+Pengoperasian Mesin Press
+Pengoperasian Mesin Pelipat Pelat
+Pengoperasian Mesin Pengisi dan Penyegel Kemasan
+Pemeriksaan Kualitas Jahitan Produksi
+Perakitan Komponen Elektronik
+Penyolderan Komponen Elektronik
+Diagnosis Motor Listrik Industri
+Pengukuran Getaran Mesin
+Pemeriksaan Korosi Peralatan
+Pemeriksaan Alat Angkat
+Pemeriksaan Perancah
+Penanganan Tumpahan Bahan Kimia
+Penyusunan Izin Kerja
+Investigasi Insiden Keselamatan Kerja
+# Konstruksi, Pertukangan & Instalasi
+Pembacaan Gambar Isometrik Pipa
+Pengukuran Elevasi dengan Waterpass
+Perhitungan Biaya Pekerjaan Konstruksi
+Pembuatan Gambar Kondisi Terbangun
+Pembuatan Bekisting
+Perakitan Tulangan Beton
+Pengecoran Beton
+Pengujian Slump Beton
+Pemasangan Batu Alam
+Pemasangan Lantai Vinyl
+Pemasangan Lantai Parket
+Pemasangan Partisi Kaca
+Pemasangan Kisi dan Teralis
+Pembuatan Lemari Tanam
+Pembuatan dan Pelapisan Furnitur Kayu
+Pemasangan Engsel dan Kunci Pintu
+Pemasangan Gorden
+Pemasangan Wallpaper
+Pemasangan Pintu Gulung
+Pemotongan Bahan dengan Plasma
+Pengelasan Aluminium
+Pengelasan Baja Tahan Karat
+Pemeriksaan Tahanan Pembumian
+Instalasi Penangkal Petir
+Instalasi Listrik Tiga Fasa
+Pemasangan Kamera CCTV
+Pemasangan Alarm Bangunan
+Pemasangan Sistem Panel Surya
+Pemasangan Pemanas Air
+Pemasangan Pompa Sumur
+Pembersihan Saluran Air Tersumbat
+Perbaikan Dispenser
+Perbaikan Mesin Jahit
+Perbaikan Kipas Angin
+# Transportasi & Otomotif
+Mengemudi Bus
+Mengemudi Kendaraan Roda Tiga
+Pengoperasian Ekskavator
+Pengoperasian Derek (Crane)
+Pengoperasian Traktor Pertanian
+Pengelolaan Jadwal Servis Armada
+Pemantauan Konsumsi Bahan Bakar
+Penanganan Kiriman Tunai di Tempat
+Pengantaran Dokumen dengan Bukti Serah Terima
+Pengantaran dan Penjemputan Bandara
+Pengoperasian Aplikasi Navigasi
+Perbaikan Sistem Pendingin Mobil
+Perbaikan Kelistrikan Kendaraan
+Perawatan Sistem Kopling
+Penyeimbangan Roda Kendaraan
+Perbaikan Bodi Kendaraan
+Pemasangan Kaca Film Kendaraan
+Pemasangan Kamera Mundur
+Pemasangan Sistem Audio Kendaraan
+Pemeriksaan Suspensi Kendaraan
+Perawatan Sepeda Listrik
+# Kuliner, Katering & Minuman
+Penyusunan Resep Standar
+Penghitungan Biaya Bahan per Porsi
+Pemeriksaan Bahan Alergen
+Pembuatan Kaldu Dasar
+Pembuatan Saus Dasar
+Penggorengan Komersial
+Pemanggangan Daging
+Pengasapan Ikan dan Daging
+Pengolahan Ikan dan Makanan Laut
+Pembuatan Mi Segar
+Pembuatan Dimsum
+Pembuatan Bakso
+Pembuatan Tahu
+Fermentasi Tempe
+Pembuatan Kerupuk
+Pembuatan Cokelat
+Pembuatan Es Krim dan Gelato
+Pembuatan Minuman Herbal
+Peracikan Minuman Nonalkohol
+Pembuatan Minuman Berbasis Susu
+Pemetaan Rasa Kopi (Cupping)
+Penyangraian Biji Kopi
+Kalibrasi Ekstraksi Espresso
+Pembersihan Mesin Espresso
+Pengemasan Minuman dengan Cup Sealer
+Pengemasan Nasi Kotak
+Pencucian Peralatan Dapur Komersial
+Penerapan HACCP dalam Pengolahan Makanan
+# Perhotelan, Wisata & Acara
+Penanganan Permintaan Khusus Tamu
+Pengelolaan Penitipan Barang Tamu
+Pemeriksaan Kesiapan Kamar
+Penanganan Barang Temuan Tamu
+Pengelolaan Persediaan Linen Hotel
+Pengaturan Tarif Kamar
+Penggunaan Sistem Manajemen Hotel
+Penyusunan Paket Wisata
+Pengelolaan Reservasi Rombongan
+Pengelolaan Daftar Peserta Acara
+Registrasi Tamu Acara
+Pengelolaan Jadwal Pemasok Acara
+Pemasangan Tenda Acara
+Penataan Tempat Duduk Acara
+Penyiapan Panggung
+Pembuatan Buket
+Pengemasan Parsel dan Hampers
+Pembuatan Seserahan Pernikahan
+Tata Rias Pengantin
+# Kecantikan, Busana & Percetakan
+Konsultasi Gaya Rambut
+Perawatan Kulit Kepala
+Pelurusan Rambut
+Pengeritingan Rambut
+Pencabutan Bulu dengan Lilin
+Pembentukan Alis
+Perawatan Tangan dan Kaki
+Seni Hias Kuku
+Persiapan Peralatan Salon
+Penerapan Higiene Peralatan Salon
+Pengukuran Tubuh untuk Pakaian
+Pemasangan Kancing dan Ritsleting
+Pengerjaan Kelim dengan Mesin Kamput
+Pembuatan Busana Seragam
+Pembuatan Kostum
+Penjahitan Bahan Kulit
+Pembuatan Tirai
+Penyiapan Warna Cetak
+Pengoperasian Mesin Cetak Digital
+Pencetakan DTF
+Pencetakan Sablon DTG
+Laminasi Dokumen
+Pemotongan Stiker
+Pemasangan Stiker Kaca
+Pembuatan Papan Reklame
+# Rumah Tangga, Laundry & Kebersihan
+Penyusunan Jadwal Kebersihan Rumah
+Pembersihan Dapur Rumah
+Pembersihan Peralatan Masak Rumah
+Pembersihan Debu di Area Tinggi
+Pembersihan Kaca Gedung dengan Akses Tali
+Pemolesan Lantai Marmer
+Pencucian Toren Air
+Pembersihan Penampungan Air
+Pencucian Sepatu dan Tas
+Pencucian Gorden
+Penyetrikaan dengan Setrika Uap
+Penanganan Pakaian Berbahan Halus
+Pengepakan Barang Pindahan
+Pencatatan Inventaris Saat Pindahan
+Penataan Lemari Pakaian
+Pemeliharaan Rumah Kosong
+Pemangkasan Rumput Halaman
+Pembersihan Halaman dan Saluran
+Pengomposan Sampah Organik Rumah
+Pemeriksaan Kualitas Air Kolam Renang
+Pemisahan Bahan Kimia Pembersih
+Pembasmian Rayap
+Pengendalian Hama Rodensia
+Pengelolaan Sampah Anorganik di Bank Sampah
+# Pengasuhan Anak & Pendampingan Lansia
+Penataan Lingkungan Rumah Aman untuk Anak
+Pengelolaan Rutinitas Tidur Anak
+Pendampingan Anak Berkebutuhan Khusus
+Pendampingan Anak dengan Hambatan Perhatian
+Pencatatan Aktivitas Harian Anak
+Pengelolaan Jadwal Kegiatan Anak
+Pengenalan Alergen Makanan pada Pengasuhan
+Penyiapan Bekal Anak
+Penanganan Awal Tersedak
+Pengawasan Pengasuhan di Tempat Penitipan Anak
+Pendampingan Harian Lansia dengan Demensia
+Pendampingan Aktivitas Lansia Pascastrok
+Pencegahan Jatuh pada Lansia
+Bantuan Perpindahan dari Tempat Tidur ke Kursi
+Pencatatan Asupan dan Cairan Lansia
+Pendampingan Latihan sesuai Rencana Fisioterapi
+Perawatan Lansia Tinggal Dalam
+Pendampingan Keluarga Setelah Persalinan
+Penyiapan Rumah untuk Bayi Baru Lahir
+Komunikasi Perkembangan Pengasuhan kepada Keluarga
+# Kesehatan & Administrasi Klinik
+Verifikasi Kepesertaan Pasien
+Penyusunan Jadwal Praktik Klinik
+Pengodean Diagnosis ICD-10
+Pengodean Tindakan ICD-9-CM
+Penelusuran Berkas Rekam Medis
+Pengelolaan Rujukan Pasien
+Administrasi Farmasi
+Pencatatan Suhu Penyimpanan Obat
+Pemantauan Kedaluwarsa Obat
+Penanganan Limbah Medis
+Pengemasan Sampel Laboratorium
+Pemeriksaan Hematologi
+Pemeriksaan Kimia Klinik
+Pengoperasian Autoklaf
+Penerapan Pencegahan Infeksi di Klinik
+Perawatan Luka Dasar
+Pemeriksaan Ketajaman Penglihatan
+Pembuatan Model Gigi
+Pengukuran Status Pertumbuhan Anak
+Penyusunan Rencana Konseling Gizi
+Dokumentasi Asuhan Keperawatan
+# Pendidikan, Bahasa & Penulisan
+Penyusunan Kisi-Kisi Ujian
+Penulisan Soal Pilihan Ganda
+Perancangan Rubrik Penilaian
+Pemberian Umpan Balik Pembelajaran
+Penyusunan Rencana Pembelajaran Individual
+Pengajaran Fonik
+Pengajaran Matematika
+Pendampingan Praktikum
+Pengelolaan Laboratorium Sekolah
+Penyusunan Kurikulum
+Pembuatan Media Pembelajaran Interaktif
+Pengelolaan Sistem Pembelajaran Daring
+Pengajaran Musik Dasar
+Pengajaran Tari Dasar
+Pengajaran Seni Rupa
+Pengajaran Renang Dasar
+Penyusunan Rencana Latihan Kebugaran
+Pelatihan Teknik Olahraga Tim
+Pengelolaan Koleksi Perpustakaan
+Klasifikasi Koleksi Buku
+Pemanduan Baca di Taman Bacaan
+Penyuntingan Terjemahan
+Penerjemahan Bahasa Isyarat
+Penerjemahan Tersumpah
+Penulisan Artikel SEO
+Transkripsi Wawancara
+Pemeriksaan Fakta Naskah
+# Pertanian, Perikanan & Perawatan Hewan
+Persiapan Lahan Budidaya
+Pembibitan melalui Stek
+Penyambungan Tanaman Buah
+Pembuatan Larutan Nutrisi Hidroponik
+Pengoperasian Irigasi Tetes
+Pencatatan Panen
+Pengeringan Hasil Panen
+Pengelolaan Penyimpanan Benih
+Pemeliharaan Tabulampot
+Budidaya Jamur Tiram
+Pembuatan Media Tanam Jamur
+Budidaya Lebah Madu
+Penyadapan Karet
+Pemanenan Kelapa Sawit
+Pemeliharaan Unggas Petelur
+Pengelolaan Penetasan Telur
+Pembuatan Pakan Fermentasi Ternak
+Pengelolaan Kesehatan Kandang
+Pengukuran Kualitas Air Tambak
+Budidaya Udang
+Pemeliharaan Akuarium Ikan Hias
+Pemeliharaan Kolam Koi
+Penanganan Transportasi Hewan Peliharaan
+Pengawasan Hewan Peliharaan di Rumah
+Pelatihan Kepatuhan Dasar Hewan
+Pembersihan Kandang Hewan Peliharaan
+# Hukum, Proyek & Keamanan Fisik
+Pemeriksaan Legalitas Dokumen Perusahaan
+Pengelolaan Masa Berlaku Kontrak
+Penyusunan Risalah Rapat Perusahaan
+Pendaftaran Merek Dagang
+Pengurusan Nomor Induk Berusaha
+Persiapan Dokumen Sertifikasi Halal
+Persiapan Dokumen Izin Edar Pangan
+Penyusunan Daftar Risiko Kepatuhan
+Pemeriksaan Pelaksanaan Perlindungan Data Pribadi
+Penyusunan Kebijakan Pengendalian Internal
+Pengelolaan Permintaan Perubahan Proyek
+Pemantauan Biaya Proyek
+Pengelolaan Dependensi Jadwal Proyek
+Penyusunan Notulen Serah Terima Proyek
+Pengamanan Barang Berharga
+Pemeriksaan Kendaraan di Pintu Masuk
+Pengelolaan Pos Penjagaan
+Pengaturan Lalu Lintas Area Swasta
+Pengamanan Kerumunan Acara
+Pemeriksaan Kesiapan Alat Pemadam
+Simulasi Evakuasi Gedung
+Penanganan Alarm Gedung
+# Layanan Rumah Tangga, Kos & UMKM
+Pencatatan Tagihan Sewa Kamar
+Pemeriksaan Kondisi Kamar Saat Serah Terima
+Pengelolaan Kunci Rumah dan Kos
+Pencatatan Meteran Air dan Listrik
+Perencanaan Persediaan Warung
+Pencatatan Utang Pelanggan Warung
+Penghitungan Modal dan Laba Usaha Mikro
+Penetapan Harga Jual Usaha Rumahan
+Pemilihan Pemasok Bahan Baku Usaha Mikro
+Penyusunan Paket Jasa Rumah Tangga
+Penerimaan Pesanan melalui WhatsApp Business
+Pencatatan Pesanan Titip Jual
+Pemrosesan Pengiriman Produk Rumahan
+Pemeliharaan Depot Air Isi Ulang
+Pengantaran Galon Air
+Pengelolaan Operasional Parkir Harian
+Penanganan Keluhan Penghuni Kos
+Pemeriksaan Kerusakan Ringan Properti Sewa
+# Energi, Lingkungan & Operasi Lapangan
+Pengukuran Pemakaian Energi
+Pencatatan Inspeksi Lapangan
+Survei Data Geografis dengan GPS
+Pemeriksaan Kualitas Air Limbah
+Pengoperasian Instalasi Pengolahan Air Limbah
+Pemilahan Limbah Bahan Berbahaya
+Pemantauan Kualitas Udara
+Pengukuran Tingkat Kebisingan
+Rehabilitasi Lahan Pascaproyek
+Pemetaan Lokasi Pengambilan Sampel
+Pengambilan Sampel Tanah
+Pengambilan Sampel Air
+Pemeliharaan Inverter Surya
+Pengukuran Kinerja Modul Surya
+Pengoperasian Generator Cadangan
+Pemeriksaan Tangki dan Saluran Bahan Bakar
+Pengawasan Zonasi Operasi Tambang
+Pencatatan Timbangan Hasil Bumi
+# Perbankan, Asuransi & Investasi
+Pelayanan Setoran dan Penarikan Bank
+Pemeriksaan Keaslian Uang Tunai
+Rekonsiliasi Kas Teller
+Validasi Identitas Nasabah
+Pemeriksaan Kepatuhan KYC
+Pemantauan Transaksi Mencurigakan
+Analisis Kemampuan Bayar Peminjam
+Pengawasan Kualitas Portofolio Kredit
+Penilaian Risiko Asuransi
+Pemeriksaan Kelengkapan Klaim
+Perhitungan Cadangan Klaim
+Penyusunan Profil Risiko Investasi
+Analisis Obligasi
+Analisis Laporan Emiten
+Evaluasi Kinerja Portofolio
+# Komunikasi, Penerbitan & Kerja Sosial
+Pencarian Narasumber
+Wawancara Jurnalistik
+Penyusunan Naskah Berita
+Penyuntingan Foto Editorial
+Pembuatan Infografik
+Perekaman Narasi
+Penyiaran Siaran Langsung
+Penyiapan Format Buku Digital
+Pembuatan Deskripsi Aksesibilitas Gambar
+Penyusunan Rencana Komunikasi Krisis
+Pengelolaan Relasi Media
+Penilaian Kebutuhan Masyarakat
+Pencatatan Penyaluran Bantuan
+Pengelolaan Jadwal Relawan
+Fasilitasi Diskusi Kelompok
+Penyusunan Proposal Pendanaan Sosial
+Pelaporan Dampak Program Sosial
+Pengelolaan Donasi Daring
+Pengelolaan Data Penerima Manfaat
+# Kelautan, Pelabuhan & Ekspedisi
+Pemeriksaan Dokumen Pelayaran
+Perencanaan Rute Pelayaran Lokal
+Pemetaan Pasang Surut
+Pengoperasian Radio Maritim
+Pengoperasian Radar Kapal
+Pencatatan Buku Harian Kapal
+Penanganan Tali Tambat Kapal
+Pengawasan Bongkar Muat Kapal
+Penataan Muatan Peti Kemas
+Pemeriksaan Kondisi Peti Kemas
+Penanganan Barang Berbahaya di Pelabuhan
+Penyusunan Rencana Muat Kapal
+Pemeriksaan Keselamatan Peralatan Kapal
+Pengoperasian Mesin Diesel Kapal
+Perawatan Sistem Pendingin Mesin Kapal
+Penanganan Ikan Segar di Kapal
+Pengawetan Hasil Laut dengan Garam
+# Pertambangan, Geologi & Material
+Pencatatan Inti Bor
+Pemetaan Geologi Lapangan
+Pengambilan Sampel Batuan
+Persiapan Sampel Mineral
+Pengambilan Sampel Batubara
+Penghitungan Volume Timbunan Tambang
+Pemeriksaan Kondisi Lereng Tambang
+Pengukuran Kondisi Jalan Angkut Tambang
+Pengoperasian Truk Angkut Tambang
+Pengoperasian Bulldozer
+Pengoperasian Motor Grader
+Pengawasan Sistem Penyaliran Tambang
+Pemantauan Emisi Debu Tambang
+Pengoperasian Mesin Peremuk Batu
+Pengoperasian Konveyor Material
+Pemeriksaan Kadar Air Material Tambang
+# Perangkat, Instrumentasi & Telekomunikasi
+Perancangan Diagram Rangkaian Elektronik
+Pemeriksaan Rangkaian dengan Multimeter
+Pengujian Rangkaian dengan Osiloskop
+Perancangan PCB
+Perbaikan Papan Sirkuit Elektronik
+Perbaikan Ponsel
+Penggantian Komponen Laptop
+Pemrograman Mikrokontroler
+Pemrograman PLC
+Pengoperasian Sistem SCADA
+Pengujian Loop Instrumentasi
+Kalibrasi Sensor Tekanan
+Kalibrasi Sensor Suhu
+Penyambungan Serat Optik
+Pengukuran Redaman Serat Optik
+Pemasangan Antena Parabola
+Pemasangan Radio Nirkabel Titik ke Titik
+Pemeliharaan Sistem Telepon IP
+# Kerajinan & Jasa Rumahan
+Pembuatan Produk Anyaman
+Pembuatan Keramik Putar
+Pelapisan Glasir Keramik
+Pembuatan Lilin Aromaterapi
+Pembuatan Sabun Batang Rumahan
+Perakitan Aksesori Manik-Manik
+Pembuatan Sulaman Tangan
+Pembuatan Rajutan
+Pembuatan Batik Tulis
+Pewarnaan Kain dengan Teknik Celup Ikat
+Pemasangan Sol Sepatu
+Perbaikan Ritsleting Tas dan Koper
+Penyesuaian Bingkai Kacamata
+Penggantian Baterai Jam Tangan
+Pengasahan Pisau dan Gunting
+Perakitan Etalase Toko
+Pemasangan Rak Gantung
+Pembersihan Perhiasan
+# Pengasuhan Anak & Pendampingan Lansia
+Pendampingan Makan Lansia dengan Gangguan Menelan
+Pencatatan Tanda Ketidaknyamanan pada Lansia
+Pemberian Dukungan Komunikasi bagi Lansia dengan Hambatan Bicara
+Persiapan Pendampingan Lansia Saat Bepergian
+Pengawasan Keselamatan Anak di Area Bermain
+Pembiasaan Toilet pada Anak
+Pengawasan Anak Kembar
+# Pengembangan Perangkat Lunak & Pengujian
+Perancangan Sistem Multitenan
+Pengembangan Ekstensi Peramban
+Pengembangan Aplikasi Desktop
+Pengembangan Game dengan Unity
+Perancangan Mekanik Game
+Pengembangan Grafis 3D Web
+Pengembangan Komunikasi Audio dan Video WebRTC
+Penyusunan Strategi Rilis Bertahap
+Pengukuran Kinerja Aplikasi Web
+# Desain Ruang & Bangunan
+Penyusunan Program Ruang
+Perancangan Denah Interior
+Pemilihan Material Interior
+Perancangan Pencahayaan Ruang
+Pembuatan Visualisasi Bangunan 3D
+Pemodelan Furnitur 3D
+Penyusunan Spesifikasi Finishing
+Evaluasi Aksesibilitas Bangunan
+Pemeriksaan Kondisi Bangunan
+Pengelolaan Pemeliharaan Fasilitas Gedung

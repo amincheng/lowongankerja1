@@ -6,7 +6,7 @@ export const initialAdvancedFilters = { gender: '', education: '', experience: '
 
 export default function AdvancedJobFilters({ filters, onApply }) {
   const active = Object.keys(initialAdvancedFilters).some(field => filters[field]);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const catalog = useLocationList(open ? '/api/jobs/skills' : '', 'skills');
   const [selected, setSelected] = useState(filters.skills ? filters.skills.split(',') : []);
   const [query, setQuery] = useState('');
@@ -31,7 +31,7 @@ export default function AdvancedJobFilters({ filters, onApply }) {
           defaultValue={filters.experience} placeholder="Contoh: 24" /></label>
         <label>Usia saya (tahun)<input name="age" type="number" min={15} max={100} defaultValue={filters.age} /></label>
         <label>Cara kerja<select name="arrangement" defaultValue={filters.arrangement}>
-          <option value="">Semua cara kerja</option><option>Di kantor</option><option>Hibrida</option><option>Remote</option>
+          <option value="">Semua cara kerja</option><option>Di kantor</option><option>Hybrid</option><option>Remote</option>
         </select></label>
       </div>
       <label>Cari skill<input type="search" value={query} onChange={event => { setQuery(event.target.value); setSkill(''); }} /></label>

@@ -4,6 +4,8 @@ import { positiveId } from '../access/policy.js';
 import { publicListing } from '../job-packages/credits.js';
 import { sendPage } from '../../render-page.js';
 import { jobCode } from './public-url.js';
+import { normalizeArrangement } from './arrangement.js';
+import { jobSearchSynonyms, readSynonymGroups } from './search-synonyms.js';
 import { companyLogoUrl } from '../storage/company-logo.js';
 
 export const jobs = Router();
@@ -202,6 +204,11 @@ jobs.get('/skills', async (_req, res) => {
   res.json({ skills: rows });
 });
 
+jobs.get('/skills/synonyms', async (_req, res) => {
+  const groups = await readSynonymGroups(true);
+  res.json({ groups: groups.map(({ terms }) => ({ terms })) });
+});
+
 jobs.get('/detail/:reference', async (req, res) => {
   const job = await findPublicJob(req.params.reference);
   if (!job) return res.status(404).json({ error: 'Lowongan tidak ditemukan atau sudah ditutup.' });
@@ -210,7 +217,8 @@ jobs.get('/detail/:reference', async (req, res) => {
 
 jobs.get('/', async (req, res) => {
   const { q = '', category = '', subcategory = '', location = '', locationKey = '', type = '', sort = '',
-    gender = '', education = '', experience = '', age = '', arrangement = '', skills = '', featured = '' } = req.query;
+    gender = '', education = '', experience = '', age = '', skills = '', featured = '' } = req.query;
+  const arrangement = normalizeArrangement(req.query.arrangement ?? '');
   const place = readLocationKey(locationKey);
   const subcategoryId = subcategory === '' ? null : positiveId(subcategory);
   const educationLevel = numberFilter(education, 1, 6);
@@ -218,13 +226,15 @@ jobs.get('/', async (req, res) => {
   const candidateAge = numberFilter(age, 15, 100);
   const skillIds = skills === '' ? [] : typeof skills === 'string' && skills.length <= 330 ? skills.split(',').map(positiveId) : null;
   if (!place || (subcategory !== '' && !subcategoryId) || !['', '1'].includes(featured) ||
-      !['', 'male', 'female'].includes(gender) || !['', 'Di kantor', 'Hibrida', 'Remote'].includes(arrangement) ||
+      !['', 'male', 'female'].includes(gender) || !['', 'Di kantor', 'Hybrid', 'Remote'].includes(arrangement) ||
       [educationLevel, experienceMonths, candidateAge].some(Number.isNaN) ||
       !skillIds || skillIds.length > 30 || skillIds.includes(null) ||
-      [q, category, location, type, sort].some(value => typeof value !== 'string' || value.length > 120)) {
+      [q, category, location, type, sort].some(value => typeof value !== 'string' || value.length > 120 || value.includes('\0'))) {
     return res.status(400).json({ error: 'Filter pencarian tidak valid.' });
   }
 
+  const query = q.trim();
+  const synonyms = query ? jobSearchSynonyms(query, await readSynonymGroups(true)) : [];
   const { rows } = await pool.query(
     `WITH group_cities AS (
        SELECT members.country_code, members.province_code, members.city_code
@@ -241,7 +251,14 @@ jobs.get('/', async (req, res) => {
        AND (strpos(lower(concat_ws(' ', title, COALESCE(NULLIF(companies.name, ''), jobs.company), jobs.category, subcategories.name)), lower($1)) > 0
          OR EXISTS (SELECT 1 FROM job_additional_subcategories AS extra
            JOIN subcategories AS extra_category ON extra_category.id = extra.subcategory_id
-           WHERE extra.job_id = jobs.id AND strpos(lower(extra_category.name), lower($1)) > 0))
+           WHERE extra.job_id = jobs.id AND strpos(lower(extra_category.name), lower($1)) > 0)
+         OR EXISTS (
+           SELECT FROM unnest($20::text[]) AS synonym(phrase)
+           WHERE strpos(lower(concat_ws(' ', jobs.title, jobs.category, subcategories.name)), synonym.phrase) > 0
+             OR EXISTS (SELECT FROM job_additional_subcategories AS extra
+               JOIN subcategories AS extra_category ON extra_category.id = extra.subcategory_id
+               WHERE extra.job_id = jobs.id AND strpos(lower(extra_category.name), synonym.phrase) > 0)
+         ))
        AND ($2 = '' OR jobs.category = $2)
        AND ($12::integer IS NULL OR jobs.subcategory_id = $12 OR EXISTS (
          SELECT 1 FROM job_additional_subcategories AS extra WHERE extra.job_id = jobs.id AND extra.subcategory_id = $12))
@@ -279,8 +296,8 @@ jobs.get('/', async (req, res) => {
      ORDER BY premium DESC, CASE WHEN $19::boolean AND jobs.premium_until > now() THEN random() END,
        CASE WHEN NOT $19 AND $5 = 'oldest' THEN posted_at END ASC, posted_at DESC, jobs.id DESC
      LIMIT CASE WHEN $19 THEN 10 END`,
-    [q.trim(), category, location.trim(), type, sort, ...place, subcategoryId, gender,
-      educationLevel, experienceMonths, candidateAge, arrangement, skillIds, featured === '1']
+    [query, category, location.trim(), type, sort, ...place, subcategoryId, gender,
+      educationLevel, experienceMonths, candidateAge, arrangement, skillIds, featured === '1', synonyms]
   );
   if (featured) res.set('Cache-Control', 'no-store');
   res.json(rows.map(publicJob));

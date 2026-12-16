@@ -5,6 +5,7 @@ import { jobTitleError, validJobTitle, validText } from '../employers/posting.js
 import { recruitmentOptions, validId } from '../recruitment/rules.js';
 import { hasWebsitePermission, requireWebsitePermission } from './publication.js';
 import { readJobContent, serializeJobContent } from './content.js';
+import { normalizeArrangement } from './arrangement.js';
 import { readSchedule } from './schedule.js';
 import { editWorkLocations, suggestWorkLocations } from './edit-locations.js';
 import { jobCodePath } from './public-url.js';
@@ -59,7 +60,8 @@ class EditError extends Error {
 jobEditor.put('/:jobId', async (req, res) => {
   const id = positiveId(req.params.jobId);
   const data = req.body ?? {};
-  const { title, category, subcategoryIds, employmentType, arrangement, salary, revision } = data;
+  const { title, category, subcategoryIds, employmentType, salary, revision } = data;
+  const arrangement = normalizeArrangement(data.arrangement);
   if (!validJobTitle(title)) return res.status(400).json({ error: jobTitleError });
   const replaceSubcategories = subcategoryIds !== undefined;
   if (replaceSubcategories && res.locals.websiteUser.role !== 'super_admin') {
@@ -78,7 +80,7 @@ jobEditor.put('/:jobId', async (req, res) => {
       !validText(category, 120) || !category.trim() ||
       (subcategoryId !== null && !positiveId(String(subcategoryId))) || !validText(salary, 80) ||
       !validEmploymentTypeName(employmentType) ||
-      !['Di kantor', 'Hibrida', 'Remote'].includes(arrangement) || data.descriptionBlocks === undefined ||
+      !['Di kantor', 'Hybrid', 'Remote'].includes(arrangement) || data.descriptionBlocks === undefined ||
       !description || !requirements || !opening || !settings) {
     return res.status(400).json({ error: 'Periksa kembali isi lowongan dan persyaratan kandidat.' });
   }

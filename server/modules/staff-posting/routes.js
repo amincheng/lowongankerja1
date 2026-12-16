@@ -7,6 +7,7 @@ import { validEmployerType } from '../companies/profile.js';
 import { insertJob, jobTitleError, postingError, prepareLocations, validJobTitle, validText } from '../employers/posting.js';
 import { publicListing, validRequestKey } from '../job-packages/credits.js';
 import { requireWebsitePermission } from '../jobs/publication.js';
+import { normalizeArrangement } from '../jobs/arrangement.js';
 import { readJobContent } from '../jobs/content.js';
 import { readSchedule } from '../jobs/schedule.js';
 import { validEmploymentTypeName } from '../jobs/employment-types.js';
@@ -101,7 +102,8 @@ async function companyForPosting(client, employerId, { name, profile, employerTy
 staffPosting.post('/', async (req, res) => {
   const { requestKey, email, company, title, employmentType, category, subcategoryId, employerType = 'company', industry = '',
     locations, openingBlocks, companyProfileBlocks, requirementsText, descriptionBlocks, requirementsBlocks, applicationInstructions,
-    arrangement = 'Di kantor', salary = '' } = req.body ?? {};
+    salary = '' } = req.body ?? {};
+  const arrangement = normalizeArrangement(req.body?.arrangement ?? 'Di kantor');
   if (!validJobTitle(title)) return res.status(400).json({ error: jobTitleError });
   const recipient = normalizeEmail(email);
   const description = readJobContent(descriptionBlocks, req.body?.description, 3000, false);
@@ -117,7 +119,7 @@ staffPosting.post('/', async (req, res) => {
       !validEmployerType(employerType) || !validText(industry, 120) ||
       (category !== undefined && (!validText(category, 120) || !category.trim())) ||
       !validId(subcategoryId) || !validEmploymentTypeName(employmentType) ||
-      !['Di kantor', 'Hibrida', 'Remote'].includes(arrangement)) {
+      !['Di kantor', 'Hybrid', 'Remote'].includes(arrangement)) {
     return res.status(400).json({ error: 'Periksa email perusahaan dan kelengkapan data iklan.' });
   }
   const prepared = Array.isArray(locations) && locations.length <= 20 && prepareLocations(locations);

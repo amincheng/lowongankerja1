@@ -7,6 +7,7 @@ import { candidateCv } from '../storage/candidate-cv.js';
 import { candidateProfilePhoto } from '../storage/profile-photo.js';
 import { isDistrictCode, regionCodes } from '../locations/tags.js';
 import { normalizeWhatsApp } from '../promotions/validation.js';
+import { submitSkillSuggestion } from '../taxonomy/skill-suggestions.js';
 
 export const profile = Router();
 
@@ -228,5 +229,6 @@ export async function saveProfile(req, res) {
 }
 
 profile.get('/catalog', profileCatalog);
+profile.post('/skill-suggestions', submitSkillSuggestion);
 profile.get('/', readProfile);
 profile.put('/', saveProfile);

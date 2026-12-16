@@ -3,6 +3,7 @@ import { jobTitleLimit } from '../../job-title.js';
 import { isDistrictCode, regionCodes, tagCoversRegion } from '../locations/tags.js';
 import { recruitmentOptions } from '../recruitment/rules.js';
 import { readJobContent, serializeJobContent } from '../jobs/content.js';
+import { normalizeArrangement } from '../jobs/arrangement.js';
 import { readSchedule } from '../jobs/schedule.js';
 import { hasEmploymentType, validEmploymentTypeName } from '../jobs/employment-types.js';
 import { findUsage, readAvailableCredit, readChoice, recordUsage, validRequestKey, withCompanyCredits } from '../job-packages/credits.js';
@@ -149,9 +150,10 @@ export function postingError(posting, { allowAnyTagRegion = false } = {}) {
 }
 
 export async function publishJob(req, res) {
-  const { title, companyId, locations, employmentType, arrangement, salary, subcategoryId,
+  const { title, companyId, locations, employmentType, salary, subcategoryId,
     descriptionBlocks, requirementsBlocks, openingBlocks,
     packageChoice = 'default', requestKey = null } = req.body ?? {};
+  const arrangement = normalizeArrangement(req.body?.arrangement);
   if (!validJobTitle(title)) return res.status(400).json({ error: jobTitleError });
   const choice = readChoice(packageChoice);
   const description = readJobContent(descriptionBlocks, req.body?.description, 3000, false);
@@ -167,7 +169,7 @@ export async function publishJob(req, res) {
     return res.status(400).json({ error: 'Periksa isi paragraf pembuka. Panjang maksimal 1.000 karakter.' });
   }
   if (!validText(salary, 80) || !salary.trim() || !validEmploymentTypeName(employmentType) ||
-      !['Di kantor', 'Hibrida', 'Remote'].includes(arrangement) ||
+      !['Di kantor', 'Hybrid', 'Remote'].includes(arrangement) ||
       !validId(companyId) || !validId(subcategoryId) || !choice || !validRequestKey(requestKey)) {
     return res.status(400).json({ error: 'Periksa kembali semua kolom lowongan.' });
   }

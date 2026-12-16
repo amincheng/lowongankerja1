@@ -6,6 +6,8 @@ import CandidateCvUpload from '../storage/CandidateCvUpload.jsx';
 import CandidatePhotoUpload from '../storage/CandidatePhotoUpload.jsx';
 import LocationRegion, { emptyRegion } from '../../shared/LocationRegion.jsx';
 import { educationOptions } from '../../shared/candidateEducation.js';
+import { requestJson } from '../../shared/http.js';
+import { useSkillSearch } from '../../shared/useSkillSearch.js';
 
 const levels = [
   ['beginner', 'Pemula'], ['intermediate', 'Menengah'], ['advanced', 'Mahir'], ['expert', 'Ahli']
@@ -35,6 +37,8 @@ export default function ProfileDialog({ onClose, adminUser, onSaved }) {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestion, setSuggestion] = useState(null);
 
   useEffect(() => {
     dialog.current.showModal();
@@ -61,9 +65,8 @@ export default function ProfileDialog({ onClose, adminUser, onSaved }) {
 
   const skillById = new Map(catalog.map(skill => [skill.id, skill]));
   const added = new Set(profile?.skills.map(skill => skill.skillId));
-  const term = search.trim().toLowerCase();
-  const choices = catalog.filter(skill => !added.has(skill.id) &&
-    (skill.name.toLowerCase().includes(term) || skill.group.toLowerCase().includes(term)));
+  const { matches, loading: searchingSkills } = useSkillSearch(search);
+  const choices = catalog.filter(skill => !added.has(skill.id) && matches(skill));
   const grouped = new Map();
   for (const skill of choices) {
     if (!grouped.has(skill.group)) grouped.set(skill.group, []);
@@ -99,6 +102,23 @@ export default function ProfileDialog({ onClose, adminUser, onSaved }) {
   function removeSkill(skillId) {
     setProfile(previous => ({ ...previous, skills: previous.skills.filter(skill => skill.skillId !== skillId) }));
     setStatus('');
+  }
+
+  async function suggestSkill() {
+    setSuggesting(true);
+    setSuggestion(null);
+    try {
+      const { message } = await requestJson(endpoint + '/skill-suggestions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: search })
+      });
+      setSuggestion({ message });
+    } catch (error) {
+      setSuggestion({ error: error.message });
+    } finally {
+      setSuggesting(false);
+    }
   }
 
   async function save(event) {
@@ -201,10 +221,13 @@ export default function ProfileDialog({ onClose, adminUser, onSaved }) {
           </fieldset>
           <fieldset className="profile-fields" disabled={saving}>
             <legend>Skill dan pengalaman</legend>
-            <label>Cari skill<input type="search" value={search} onChange={event => { setSearch(event.target.value); setSelected(''); }} placeholder="Contoh: Excel, React, atau Kesehatan" /></label>
+            <label>Cari skill
+              <input type="search" value={search} maxLength={120} placeholder="Contoh Excel, accounting, atau React"
+                onChange={event => { setSearch(event.target.value); setSelected(''); setSuggestion(null); }} />
+            </label>
             <div className="skill-picker">
               <select aria-label="Pilih skill" value={selected} onChange={event => setSelected(event.target.value)}>
-                <option value="">{choices.length ? 'Pilih dari katalog skill' : 'Tidak ada skill yang cocok'}</option>
+                <option value="">{choices.length ? 'Pilih dari katalog skill' : searchingSkills ? 'Mencari skill…' : 'Tidak ada skill yang cocok'}</option>
                 {[...grouped].map(([group, skills]) => (
                   <optgroup key={group} label={group}>
                     {skills.map(skill => <option key={skill.id} value={skill.id}>{skill.name}</option>)}
@@ -213,6 +236,9 @@ export default function ProfileDialog({ onClose, adminUser, onSaved }) {
               </select>
               <button className="secondary" type="button" disabled={!selected || profile.skills.length >= 100} onClick={addSkill}><Plus size={16} /> Tambah skill</button>
             </div>
+            {!adminUser && search.trim().length >= 2 && <button className="secondary" type="button"
+              disabled={suggesting} onClick={suggestSkill}>Usulkan skill baru</button>}
+            {suggestion && <p role={suggestion.error ? 'alert' : 'status'}>{suggestion.error || suggestion.message}</p>}
             {profile.skills.length === 0 && <p>Belum ada skill yang ditambahkan.</p>}
             {profile.skills.length >= 100 && <p>Batas 100 skill tercapai.</p>}
             {profile.skills.map(skill => {

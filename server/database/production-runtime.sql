@@ -35,6 +35,11 @@ GRANT SELECT, INSERT ON job_required_skills, recruitment_conversations, recruitm
 GRANT SELECT, INSERT ON recruitment_chat_deletions TO loker1_app;
 GRANT DELETE ON recruitment_messages TO loker1_app;
 GRANT SELECT, INSERT, UPDATE ON region_groups TO loker1_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON job_search_synonym_groups TO loker1_app;
+GRANT SELECT, INSERT, DELETE ON job_search_synonym_terms TO loker1_app;
+GRANT USAGE ON SEQUENCE job_search_synonym_groups_id_seq TO loker1_app;
+GRANT SELECT, INSERT, UPDATE ON skill_suggestions TO loker1_app;
+GRANT USAGE ON SEQUENCE skill_suggestions_id_seq TO loker1_app;
 GRANT SELECT, INSERT, DELETE ON region_group_cities TO loker1_app;
 GRANT UPDATE (publication_status, publication_updated_at) ON jobs TO loker1_app;
 GRANT UPDATE (activation_pending, email_activation_hash, email_activation_sent_at, email_verified_at, email_activation_promotion) ON users TO loker1_app;

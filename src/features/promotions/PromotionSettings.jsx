@@ -30,7 +30,7 @@ export default function PromotionSettings() {
   const settings = initial?.items;
   return <section className="dashboard-panel">
     <h2>Pengaturan iklan Cari Kerja</h2>
-    <p>Gunakan nomor e-wallet untuk menerima transfer dan nomor WhatsApp Super Admin untuk menerima bukti pembayaran.</p>
+    <p>Nomor e-wallet menerima transfer dan nomor WhatsApp Super Admin menerima bukti pembayaran. Kedua kolom boleh diisi dengan nomor HP yang sama.</p>
     {settings ? <form className="application" onSubmit={save}>
       <fieldset className="profile-fields" disabled={busy}>
         <label>Nomor HP e-wallet (GoPay, OVO, atau ShopeePay)
@@ -44,7 +44,7 @@ export default function PromotionSettings() {
         <label>Biaya iklan tambahan (rupiah)
           <input type="number" name="priceRupiah" min="0" max="1000000000" required defaultValue={settings.priceRupiah} />
         </label>
-        <label>Jumlah iklan gratis aktif per akun
+        <label>Jumlah iklan cari kerja gratis aktif per akun pencari kerja
           <input type="number" name="freeLimit" min="0" max="100" required defaultValue={settings.freeLimit} />
         </label>
         <label>Masa aktif iklan berbayar (tahun)

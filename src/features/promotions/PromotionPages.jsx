@@ -29,6 +29,20 @@ function PromotionIdentity({ promotion, linked = false }) {
 const emptyFilters = { q: '', category: '', subcategory: '', location: null, employment: '', experience: '',
   education: '', skillIds: [], minAge: '', maxAge: '', gender: '' };
 
+function promotionTaxonomyHref(category, subcategoryId) {
+  const query = new URLSearchParams({ category });
+  if (subcategoryId) query.set('subcategory', subcategoryId);
+  return directoryPath + '?' + query;
+}
+
+function initialPromotionFilters(directory) {
+  if (!directory) return emptyFilters;
+  const query = new URLSearchParams(window.location.search);
+  const category = query.get('category') ?? '';
+  const subcategory = query.get('subcategory') ?? '';
+  return { ...emptyFilters, category, subcategory: category ? subcategory : '' };
+}
+
 function PromotionFilters({ filters, onSearch }) {
   const [draft, setDraft] = useState(filters);
   const [filterRevision, setFilterRevision] = useState(0);
@@ -88,7 +102,7 @@ function PromotionFilters({ filters, onSearch }) {
 
 export function PromotionList({ directory = false, user, checkingSession }) {
   const [retry, setRetry] = useState(0);
-  const [filters, setFilters] = useState(emptyFilters);
+  const [filters, setFilters] = useState(() => initialPromotionFilters(directory));
   const [page, setPage] = useState(1);
   const { location, skillIds, ...criteria } = filters;
   const query = new URLSearchParams({ ...criteria, skills: skillIds.join(','), locationKey: location?.key ?? '',
@@ -396,7 +410,12 @@ export function PromotionDetail({ code, user, onSignIn, onRegister, onChat, chec
     <a className="dashboard-back" href={directoryPath}>← Daftar Cari Kerja</a>
     {promotion ? <article className="dashboard-panel promotion-profile">
       <PromotionIdentity promotion={promotion} />
-      <p className="promotion-category">{[promotion.category, promotion.subcategory].filter(Boolean).join(' · ')}</p>
+      {promotion.category && <nav className="categories job-taxonomy" aria-label="Kategori dan subkategori Cari Kerja">
+        <a href={promotionTaxonomyHref(promotion.category)}>{promotion.category}</a>
+        {promotion.subcategoryId && <a href={promotionTaxonomyHref(promotion.category, promotion.subcategoryId)}>
+          {promotion.subcategory}
+        </a>}
+      </nav>}
       {promotion.maskedEmail && <p>Email {promotion.maskedEmail}</p>}
       {promotion.maskedWhatsApp && <p>WhatsApp {promotion.maskedWhatsApp}</p>}
       <p>Pemberi kerja dapat meminta akses detail dan kontak lengkap untuk disetujui pencari kerja.</p>
