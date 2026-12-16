@@ -4,7 +4,7 @@ import { pool } from '../../database/pool.js';
 import { positiveId } from '../access/policy.js';
 import { hashPassword } from '../auth/routes.js';
 import { validEmployerType } from '../companies/profile.js';
-import { insertJob, postingError, prepareLocations, validText } from '../employers/posting.js';
+import { insertJob, jobTitleError, postingError, prepareLocations, validJobTitle, validText } from '../employers/posting.js';
 import { publicListing, validRequestKey } from '../job-packages/credits.js';
 import { requireWebsitePermission } from '../jobs/publication.js';
 import { readJobContent } from '../jobs/content.js';
@@ -102,6 +102,7 @@ staffPosting.post('/', async (req, res) => {
   const { requestKey, email, company, title, employmentType, category, subcategoryId, employerType = 'company', industry = '',
     locations, openingBlocks, companyProfileBlocks, requirementsText, descriptionBlocks, requirementsBlocks, applicationInstructions,
     arrangement = 'Di kantor', salary = '' } = req.body ?? {};
+  if (!validJobTitle(title)) return res.status(400).json({ error: jobTitleError });
   const recipient = normalizeEmail(email);
   const description = readJobContent(descriptionBlocks, req.body?.description, 3000, false);
   const requirements = readJobContent(requirementsBlocks, requirementsText, 2000);
@@ -110,7 +111,7 @@ staffPosting.post('/', async (req, res) => {
   if (!description || !requirements || !opening || !companyProfile) {
     return res.status(400).json({ error: 'Periksa isi dan batas karakter profil pemberi kerja, pembukaan, persyaratan, serta deskripsi.' });
   }
-  const fields = [[company, 120], [title, 120], [applicationInstructions, 1500]];
+  const fields = [[company, 120], [applicationInstructions, 1500]];
   if (!recipient || !requestKey || !validRequestKey(requestKey) ||
       fields.some(([value, limit]) => !validText(value, limit) || !value.trim()) || !validText(salary, 80) ||
       !validEmployerType(employerType) || !validText(industry, 120) ||

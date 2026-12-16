@@ -2581,6 +2581,126 @@ const articles = [
     category: 'perencanaan-karier',
     title: 'Dari Meja Sirkulasi ke Tim Pemilihan Koleksi Perpustakaan',
     excerpt: 'Coba susun usulan pembelian tiga buku dengan mempertimbangkan antrean peminjam, kondisi salinan, dan kebutuhan pembaca yang belum terlayani.'
+  },
+  {
+    slug: 'memeriksa-penanda-tanaman-di-pembibitan',
+    category: 'awal-karier',
+    title: 'Memeriksa Penanda Tanaman Saat Mulai Bekerja di Pembibitan',
+    excerpt: 'Pisahkan pot yang identitasnya sudah pasti dari label yang meragukan, lalu catat hasil pemeriksaan sebelum menata rak penjualan.'
+  },
+  {
+    slug: 'alat-pinjaman-bagi-tim-yang-berangkat-dari-rumah',
+    category: 'operasional-hr',
+    title: 'Mencatat Alat Pinjaman untuk Tim yang Berangkat Langsung dari Rumah',
+    excerpt: 'Gunakan status pemesanan, serah terima, dan pengembalian agar tim lapangan tiba dengan perlengkapan yang sesuai.'
+  },
+  {
+    slug: 'tes-membaca-denah-gedung-saat-rute-berubah',
+    category: 'rekrutmen',
+    title: 'Menguji Cara Calon Petugas Membaca Denah Saat Rute Berubah',
+    excerpt: 'Buat dua tahap uji dengan denah rekaan dan nilai cara peserta menyesuaikan arah setelah sebuah koridor ditutup.'
+  },
+  {
+    slug: 'wawancara-keputusan-memperlambat-layanan',
+    category: 'wawancara-seleksi',
+    title: 'Menjawab Pertanyaan Wawancara tentang Keputusan Memperlambat Layanan',
+    excerpt: 'Jelaskan satu kasus saat berhenti untuk memeriksa informasi membantu menghindari kesalahan sambil menjaga pelanggan mendapat kabar.'
+  },
+  {
+    slug: 'portofolio-catatan-pertemuan-penyelesaian-masalah',
+    category: 'cv-portofolio',
+    title: 'Menampilkan Keterampilan Notulis melalui Catatan Penyelesaian Masalah',
+    excerpt: 'Tunjukkan cara memisahkan usulan, keputusan, dan tindak lanjut dengan contoh pertemuan rekaan yang aman dibagikan.'
+  },
+  {
+    slug: 'membandingkan-tawaran-dengan-hari-masuk-berbeda',
+    category: 'kompensasi-benefit',
+    title: 'Membandingkan Tawaran Kerja dengan Jumlah Hari Hadir yang Berbeda',
+    excerpt: 'Gunakan pekan contoh untuk membandingkan waktu perjalanan, komponen tunjangan, dan perubahan jadwal yang mungkin terjadi.'
+  },
+  {
+    slug: 'dari-loket-kolam-ke-pengelola-jadwal-kursus',
+    category: 'perencanaan-karier',
+    title: 'Dari Loket Kolam Renang ke Pengelola Jadwal Kursus',
+    excerpt: 'Pakai pengalaman menjawab pertanyaan pengunjung untuk belajar menangani kapasitas kelas, benturan jadwal, dan konfirmasi peserta.'
+  },
+  {
+    slug: 'latihan-mencocokkan-nomor-seri-yang-mirip',
+    category: 'pengembangan-skill',
+    title: 'Latihan Mencocokkan Nomor Seri Alat yang Hampir Sama',
+    excerpt: 'Bedakan kesalahan membaca karakter dari kesalahan memilih baris lewat percobaan yang bisa diperiksa ulang.'
+  },
+  {
+    slug: 'memberi-giliran-bicara-untuk-rekan-yang-menelepon',
+    category: 'kepemimpinan-budaya',
+    title: 'Memberi Giliran Bicara kepada Rekan Lapangan yang Bergabung lewat Telepon',
+    excerpt: 'Atur bahan dan urutan pembicara agar informasi lapangan bisa dipakai sebelum keputusan rapat dibuat.'
+  },
+  {
+    slug: 'membatasi-pesan-kerja-dari-grup-warga',
+    category: 'kehidupan-kerja',
+    title: 'Menangani Pesan Pekerjaan yang Masuk lewat Grup Warga',
+    excerpt: 'Arahkan pertanyaan pelanggan ke saluran kerja dengan kalimat yang sopan dan jaga informasi pribadi tetap berada di jalur yang sesuai.'
+  },
+  {
+    slug: 'menjelaskan-perbedaan-lokasi-seleksi-dan-lokasi-kerja',
+    category: 'employer-branding',
+    title: 'Menjelaskan Mengapa Tempat Wawancara Berbeda dari Lokasi Penempatan',
+    excerpt: 'Tulis fungsi kedua alamat, siapkan petunjuk kedatangan, dan cegah kandidat keliru menghitung jarak perjalanan harian.'
+  },
+  {
+    slug: 'menguji-undangan-untuk-nama-dengan-tanda-baca',
+    category: 'teknologi-hr',
+    title: 'Menguji Undangan Wawancara untuk Nama yang Memuat Tanda Baca',
+    excerpt: 'Pakai nama rekaan untuk memeriksa isian, pratinjau, dan pesan akhir ketika undangan dibuat secara otomatis.'
+  },
+  {
+    slug: 'pekerjaan-memantau-rak-dari-foto-toko',
+    category: 'tren-dunia-kerja',
+    title: 'Apa yang Dikerjakan Petugas Pemantau Rak dari Foto Toko?',
+    excerpt: 'Bedakan pemeriksaan gambar, pencatatan temuan, dan tugas menghubungi gerai sebelum memilih lowongan pemantauan ritel.'
+  },
+  {
+    slug: 'meninjau-kinerja-petugas-dengan-kasus-paling-sulit',
+    category: 'kinerja-talent',
+    title: 'Meninjau Kinerja Petugas yang Menangani Kasus Paling Sulit',
+    excerpt: 'Lihat pembagian jenis kasus, waktu tunggu, dan kualitas serah terima sebelum membandingkan jumlah penyelesaian.'
+  },
+  {
+    slug: 'menanyakan-kendaraan-untuk-pekerjaan-keliling',
+    category: 'pencarian-kerja',
+    title: 'Memastikan Kendaraan Tersedia untuk Pekerjaan yang Berpindah Lokasi',
+    excerpt: 'Tanyakan siapa yang menyediakan kendaraan, kapan harus mengambilnya, dan apa yang dilakukan saat kendaraan utama tidak tersedia.'
+  },
+  {
+    slug: 'mencatat-penukaran-giliran-dengan-tim-mitra',
+    category: 'hubungan-kerja',
+    title: 'Mencatat Persetujuan Tukar Giliran Saat Bekerja di Lokasi Mitra',
+    excerpt: 'Selaraskan persetujuan tim, daftar akses, dan pemberitahuan ke lokasi sebelum petugas berganti jadwal.'
+  },
+  {
+    slug: 'memeriksa-nama-pada-plakat-penghargaan',
+    category: 'awal-karier',
+    title: 'Memeriksa Ejaan Nama pada Plakat sebelum Pesanan Diproduksi',
+    excerpt: 'Pilih daftar acuan, catat koreksi, dan periksa pratinjau bersama rekan sebelum menyetujui pesanan cetak.'
+  },
+  {
+    slug: 'menangani-titipan-pribadi-di-meja-penerimaan',
+    category: 'kehidupan-kerja',
+    title: 'Menanggapi Permintaan Titipan Barang Pribadi di Meja Penerimaan',
+    excerpt: 'Jawab permintaan dengan jelas, arahkan pengunjung ke layanan yang tersedia, dan catat titipan resmi yang perlu diteruskan antargiliran.'
+  },
+  {
+    slug: 'menguji-arahan-telepon-satu-menit-untuk-layanan',
+    category: 'rekrutmen',
+    title: 'Menilai Arahan Telepon Satu Menit dalam Seleksi Petugas Layanan',
+    excerpt: 'Coba skenario pelanggan yang harus berganti gerai dan nilai kejelasan arahan, ketepatan informasi, serta tindak lanjutnya.'
+  },
+  {
+    slug: 'menjadwalkan-pengambilan-barang-temuan-saat-tutup',
+    category: 'operasional-hr',
+    title: 'Menjadwalkan Pengambilan Barang Temuan Saat Toko Tutup',
+    excerpt: 'Sepakati waktu dan titik serah terima sambil memastikan pencatatan bisa dilanjutkan oleh petugas berikutnya.'
   }
 ];
 

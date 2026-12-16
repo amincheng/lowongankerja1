@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { jobTitleLimit } from '../../job-title.js';
 import { isDistrictCode, regionCodes, tagCoversRegion } from '../locations/tags.js';
 import { recruitmentOptions } from '../recruitment/rules.js';
 import { readJobContent, serializeJobContent } from '../jobs/content.js';
@@ -8,6 +9,8 @@ import { findUsage, readAvailableCredit, readChoice, recordUsage, validRequestKe
 
 const validId = id => Number.isInteger(id) && id > 0 && id <= 2147483647;
 export const validText = (text, limit) => typeof text === 'string' && text.length <= limit && !text.includes('\0');
+export const validJobTitle = title => validText(title, jobTitleLimit) && Boolean(title.trim());
+export const jobTitleError = 'Isi judul lowongan dengan maksimal 80 karakter.';
 
 export function prepareLocations(locations, { allowSubmittedTags = true } = {}) {
   if (!Array.isArray(locations) || !locations.length) return null;
@@ -149,6 +152,7 @@ export async function publishJob(req, res) {
   const { title, companyId, locations, employmentType, arrangement, salary, subcategoryId,
     descriptionBlocks, requirementsBlocks, openingBlocks,
     packageChoice = 'default', requestKey = null } = req.body ?? {};
+  if (!validJobTitle(title)) return res.status(400).json({ error: jobTitleError });
   const choice = readChoice(packageChoice);
   const description = readJobContent(descriptionBlocks, req.body?.description, 3000, false);
   const requirements = readJobContent(requirementsBlocks, undefined, 2000);
@@ -162,9 +166,7 @@ export async function publishJob(req, res) {
   if (!opening) {
     return res.status(400).json({ error: 'Periksa isi paragraf pembuka. Panjang maksimal 1.000 karakter.' });
   }
-  const fields = [[title, 120], [salary, 80]];
-  if (fields.some(([value, limit]) => !validText(value, limit) || !value.trim()) ||
-      !validEmploymentTypeName(employmentType) ||
+  if (!validText(salary, 80) || !salary.trim() || !validEmploymentTypeName(employmentType) ||
       !['Di kantor', 'Hibrida', 'Remote'].includes(arrangement) ||
       !validId(companyId) || !validId(subcategoryId) || !choice || !validRequestKey(requestKey)) {
     return res.status(400).json({ error: 'Periksa kembali semua kolom lowongan.' });

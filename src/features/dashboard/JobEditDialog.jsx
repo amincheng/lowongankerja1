@@ -7,6 +7,7 @@ import EmploymentTypeOptions from '../jobs/EmploymentTypeOptions.jsx';
 import JobScheduleFields, { wibInput } from '../jobs/JobScheduleFields.jsx';
 import { RecruitmentFields, recruitmentFormValues } from '../recruitment/fields.jsx';
 import JobLocationField, { emptyWorkLocation } from '../employer/JobLocationField.jsx';
+import { jobTitleLimit } from '../../../server/job-title.js';
 
 const root = '/api/auth/management/job-editor/';
 const dateFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
@@ -90,7 +91,9 @@ function EditForm({ job, categories, skills, onSaved, onPending }) {
     <a className="dashboard-link" href={job.url} target="_blank" rel="noreferrer">Buka halaman iklan</a>
     <fieldset className="profile-fields" disabled={pending}>
       <legend>Detail lowongan</legend>
-      <label>Judul posisi<input name="title" maxLength={120} defaultValue={job.title} required /></label>
+      <label>Judul posisi (maksimal {jobTitleLimit} karakter)
+        <input name="title" maxLength={jobTitleLimit} defaultValue={job.title} required />
+      </label>
       <div className="form-columns">
         <label>Kategori<select name="category" value={category} disabled={taxonomyLocked}
           onChange={event => { setCategory(event.target.value); setSubcategoryIds([]); }} required>

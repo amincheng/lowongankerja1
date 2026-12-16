@@ -4,7 +4,7 @@ import { maxCvBytes } from '../storage/CandidateCvUpload.jsx';
 import { useLocationList } from '../../shared/LocationRegion.jsx';
 import { requestJson } from '../../shared/http.js';
 import { displayWhatsApp, normalizeIndonesianMobile } from '../../../server/indonesian-mobile.js';
-import { promotionSummaryLength, promotionWordCount, promotionWordLimit } from '../../../server/promotion-word-limit.js';
+import { promotionHeadlineLimit, promotionSummaryLength, promotionWordCount, promotionWordLimit } from '../../../server/promotion-word-limit.js';
 import { promotionExamplesPath, promotionExampleTitles } from './PromotionExamples.jsx';
 import PromotionDomicile, { domicileReady, domicileValue, initialDomicile } from './PromotionDomicile.jsx';
 import {
@@ -41,8 +41,10 @@ export default function PromotionForm({ initial, onChanged }) {
   const catalog = usePromotionCatalog();
   const cv = useLocationList(cvApi + '?refresh=' + cvRevision, null);
   const published = promotion?.status === 'active';
-  const wordCount = promotionWordCount(fields.headline, fields.summary);
+  const headlineLimitExceeded = fields.headline.length > promotionHeadlineLimit;
+  const wordCount = promotionWordCount(fields.summary);
   const wordLimitExceeded = wordCount > promotionWordLimit;
+  const contentLimitExceeded = headlineLimitExceeded || wordLimitExceeded;
   const enteredNumber = normalizeIndonesianMobile(fields.whatsapp) ?? fields.whatsapp.trim();
   const matchingNumber = Boolean(promotion && promotion.whatsapp === enteredNumber);
   const verified = matchingNumber && promotion.whatsappVerified;
@@ -86,7 +88,8 @@ export default function PromotionForm({ initial, onChanged }) {
   }
 
   async function save(publish) {
-    if (wordLimitExceeded) throw new Error('Judul dan ringkasan iklan Cari Kerja maksimal 500 kata.');
+    if (headlineLimitExceeded) throw new Error('Judul iklan Cari Kerja maksimal 80 karakter.');
+    if (wordLimitExceeded) throw new Error('Ringkasan diri dan pengalaman maksimal 500 kata.');
     const { promotion: saved } = await requestJson(adUrl(), jsonOptions('PUT', body(publish)));
     updated(saved);
     if (saved.whatsapp !== enteredNumber) update('whatsapp', displayWhatsApp(saved.whatsapp ?? ''));
@@ -200,12 +203,16 @@ export default function PromotionForm({ initial, onChanged }) {
       : 'Pembayaran iklan tambahan belum tersedia. Edit iklan yang sudah tayang untuk memperbaruinya.'}</p>}
     {awaitingPayment && <section className="profile-fields">
       <h3>Pembayaran iklan tambahan</h3>
-      <p>Transfer {rupiah(promotion.paymentAmount)} ke nomor {displayWhatsApp(promotion.paymentPhone)} melalui GoPay, OVO, atau ShopeePay.
-        Setelah transfer, kirim kode iklan <strong>{promotion.code}</strong> dan bukti pembayaran via WhatsApp ke nomor yang sama.
-        Iklan tayang selama {promotionPaymentDuration(promotion)} setelah pengelola mengonfirmasi pembayaran.</p>
-      <a className="secondary" href={'https://wa.me/' + promotion.paymentPhone.slice(1) + '?text=' +
-        encodeURIComponent('Halo, saya ingin mengonfirmasi pembayaran iklan Cari Kerja ' + promotion.code +
-          ' sebesar ' + rupiah(promotion.paymentAmount) + '.')} target="_blank" rel="noopener noreferrer">Konfirmasi via WhatsApp</a>
+      {promotion.paymentWhatsappPhone ? <>
+        <p>Transfer {rupiah(promotion.paymentAmount)} ke nomor e-wallet <strong>{displayWhatsApp(promotion.paymentPhone)}</strong>
+          {' '}melalui GoPay, OVO, atau ShopeePay.</p>
+        <p>Kirim kode iklan <strong>{promotion.code}</strong> dan bukti pembayaran ke WhatsApp Super Admin
+          {' '}<strong>{displayWhatsApp(promotion.paymentWhatsappPhone)}</strong>.</p>
+        <a className="secondary" href={'https://wa.me/' + promotion.paymentWhatsappPhone.slice(1) + '?text=' +
+          encodeURIComponent('Halo, saya ingin mengonfirmasi pembayaran iklan Cari Kerja ' + promotion.code +
+            ' sebesar ' + rupiah(promotion.paymentAmount) + '.')} target="_blank" rel="noopener noreferrer">Konfirmasi via WhatsApp</a>
+      </> : <p>Nomor WhatsApp konfirmasi belum tersedia. Simpan kode iklan <strong>{promotion.code}</strong> dan tunggu hingga nomor tersedia sebelum transfer.</p>}
+      <p>Iklan tayang selama {promotionPaymentDuration(promotion)} setelah pengelola mengonfirmasi pembayaran.</p>
     </section>}
     {paidExpired && <p>Masa iklan berbayar sudah habis. Buat iklan baru untuk kembali tayang.</p>}
     {catalog.error && <p className="error" role="alert">{catalog.error}</p>}
@@ -215,9 +222,13 @@ export default function PromotionForm({ initial, onChanged }) {
         <a className="dashboard-link" href={promotionExamplesPath} target="_blank" rel="noopener">Lihat 10 contoh iklan Cari Kerja</a>
         <div className="promotion-field">
           <label>Judul iklan / posisi yang dicari
-            <input maxLength={150} value={fields.headline} aria-describedby={hintsId + '-headline'}
+            <input maxLength={promotionHeadlineLimit} value={fields.headline} aria-invalid={headlineLimitExceeded}
+              aria-describedby={hintsId + '-headline-length ' + hintsId + '-headline'}
               onChange={event => update('headline', event.target.value)} />
           </label>
+          <small id={hintsId + '-headline-length'} className={headlineLimitExceeded ? 'error' : undefined}>
+            {fields.headline.length} dari {promotionHeadlineLimit} karakter.
+          </small>
           <div id={hintsId + '-headline'} className="promotion-title-examples">
             <small>Contoh judul</small>
             <ul>{promotionExampleTitles.slice(0, 3).map(title => <li key={title}>{title}</li>)}</ul>
@@ -272,7 +283,7 @@ export default function PromotionForm({ initial, onChanged }) {
           </label>
           <small id={hintsId + '-summary'}>Contoh “Saya bekerja sebagai kasir minimarket selama dua tahun. Setiap hari saya melayani pembayaran tunai dan QRIS, mencatat retur, dan mencocokkan uang dengan laporan kas. Saya terbiasa bekerja dengan jadwal bergilir dan siap mulai minggu depan di Bandung.”</small>
           <small id={hintsId + '-words'} className={wordLimitExceeded ? 'error' : undefined}>
-            {wordCount} dari {promotionWordLimit} kata untuk judul dan ringkasan.
+            {wordCount} dari {promotionWordLimit} kata.
           </small>
         </div>
       </fieldset>
@@ -360,8 +371,8 @@ export default function PromotionForm({ initial, onChanged }) {
       </fieldset>
 
       <div className="account-actions">
-        {!published && !awaitingPayment && !paidExpired && <button className="secondary" type="submit" value="draft" disabled={busy || wordLimitExceeded}>Simpan draf</button>}
-        <button className="primary" type="submit" value="publish" disabled={busy || wordLimitExceeded || !verified || paidExpired || promotion?.status === 'hidden'}>
+        {!published && !awaitingPayment && !paidExpired && <button className="secondary" type="submit" value="draft" disabled={busy || contentLimitExceeded}>Simpan draf</button>}
+        <button className="primary" type="submit" value="publish" disabled={busy || contentLimitExceeded || !verified || paidExpired || promotion?.status === 'hidden'}>
           {published || awaitingPayment ? 'Simpan perubahan' : quotaFull && !promotion?.paidAt && initial.paymentAvailable
             ? 'Lanjut ke pembayaran' : 'Terbitkan iklan'}
         </button>

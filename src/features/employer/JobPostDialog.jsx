@@ -10,6 +10,7 @@ import { creditLabel, employerPackagesPath } from '../job-packages/EmployerCredi
 import JobContentEditor, { jobEditorValues } from '../jobs/JobContentEditor.jsx';
 import JobScheduleFields, { wibDisplay } from '../jobs/JobScheduleFields.jsx';
 import { jobOpeningTemplates } from './job-opening-templates.js';
+import { jobTitleLimit } from '../../../server/job-title.js';
 
 export default function JobPostDialog({ categories, initialCompanyId, onClose, onPublished, returnToDashboard, onManageCompany }) {
   const dialog = useRef(null);
@@ -170,7 +171,9 @@ export default function JobPostDialog({ categories, initialCompanyId, onClose, o
         </>
       ) : companies?.length ? (
         <form className="application account-form" onSubmit={publish}>
-          <label>Judul lowongan<input name="title" maxLength={120} value={title} onChange={event => setTitle(event.target.value)} required /></label>
+          <label>Judul lowongan (maksimal {jobTitleLimit} karakter)
+            <input name="title" maxLength={jobTitleLimit} value={title} onChange={event => setTitle(event.target.value)} required />
+          </label>
           <label><span id="post-company-label">Perusahaan</span>
             <select aria-labelledby="post-company-label" value={companyId} disabled={pending} onChange={event => {
               setCompanyId(event.target.value);

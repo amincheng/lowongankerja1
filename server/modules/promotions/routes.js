@@ -6,7 +6,7 @@ import { positiveId } from '../access/policy.js';
 import { activeCandidate, promotionVisible, validPromotionCode } from './visibility.js';
 import { ownAccessRequests } from './access-requests.js';
 import { createOwnedAd, findOwnedAd, privateFields, saveAd, withSeekerAds } from './ads.js';
-import { readPromotionSettings } from './settings.js';
+import { promotionPaymentsAvailable, readPromotionSettings } from './settings.js';
 import { whatsappEnabled, whatsappVerification } from './whatsapp.js';
 import { candidateCv } from '../storage/candidate-cv.js';
 import { readProfilePhoto } from '../storage/profile-photo.js';
@@ -170,7 +170,7 @@ ownPromotion.get('/', async (_req, res) => {
   ]);
   if (adCode && !rows.length) return res.status(404).json({ error: 'Iklan Cari Kerja tidak tersedia.' });
   res.json({ promotion: rows[0] ?? null, ...defaults, accountEmail: res.locals.seekerEmail,
-    freeLimit: settings.freeLimit, freeUsed: slots.used, paymentAvailable: Boolean(settings.walletPhone && settings.priceRupiah > 0),
+    freeLimit: settings.freeLimit, freeUsed: slots.used, paymentAvailable: promotionPaymentsAvailable(settings),
     priceRupiah: settings.priceRupiah, photoEnabled: photoEnabled(), whatsappEnabled });
 });
 

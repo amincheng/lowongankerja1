@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { pool } from '../../database/pool.js';
 import { positiveId } from '../access/policy.js';
-import { validText } from '../employers/posting.js';
+import { jobTitleError, validJobTitle, validText } from '../employers/posting.js';
 import { recruitmentOptions, validId } from '../recruitment/rules.js';
 import { hasWebsitePermission, requireWebsitePermission } from './publication.js';
 import { readJobContent, serializeJobContent } from './content.js';
@@ -60,6 +60,7 @@ jobEditor.put('/:jobId', async (req, res) => {
   const id = positiveId(req.params.jobId);
   const data = req.body ?? {};
   const { title, category, subcategoryIds, employmentType, arrangement, salary, revision } = data;
+  if (!validJobTitle(title)) return res.status(400).json({ error: jobTitleError });
   const replaceSubcategories = subcategoryIds !== undefined;
   if (replaceSubcategories && res.locals.websiteUser.role !== 'super_admin') {
     return res.status(403).json({ error: 'Hanya Super Admin yang dapat mengubah beberapa subkategori.' });
@@ -74,7 +75,7 @@ jobEditor.put('/:jobId', async (req, res) => {
   const opening = readJobContent(data.openingBlocks, data.opening, 1000, false);
   const settings = recruitmentOptions(data.recruitment);
   if (!id || !Number.isInteger(revision) || revision < 0 ||
-      !validText(title, 120) || !title.trim() || !validText(category, 120) || !category.trim() ||
+      !validText(category, 120) || !category.trim() ||
       (subcategoryId !== null && !positiveId(String(subcategoryId))) || !validText(salary, 80) ||
       !validEmploymentTypeName(employmentType) ||
       !['Di kantor', 'Hibrida', 'Remote'].includes(arrangement) || data.descriptionBlocks === undefined ||

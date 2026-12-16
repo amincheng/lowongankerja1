@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { pool } from '../../database/pool.js';
 import { adInput, regionKey } from './validation.js';
-import { readPromotionSettings } from './settings.js';
+import { promotionPaymentsAvailable, readPromotionSettings } from './settings.js';
 
 export const privateFields = `code, display_name AS "displayName", headline, location, summary,
   category, subcategory_id AS "subcategoryId", details, whatsapp_number AS whatsapp,
@@ -11,6 +11,9 @@ export const privateFields = `code, display_name AS "displayName", headline, loc
   created_at AS "createdAt", listing_starts_at AS "publishedAt",
   CASE WHEN paid_at IS NOT NULL THEN expires_at END AS "expiresAt",
   payment_requested_at AS "paymentRequestedAt", payment_amount AS "paymentAmount", payment_phone AS "paymentPhone",
+  CASE WHEN payment_requested_at IS NOT NULL THEN COALESCE(payment_whatsapp_phone, (
+    SELECT whatsapp_phone FROM promotion_settings WHERE singleton AND whatsapp_phone IS DISTINCT FROM payment_phone
+  )) END AS "paymentWhatsappPhone",
   payment_years AS "paymentYears", payment_days AS "paymentDays", paid_at AS "paidAt",
   CASE WHEN moderated_at IS NOT NULL THEN 'hidden' WHEN hired_at IS NOT NULL THEN 'hired'
     WHEN payment_requested_at IS NOT NULL AND paid_at IS NULL THEN 'awaiting_payment'
@@ -110,7 +113,7 @@ export async function saveAd(req, res) {
         );
         if (slots.used < settings.freeLimit) {
           action = current.listing_starts_at && !current.expired && !current.hired_at ? 'resume' : 'free';
-        } else if (settings.walletPhone && settings.priceRupiah > 0) {
+        } else if (promotionPaymentsAvailable(settings)) {
           action = 'quote';
         } else {
           return { status: 409, error: 'Kuota gratis sudah terpakai. Edit iklan yang aktif. Pembayaran untuk iklan tambahan belum tersedia.' };
@@ -137,11 +140,13 @@ export async function saveAd(req, res) {
          payment_requested_at = CASE WHEN $15 = 'quote' THEN now() ELSE payment_requested_at END,
          payment_amount = CASE WHEN $15 = 'quote' THEN $16 ELSE payment_amount END,
          payment_phone = CASE WHEN $15 = 'quote' THEN $17 ELSE payment_phone END,
-         payment_years = CASE WHEN $15 = 'quote' THEN $19 ELSE payment_years END
+         payment_years = CASE WHEN $15 = 'quote' THEN $19 ELSE payment_years END,
+         payment_whatsapp_phone = CASE WHEN $15 = 'quote' THEN $20 ELSE payment_whatsapp_phone END
        WHERE code = $1 AND user_id = $18 RETURNING ${privateFields}`,
       [target, displayName, headline, domicile?.name ?? '', summary, category, subcategoryId, phone, JSON.stringify(recorded),
         ad.whatsappVisible, ad.chatAllowed, ad.shareCv, ad.email ?? null, ad.email !== undefined, action,
-        settings?.priceRupiah ?? null, settings?.walletPhone ?? null, res.locals.seekerId, settings?.paidYears ?? null]
+        settings?.priceRupiah ?? null, settings?.walletPhone ?? null, res.locals.seekerId, settings?.paidYears ?? null,
+        settings?.whatsappPhone ?? null]
     );
     return { promotion };
   });

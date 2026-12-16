@@ -10,6 +10,7 @@ import CompanyLogoUpload, { LogoFileField, uploadLogo } from '../employer/Compan
 import JobContentEditor, { jobEditorValues } from '../jobs/JobContentEditor.jsx';
 import JobScheduleFields, { wibDisplay } from '../jobs/JobScheduleFields.jsx';
 import JobEditDialog from './JobEditDialog.jsx';
+import { jobTitleLimit } from '../../../server/job-title.js';
 
 const endpoint = '/api/auth/management/staff-postings';
 const json = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -80,7 +81,7 @@ function PostingForm({ categories, logoEnabled, canSearchAllTags, onSaved, onPen
     <fieldset className="profile-fields" disabled={pending}>
       <legend>Detail lowongan</legend>
       <JobContentEditor label="Kata-kata pembukaan" name="openingBlocks" limit={1000} required disabled={pending} />
-      <label>Judul posisi<input name="title" maxLength={120} required /></label>
+      <label>Judul posisi (maksimal {jobTitleLimit} karakter)<input name="title" maxLength={jobTitleLimit} required /></label>
       <div className="form-columns">
         <label>Kategori<select name="category" value={category} onChange={event => setCategory(event.target.value)} required>
           <option value="">Pilih kategori</option>
