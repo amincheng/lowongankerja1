@@ -25,7 +25,7 @@ export const promotionPaymentDuration = ad => ad.paymentYears == null
   ? ad.paymentDays + ' hari' : ad.paymentYears + ' tahun';
 export const promotionStatuses = { active: 'Tayang', hired: 'Sudah dapat kerja', expired: 'Kedaluwarsa',
   hidden: 'Disembunyikan pengelola', draft: 'Draf', awaiting_payment: 'Menunggu konfirmasi pembayaran',
-  pending_review: 'Menunggu moderasi', changes_requested: 'Perlu perbaikan', rejected: 'Ditolak' };
+  pending_review: 'Menunggu persetujuan', changes_requested: 'Perlu perbaikan', rejected: 'Ditolak' };
 
 export function usePromotionCatalog() {
   const categories = useLocationList('/api/categories?scope=cari-kerja', null);

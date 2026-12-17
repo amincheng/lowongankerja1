@@ -5,7 +5,7 @@ import { expandSkillCatalog, seedSkillCatalog } from './database/seeds/skill-cat
 
 const files = [
   'schema/core.sql', 'schema/profile.sql', 'schema/companies.sql', 'schema/access.sql',
-  'schema/articles.sql', 'schema/locations.sql', 'schema/districts.sql', 'schema/region-names.sql', 'schema/page-titles.sql', 'schema/taxonomy-slugs.sql', 'schema/recruitment.sql',
+  'schema/articles.sql', 'schema/article-editor.sql', 'schema/locations.sql', 'schema/districts.sql', 'schema/region-names.sql', 'schema/page-titles.sql', 'schema/taxonomy-slugs.sql', 'schema/recruitment.sql',
   'schema/job-management.sql', 'schema/job-packages.sql', 'schema/work-history.sql', 'schema/storage.sql',
   'schema/staff-posting.sql', 'schema/employer-profiles.sql', 'seeds/districts-id.sql', 'schema/master-data.sql', 'schema/job-content.sql',
   'schema/job-administration.sql', 'schema/job-subcategories.sql', 'schema/location-tag-regions.sql', 'schema/site-and-promotions.sql', 'schema/admin-operations.sql',

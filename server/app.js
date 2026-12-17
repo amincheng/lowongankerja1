@@ -16,6 +16,7 @@ import { adminRecords } from './modules/dashboard/admin-records.js';
 import { databaseBackup } from './modules/dashboard/database-backup.js';
 import { access } from './modules/access/routes.js';
 import { articles, renderArticlePage } from './modules/articles/routes.js';
+import { articleAdmin } from './modules/articles/admin.js';
 import { locations } from './modules/locations/routes.js';
 import { locationAdmin } from './modules/locations/admin.js';
 import { chatAdmin, recruitment } from './modules/recruitment/chat.js';
@@ -26,7 +27,7 @@ import { staffPosting } from './modules/staff-posting/routes.js';
 import { jobEditor } from './modules/jobs/admin.js';
 import { publicEmploymentTypes } from './modules/jobs/employment-types.js';
 import { serveCompanyLogo } from './modules/storage/company-logo.js';
-import { employerPostingPath, promotionEditorPath, promotionManagePath, sitePages, sitePageTitle } from './site-pages.js';
+import { employerPostingPath, dashboardRedirect, promotionEditorPath, promotionManagePath, sitePages, sitePageTitle } from './site-pages.js';
 import { sendPage } from './render-page.js';
 import { adminSiteCopy, publicSiteCopy, readSitePage } from './modules/dashboard/site-copy.js';
 import { ownPromotion, publicPromotions, readPublicPromotion } from './modules/promotions/routes.js';
@@ -54,6 +55,7 @@ app.put('/api/auth/promotion', express.json({ limit: '96kb' }));
 app.post('/api/auth/admin/promotions/:code/review', express.json({ limit: '96kb' }));
 app.use('/api/auth/management/job-editor', express.json({ limit: '64kb' }));
 app.use('/api/auth/admin/site-copy', express.json({ limit: '96kb' }));
+app.use('/api/auth/admin/articles', articleAdmin);
 app.use(express.json({ limit: '16kb' }));
 app.use('/api/auth', auth);
 auth.use('/profile', profile);
@@ -102,8 +104,15 @@ app.get('/pasang-lowongan', (req, res) => {
   res.redirect(301, employerPostingPath + (queryStart < 0 ? '' : req.originalUrl.slice(queryStart)));
 });
 app.get(employerPostingPath, (_req, res) => sendPage(res, 'Pasang Iklan Lowongan Kerja | Lowongan1'));
-app.get(['/dashboard', '/dashboard/:section', '/dashboard/:section/:detail'], (_req, res) =>
-  sendPage(res.set('X-Robots-Tag', 'noindex'), 'Dashboard | Lowongan1'));
+app.get(['/dashboard', '/dashboard/:section', '/dashboard/:section/:detail'], (req, res) => {
+  res.set('X-Robots-Tag', 'noindex');
+  const destination = dashboardRedirect(req.path);
+  if (destination) {
+    const queryStart = req.originalUrl.indexOf('?');
+    return res.redirect(301, destination + (queryStart < 0 ? '' : req.originalUrl.slice(queryStart)));
+  }
+  return sendPage(res, 'Dashboard | Lowongan1');
+});
 app.get('/lowongan/perusahaan/:reference', renderCompanyListing);
 app.get('/lowongan/:reference', renderJobDetail);
 app.get(['/media/logo', '/lowongan1-logo.png', '/lowongankerja1-logo.png'], serveLogo);

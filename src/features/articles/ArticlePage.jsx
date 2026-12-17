@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowUpRight, BookOpen } from 'lucide-react';
+import { articleExcerpt, safeArticleHref } from '../../../server/article-content.js';
 import { requestJson } from '../../shared/http.js';
 import { jobPageHref } from '../../shared/pageTitles.js';
 import { articleListingPath, articlePagePath } from './navigation.js';
@@ -10,13 +11,48 @@ export function ArticleText({ text }) {
     : part);
 }
 
+const localeQuery = locale => locale === 'id' ? '' : '?lang=' + encodeURIComponent(locale);
+
+function ArticleCover({ article, thumbnail = false }) {
+  if (!article.hasCover) return null;
+  return <figure className={thumbnail ? 'article-thumbnail' : 'article-cover'}>
+    <img src={'/api/articles/' + article.slug + '/cover' + localeQuery(article.locale)}
+      alt={article.coverAlt ?? ''} loading={thumbnail ? 'lazy' : undefined} />
+    {!thumbnail && article.coverCredit && <figcaption>{article.coverCredit}</figcaption>}
+  </figure>;
+}
+
+function ArticleLine({ text, runs }) {
+  if (!runs?.length) return <ArticleText text={text} />;
+  return runs.map((run, index) => {
+    let content = run.text;
+    if (run.bold) content = <strong>{content}</strong>;
+    if (run.italic) content = <em>{content}</em>;
+    const href = safeArticleHref(run.href);
+    if (href) content = <a href={href}>{content}</a>;
+    return <React.Fragment key={index}>{content}</React.Fragment>;
+  });
+}
+
+function ArticleBlock({ block }) {
+  if (block.type === 'bullet' || block.type === 'numbered') {
+    const List = block.type === 'numbered' ? 'ol' : 'ul';
+    return <List>{block.lines.map((line, index) => <li key={index}>
+      <ArticleLine text={line} runs={block.inline?.[index]} />
+    </li>)}</List>;
+  }
+  const Element = block.type === 'heading' ? 'h2' : block.type === 'subheading' ? 'h3' : 'p';
+  return <Element><ArticleLine text={block.text} runs={block.inline?.[0]} /></Element>;
+}
+
 function ArticleList({ articles }) {
   return <div className="article-list">
     {articles.length ? articles.map(article => (
       <article key={article.slug} className="article-card" lang={article.locale}>
+        <ArticleCover article={article} thumbnail />
         <div className="article-card-content">
           {article.category && <a className="article-category" href={articleListingPath(article.categoryCode)}>{article.category}</a>}
-          <h2><a href={'/artikel/' + article.slug}>{article.title}</a></h2>
+          <h2><a href={'/artikel/' + article.slug + localeQuery(article.locale)}>{article.title}</a></h2>
           <p>{article.preview ?? article.excerpt}</p>
         </div>
         <ArrowUpRight className="article-card-arrow" aria-hidden="true" size={24} />
@@ -135,14 +171,17 @@ export default function ArticlePage({ slug, categoryCode }) {
         <header className="article-heading">
           {article.category && <a className="article-category" href={articleListingPath(article.categoryCode)}>{article.category}</a>}
           <h1>{article.title}</h1>
-          <p><ArticleText text={article.excerpt} /></p>
+          {article.excerpt && article.excerpt !== articleExcerpt(article.body) && <p><ArticleText text={article.excerpt} /></p>}
         </header>
+        <ArticleCover article={article} />
         <div className="article-body">
-          {article.body.map((block, index) => block.type === 'heading'
-            ? <h2 key={index}><ArticleText text={block.text} /></h2>
-            : <p key={index}><ArticleText text={block.text} /></p>)}
+          {article.body.map((block, index) => <ArticleBlock key={index} block={block} />)}
+          {article.links?.length > 0 && <section>
+            <h2>Baca juga</h2>
+            <ul>{article.links.map(link => <li key={link.href}><a href={link.href}>{link.label}</a></li>)}</ul>
+          </section>}
           {article.related && <p>Baca juga{' '}
-            <a href={'/artikel/' + article.related.slug + (article.locale === 'id' ? '' : '?lang=' + article.locale)}>
+            <a href={'/artikel/' + article.related.slug + localeQuery(article.locale)}>
               {article.related.title}
             </a>
           </p>}

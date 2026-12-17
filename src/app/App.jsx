@@ -17,7 +17,7 @@ import { requestJson } from '../shared/http.js';
 import ChatDialog from '../features/recruitment/ChatDialog.jsx';
 import AdvancedJobFilters, { initialAdvancedFilters } from '../features/jobs/AdvancedJobFilters.jsx';
 import SitePage from '../features/site/SitePage.jsx';
-import { defaultCopyright, employerPostingPath, sitePages } from '../../server/site-pages.js';
+import { dashboardPath, dashboardRedirect, defaultCopyright, employerPostingPath, readDashboardSection, sitePages } from '../../server/site-pages.js';
 import { PromotionDetail, PromotionEditor, PromotionList } from '../features/promotions/PromotionPages.jsx';
 import { directoryPath, promotionEditorPath, promotionManagePath } from '../features/promotions/PromotionFields.jsx';
 import PromotionExamples, { promotionExamplesPath } from '../features/promotions/PromotionExamples.jsx';
@@ -46,9 +46,8 @@ export default function App() {
   const companyReference = pathname.match(/^\/lowongan\/perusahaan\/([^/]+)\/?$/i)?.[1];
   const jobDetailRoute = pathname.match(/^\/lowongan\/([^/]+)\/?$/i);
   const path = pathname.toLowerCase().replace(/\/$/, '');
-  const dashboardRoute = path.match(/^\/dashboard(?:\/([^/]+(?:\/[^/]+)?))?$/);
-  const dashboardOpen = Boolean(dashboardRoute);
-  const dashboardSection = dashboardRoute?.[1] ?? 'overview';
+  const dashboardSection = readDashboardSection(path);
+  const dashboardOpen = dashboardSection !== null;
   const isPostPage = path === employerPostingPath;
   const isPromotionEditor = path === promotionEditorPath;
   const ownedPromotionCode = path.startsWith(promotionManagePath + '/') ? path.slice(promotionManagePath.length + 1) : undefined;
@@ -200,6 +199,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const destination = dashboardRedirect(pathname);
+    if (!destination) return;
+    window.history.replaceState(window.history.state, '', destination + window.location.search + window.location.hash);
+    setPathname(destination);
+  }, [pathname]);
+
+  useEffect(() => {
     function onPopState() {
       setPathname(window.location.pathname);
       setTaxonomy(readJobTaxonomy());
@@ -242,7 +248,7 @@ export default function App() {
   }
 
   function navigateDashboard(section) {
-    navigate(section === 'overview' ? '/dashboard' : '/dashboard/' + section);
+    navigate(dashboardPath(section));
   }
 
   function selectTaxonomy(event, category, subcategory) {

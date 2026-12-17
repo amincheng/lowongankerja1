@@ -5,11 +5,14 @@ import { wibDate } from '../../shared/wibDate.js';
 import { roleLabels } from '../../shared/roles.js';
 import { CreditActionDialog, employerPackagesPath } from '../job-packages/EmployerCredits.jsx';
 import JobEditDialog from './JobEditDialog.jsx';
+import StatusUpdate from '../../shared/StatusUpdate.jsx';
 
 const statuses = {
   active: 'Tayang', employer_inactive: 'Dinonaktifkan perusahaan',
-  admin_inactive: 'Dinonaktifkan pengelola', reactivation_requested: 'Permintaan aktivasi'
+  admin_inactive: 'Disembunyikan pengelola', reactivation_requested: 'Menunggu persetujuan aktivasi'
 };
+const jobStatus = job => job.status !== 'active' ? statuses[job.status] :
+  job.expired ? 'Kedaluwarsa' : job.scheduled ? 'Terjadwal' : statuses.active;
 const websitePath = '/api/auth/management';
 const employerPath = '/api/auth/employer/job-publication';
 const dateFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
@@ -47,17 +50,18 @@ export function PublicationManagement({ website = false, premiumOnly = false, ca
     }
   }
 
-  function actions(job) {
+  function statusOptions(job) {
+    const activeLabel = job.scheduled ? 'Terjadwal' : 'Tayang';
     if (website) {
       if (!canModerate) return [];
-      if (job.status === 'reactivation_requested') return job.expired ?
-        [['deactivate', 'Tolak permintaan']] : [['activate', job.scheduled ? 'Setujui aktivasi' : 'Setujui dan tayangkan'], ['deactivate', 'Tolak permintaan']];
-      if (job.status === 'admin_inactive') return job.expired ? [] : [['activate', 'Tayangkan']];
-      return [['deactivate', 'Nonaktifkan']];
+      if (job.status === 'admin_inactive') return job.expired ? [] : [['activate', activeLabel]];
+      const hidden = ['deactivate', statuses.admin_inactive];
+      if (job.status === 'reactivation_requested' && !job.expired) return [['activate', activeLabel], hidden];
+      return [hidden];
     }
-    if (job.status === 'active') return [['deactivate', 'Nonaktifkan']];
-    if (job.status === 'employer_inactive') return job.expired ? [] : [['activate', 'Tayangkan kembali']];
-    if (job.status === 'admin_inactive') return [['request', 'Minta aktivasi']];
+    if (job.status === 'active') return [['deactivate', statuses.employer_inactive]];
+    if (job.status === 'employer_inactive') return job.expired ? [] : [['activate', activeLabel]];
+    if (job.status === 'admin_inactive') return [['request', statuses.reactivation_requested]];
     return [];
   }
 
@@ -110,8 +114,7 @@ export function PublicationManagement({ website = false, premiumOnly = false, ca
       <button className="secondary">Cari</button>
     </form>
     {data?.jobs.length ? <ul className="company-list">{data.jobs.map(job => <li key={job.id}>
-      <div><strong>{job.title}</strong><p>{job.company} · {job.status === 'active' && job.expired ? 'Masa tayang habis' :
-        job.status === 'active' && job.scheduled ? 'Terjadwal' : statuses[job.status]}</p>
+      <div><strong>{job.title}</strong><p>{job.company} · {jobStatus(job)}</p>
         {job.postedAt && <p>Tanggal input {dateFormat.format(new Date(job.postedAt))} WIB</p>}
         {job.listingStartsAt && <p>Mulai tayang {dateFormat.format(new Date(job.listingStartsAt))} WIB</p>}
         {website && <p>Akhir tayang {wibDate(job.listingExpiresAt)}</p>}
@@ -121,8 +124,8 @@ export function PublicationManagement({ website = false, premiumOnly = false, ca
       </div>
       <div className="account-actions">
         {canEdit && job.canEdit !== false && <button className="secondary" type="button" disabled={busy} onClick={() => setEditId(job.id)}>Detail dan edit</button>}
-        {actions(job).map(([action, label]) =>
-          <button key={action} className="secondary" disabled={busy} onClick={() => change(job, action)}>{label}</button>)}
+        <StatusUpdate key={job.status} item={job.title} current={jobStatus(job)} options={statusOptions(job)}
+          busy={busy} onSave={action => change(job, action)} />
         {canDelete && <button className="secondary master-delete" type="button" disabled={busy} onClick={() => remove(job)}>Hapus lowongan</button>}
         {!website && job.expired && <button className="secondary" disabled={busy}
           onClick={() => setCreditAction({ job, operation: 'renew' })}>Perpanjang</button>}

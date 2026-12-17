@@ -6,7 +6,7 @@ import { canUseCompany } from '../../shared/permissions.jsx';
 import { contactApi, PromotionAccessInbox } from './PromotionAccess.jsx';
 import CandidatePortrait from '../storage/CandidatePortrait.jsx';
 import PromotionSignup from './PromotionSignup.jsx';
-import SkillFilter from './SkillFilter.jsx';
+import SkillPicker from './SkillPicker.jsx';
 import JobContent from '../jobs/JobContent.jsx';
 import {
   availabilityOptions, directoryPath, educationOptions, experienceOptions, genderOptions, jsonOptions, OptionField,
@@ -17,12 +17,16 @@ export { promotionEditorPath };
 const PromotionForm = lazy(() => import('./PromotionForm.jsx'));
 
 function PromotionIdentity({ promotion, linked = false }) {
+  const employmentTypes = promotion.employmentTypes ?? promotion.details?.employmentTypes;
   return <div className="promotion-identity">
-    <CandidatePortrait photoUrl={promotion.photoUrl} />
+    <CandidatePortrait photoUrl={promotion.photoUrl} zoomable={!linked} />
     <div>
       {linked ? <h3><a href={directoryPath + '/' + promotion.code}>{promotion.headline}</a></h3> : <h1>{promotion.headline}</h1>}
       <p>{promotion.displayName}</p>
       <p className="promotion-location"><MapPin size={15} aria-hidden="true" />{promotion.location}</p>
+      {employmentTypes?.length > 0 && <p className="promotion-employment">
+        <strong>Jenis kerja yang dicari</strong> · {employmentTypes.join(', ')}
+      </p>}
     </div>
   </div>;
 }
@@ -85,7 +89,7 @@ function PromotionFilters({ filters, onSearch }) {
       <fieldset className="profile-fields">
         <legend>Keahlian</legend>
         <small>Hasil mencakup kandidat yang memiliki semua keahlian yang dipilih.</small>
-        <SkillFilter key={filterRevision} catalog={catalog.skills} skillIds={draft.skillIds}
+        <SkillPicker key={filterRevision} catalog={catalog.skills} skillIds={draft.skillIds}
           onSkillsChange={ids => update('skillIds', ids)} />
       </fieldset>
     </details>
@@ -311,7 +315,6 @@ function PromotionDetails({ promotion }) {
   const values = [
     ['Lokasi penempatan', fields.preferredCities?.map(location => location.name).join(' · ')],
     ['Pilihan penempatan', [fields.relocate && 'Bersedia luar kota', fields.liveIn && 'Bersedia tinggal dalam'].filter(Boolean).join(' · ')],
-    ['Jenis kerja', fields.employmentTypes?.join(' · ')],
     ['Pengalaman', optionLabel(experienceOptions, fields.experience)],
     ['Pendidikan terakhir', optionLabel(educationOptions, fields.education)],
     ['Ekspektasi gaji', [[currency(fields.salaryMin), currency(fields.salaryMax)].filter(Boolean).join(' – '),

@@ -21,6 +21,7 @@ const visible = promotionVisible + ' AND ' + activeCandidate;
 const cardFields = `promotion.code, display_name AS "displayName", headline,
   CASE WHEN details->'domicile'->>'key' LIKE 'district:%' THEN substring(location FROM ', (.*)$')
     ELSE COALESCE(details->'domicile'->>'publicName', location) END AS location,
+  details->'employmentTypes' AS "employmentTypes",
   CASE WHEN photo_version IS NOT NULL THEN '/api/promotions/' || promotion.code || '/photo?v=' || photo_version END AS "photoUrl"`;
 const publicFields = `${cardFields}, promotion.category, subcategories.name AS subcategory, subcategories.id AS "subcategoryId",
   promotion.summary, promotion.summary_blocks AS "summaryBlocks",

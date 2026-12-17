@@ -3,6 +3,15 @@ import { pool } from '../../database/pool.js';
 import { adInput, placementRegion, regionKey } from './validation.js';
 import { promotionPaymentsAvailable, readPromotionSettings } from './settings.js';
 
+export const promotionStatus = `CASE WHEN moderated_at IS NOT NULL THEN 'hidden' WHEN hired_at IS NOT NULL THEN 'hired'
+    WHEN payment_requested_at IS NOT NULL AND paid_at IS NULL THEN 'awaiting_payment'
+    WHEN expires_at <= now() AND (published_at IS NOT NULL OR paid_at IS NOT NULL) THEN 'expired'
+    WHEN review_version IS NOT NULL THEN CASE
+      WHEN review_ready AND published_at IS NOT NULL THEN 'pending_review'
+      WHEN NOT review_ready AND review_decision IN ('changes_requested', 'rejected') THEN review_decision
+      ELSE 'draft' END
+    WHEN published_at IS NULL THEN 'draft' ELSE 'active' END`;
+
 export const privateFields = `code, display_name AS "displayName", headline, location, summary, summary_blocks AS "summaryBlocks",
   category, subcategory_id AS "subcategoryId", details, whatsapp_number AS whatsapp,
   whatsapp_visible AS "whatsappVisible", chat_allowed AS "chatAllowed", contact_email AS "contactEmail",
@@ -14,14 +23,7 @@ export const privateFields = `code, display_name AS "displayName", headline, loc
     SELECT whatsapp_phone FROM promotion_settings WHERE singleton
   )) END AS "paymentWhatsappPhone",
   payment_years AS "paymentYears", payment_days AS "paymentDays", paid_at AS "paidAt",
-  CASE WHEN moderated_at IS NOT NULL THEN 'hidden' WHEN hired_at IS NOT NULL THEN 'hired'
-    WHEN payment_requested_at IS NOT NULL AND paid_at IS NULL THEN 'awaiting_payment'
-    WHEN expires_at <= now() AND (published_at IS NOT NULL OR paid_at IS NOT NULL) THEN 'expired'
-    WHEN review_version IS NOT NULL THEN CASE
-      WHEN review_ready AND published_at IS NOT NULL THEN 'pending_review'
-      WHEN NOT review_ready AND review_decision IN ('changes_requested', 'rejected') THEN review_decision
-      ELSE 'draft' END
-    WHEN published_at IS NULL THEN 'draft' ELSE 'active' END AS status,
+  ${promotionStatus} AS status,
   (review_version IS NOT NULL) AS "reviewRequired",
   CASE WHEN NOT review_ready THEN review_message END AS "reviewMessage",
   CASE WHEN NOT review_ready THEN reviewed_at END AS "reviewedAt",

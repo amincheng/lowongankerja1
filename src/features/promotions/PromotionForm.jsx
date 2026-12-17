@@ -8,6 +8,7 @@ import { promotionHeadlineLimit, promotionSummaryLength, promotionWordCount, pro
 import { PromotionExamplesDialog, promotionExampleTitles } from './PromotionExamples.jsx';
 import PromotionDomicile, { domicileReady, domicileValue, initialDomicile } from './PromotionDomicile.jsx';
 import JobContentEditor from '../jobs/JobContentEditor.jsx';
+import SkillPicker from './SkillPicker.jsx';
 import {
   availabilityOptions, directoryPath, educationOptions, experienceOptions, genderOptions, jsonOptions, OptionField,
   ownApi, promotionPaymentDuration, promotionStatuses, RegionField, rupiah, TaxonomyFields, Toggle, usePromotionCatalog, wibDate
@@ -40,8 +41,8 @@ export default function PromotionForm({ initial }) {
   const [busy, setBusy] = useState(false);
   const [showExamples, setShowExamples] = useState(false);
   const [feedback, setFeedback] = useState(null);
+  const [statusChoice, setStatusChoice] = useState('');
   const [cvRevision, setCvRevision] = useState(0);
-  const [skill, setSkill] = useState('');
   const catalog = usePromotionCatalog();
   const cv = useLocationList(cvApi + '?refresh=' + cvRevision, null);
   const published = promotion?.status === 'active';
@@ -70,6 +71,7 @@ export default function PromotionForm({ initial }) {
   }
 
   function updated(saved) {
+    if (saved.status !== promotion?.status) setStatusChoice('');
     setPromotion(saved);
   }
 
@@ -108,6 +110,7 @@ export default function PromotionForm({ initial }) {
     if (summaryLengthExceeded) throw new Error('Ringkasan diri dan pengalaman terlalu panjang.');
     const { promotion: saved } = await requestJson(adUrl('', await ensureAdCode()), jsonOptions('PUT', body(publish)));
     setSavedFields(fields);
+    setStatusChoice('');
     updated(saved);
     return saved;
   }
@@ -158,8 +161,15 @@ export default function PromotionForm({ initial }) {
 
   function submit(event) {
     event.preventDefault();
-    if (waitingForReview && !hasChanges) return;
-    const publish = event.nativeEvent.submitter?.value === 'publish';
+    if (statusChoice === 'hide' || statusChoice === 'hired') {
+      if (JSON.stringify(fields) !== JSON.stringify(savedFields) &&
+          !window.confirm('Ubah status tanpa menyimpan perubahan isi iklan?')) return;
+      const hired = statusChoice === 'hired';
+      change('/' + statusChoice, { method: 'POST' }, hired ? 'Status diubah menjadi Sudah dapat kerja.' : 'Iklan ditarik dan disimpan sebagai draf.');
+      return;
+    }
+    if (!statusChoice || (waitingForReview && !hasChanges) || !event.currentTarget.reportValidity()) return;
+    const publish = statusChoice === 'publish';
     if (publish && !domicileReady(fields.domicile)) {
       setFeedback({ error: fields.domicile.countryCode === 'ID'
         ? 'Pilih provinsi, kabupaten/kota, dan kecamatan domisili.'
@@ -320,17 +330,9 @@ export default function PromotionForm({ initial }) {
         </div>
         <small id={hintsId + '-salary'}>Tulis angka tanpa titik atau “Rp”. Misalnya 3500000 sampai 4500000.</small>
         <Toggle checked={fields.negotiable} onChange={value => update('negotiable', value)}>Gaji dapat dinegosiasikan / sesuai UMR</Toggle>
-        <div className="promotion-skill">
-          <OptionField label="Keahlian" options={catalog.skills.filter(item => !fields.skillIds.includes(item.id)).map(item => [item.id, item.name])}
-            value={skill} onChange={setSkill} />
-          <button type="button" className="secondary" disabled={!skill || fields.skillIds.length >= 20}
-            onClick={() => { update('skillIds', [...fields.skillIds, Number(skill)]); setSkill(''); }}>Tambah keahlian</button>
-        </div>
-        <small>Pilih keahlian yang relevan, misalnya Microsoft Excel atau SIM A, lalu klik Tambah keahlian.</small>
-        {fields.skillIds.length > 0 && <ul className="promotion-chips">{fields.skillIds.map(id => <li key={id}>
-          <button type="button" onClick={() => update('skillIds', fields.skillIds.filter(value => value !== id))}>
-            {catalog.skills.find(item => item.id === id)?.name ?? 'Keahlian tidak tersedia'} <span aria-label="Hapus">×</span>
-          </button></li>)}</ul>}
+        <SkillPicker label="Keahlian" placeholder="Contoh Microsoft Excel, SIM A, atau accounting"
+          catalog={catalog.skills} skillIds={fields.skillIds} onSkillsChange={ids => update('skillIds', ids)} />
+        <small>Ketik nama keahlian, lalu pilih dari saran. Anda dapat menambahkan beberapa keahlian.</small>
         <div className="form-columns">
           <label>Usia<input type="number" min="15" max="100" value={fields.age ?? ''}
             onChange={event => number('age', event.target.value)} /></label>
@@ -365,20 +367,24 @@ export default function PromotionForm({ initial }) {
       </fieldset>
 
       <div className="account-actions">
-        {!published && !waitingForReview && !awaitingPayment && !paidExpired &&
-          <button className="secondary" type="submit" value="draft" disabled={busy || contentLimitExceeded}>Simpan draf</button>}
-        {(!waitingForReview || hasChanges) && <button className="primary" type="submit" value="publish"
-          disabled={busy || contentLimitExceeded || paidExpired || promotion?.status === 'hidden'}>
-          {needsResubmission ? 'Ajukan ulang' : published || waitingForReview || (promotion?.reviewRequired && !awaitingPayment)
-            ? 'Kirim perubahan untuk persetujuan' :
-            awaitingPayment ? 'Simpan perubahan' : quotaFull && !promotion?.paidAt && initial.paymentAvailable
-            ? 'Lanjut ke pembayaran' : 'Ajukan iklan'}
-        </button>}
-        {(published || waitingForReview) && <button className="secondary" type="button" disabled={busy}
-          onClick={() => change('/hired', { method: 'POST' }, 'Status diubah menjadi Sudah dapat kerja.')}>Sudah dapat kerja</button>}
-        {(published || waitingForReview) && <button className="secondary" type="button" disabled={busy}
-          onClick={() => change('/hide', { method: 'POST' }, 'Iklan disembunyikan.')}>Sembunyikan iklan</button>}
-
+        <label>Status
+          <select value={statusChoice} onChange={event => setStatusChoice(event.target.value)} disabled={busy}>
+            <option value="">{promotionStatuses[promotion?.status] ?? 'Draf baru'}</option>
+            {!published && !waitingForReview && !awaitingPayment && !paidExpired && <option value="draft">Draf · Simpan isian</option>}
+            {(!waitingForReview || hasChanges) && !paidExpired && promotion?.status !== 'hidden' &&
+              <option value="publish">{awaitingPayment ? 'Menunggu pembayaran · Simpan perubahan' :
+                published || waitingForReview ? 'Menunggu persetujuan · Ajukan perubahan' :
+                quotaFull && !promotion?.paidAt && initial.paymentAvailable ? 'Menunggu pembayaran · Ajukan iklan tambahan' :
+                'Menunggu persetujuan · Ajukan iklan'}</option>}
+            {(published || waitingForReview) && <>
+              <option value="hide">Draf · Tarik iklan</option>
+              <option value="hired">Sudah dapat kerja</option>
+            </>}
+          </select>
+        </label>
+        <button className="primary" type="submit" formNoValidate disabled={busy || !statusChoice ||
+          (['draft', 'publish'].includes(statusChoice) && contentLimitExceeded) ||
+          (statusChoice === 'publish' && waitingForReview && !hasChanges)}>Simpan</button>
       </div>
       {published && <a className="dashboard-link" href={directoryPath + '/' + promotion.code}>Lihat iklan yang terbit</a>}
       {feedback?.error && <p className="error" role="alert">{feedback.error}</p>}

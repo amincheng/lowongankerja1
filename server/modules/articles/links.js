@@ -52,3 +52,28 @@ export function relatedArticle(article, candidates) {
   }
   return best;
 }
+
+export function suggestArticleLinks(article, candidates, categories) {
+  const links = [];
+  const articleWords = keywords(article.title);
+  const related = candidates.filter(item => item.slug !== article.slug)
+    .map(item => ({ ...item, score: [...keywords(item.title)].filter(word => articleWords.has(word)).length }))
+    .sort((a, b) => b.score - a.score);
+  const relevant = related.filter(item => item.score > 0);
+  for (const item of (relevant.length ? relevant : related.slice(0, 1)).slice(0, 3)) {
+    links.push({ label: item.title, href: '/artikel/' + item.slug });
+  }
+
+  const category = categories.find(item => item.name === jobCategoryName(article));
+  if (!category) return links;
+  const path = '/lowongan/kategori/' + category.slug;
+  links.push({ label: 'Lihat lowongan di bidang ' + category.name, href: path });
+  const subject = keywords([article.title, article.excerpt, article.body?.[0]?.text].join(' '));
+  const subcategory = category.subcategories
+    .map(item => ({ ...item, score: [...keywords(item.name)].filter(word => subject.has(word)).length }))
+    .sort((a, b) => b.score - a.score)[0];
+  if (subcategory?.score > 0) {
+    links.push({ label: 'Lihat lowongan ' + subcategory.name, href: path + '/' + subcategory.slug });
+  }
+  return links;
+}

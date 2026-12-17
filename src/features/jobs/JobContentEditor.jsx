@@ -1,5 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { List, ListOrdered } from 'lucide-react';
+import { Bold, Heading2, Heading3, Italic, Link, List, ListOrdered, Unlink } from 'lucide-react';
+import { safeArticleHref } from '../../../server/article-content.js';
+import { appendRichLine, readRichBlocks } from './richContent.js';
 
 function inlineText(node) {
   if (node.nodeType === Node.TEXT_NODE) return node.textContent;
@@ -8,6 +10,7 @@ function inlineText(node) {
 }
 
 function readBlocks(editor) {
+  if (editor.dataset.richText === 'true') return readRichBlocks(editor);
   const blocks = [];
   let paragraphs = [];
   let line = '';
@@ -59,31 +62,34 @@ export function jobEditorValues(form) {
 }
 
 export default function JobContentEditor({ label, name, limit, required = false, disabled, initialBlocks, initialText,
-  describedBy, invalid = false, onContentChange, showCharacterCount = true }) {
+  describedBy, invalid = false, onContentChange, showCharacterCount = true, richText = false }) {
   const editor = useRef(null);
   const selection = useRef(null);
   const [length, setLength] = useState(0);
   const [list, setList] = useState('');
+  const [heading, setHeading] = useState('');
+  const [linkError, setLinkError] = useState('');
   const hint = useId();
 
   useEffect(() => {
     const blocks = initialBlocks ?? (initialText?.trim()
       ? [{ type: 'paragraph', lines: initialText.split(/\r?\n/) }] : []);
     const elements = [];
-    for (const { type, lines } of blocks) {
-      if (type === 'paragraph') {
-        for (const line of lines) {
-          const paragraph = document.createElement('p');
-          paragraph.textContent = line;
+    for (const { type, lines, inline } of blocks) {
+      if (['paragraph', 'heading', 'subheading'].includes(type)) {
+        const tag = type === 'heading' ? 'h2' : type === 'subheading' ? 'h3' : 'p';
+        lines.forEach((line, index) => {
+          const paragraph = document.createElement(tag);
+          appendRichLine(paragraph, line, inline?.[index]);
           elements.push(paragraph);
-        }
+        });
       } else {
         const list = document.createElement(type === 'numbered' ? 'ol' : 'ul');
-        for (const line of lines) {
+        lines.forEach((line, index) => {
           const item = document.createElement('li');
-          item.textContent = line;
+          appendRichLine(item, line, inline?.[index]);
           list.append(item);
-        }
+        });
         elements.push(list);
       }
     }
@@ -98,6 +104,10 @@ export default function JobContentEditor({ label, name, limit, required = false,
     const anchor = current.anchorNode.nodeType === Node.ELEMENT_NODE ? current.anchorNode : current.anchorNode.parentElement;
     const nearestList = anchor.closest('ul, ol');
     setList(editor.current.contains(nearestList) ? nearestList.nodeName : '');
+    if (richText) {
+      const block = anchor.closest('h2, h3');
+      setHeading(editor.current.contains(block) ? block.nodeName : '');
+    }
   }
 
   function update() {
@@ -107,7 +117,7 @@ export default function JobContentEditor({ label, name, limit, required = false,
     onContentChange?.(blocks, blocks.flatMap(block => block.lines).join('\n'));
   }
 
-  function format(command) {
+  function format(command, value) {
     const previous = selection.current;
     editor.current.focus();
     if (previous && editor.current.contains(previous.commonAncestorContainer)) {
@@ -115,13 +125,48 @@ export default function JobContentEditor({ label, name, limit, required = false,
       current.removeAllRanges();
       current.addRange(previous);
     }
-    document.execCommand(command);
+    document.execCommand(command, false, value);
     update();
+  }
+
+  function addLink() {
+    const range = selection.current;
+    if (!range || range.collapsed || !editor.current.contains(range.commonAncestorContainer)) {
+      setLinkError('Blok teks yang ingin dijadikan tautan.');
+      return;
+    }
+    const value = window.prompt('Alamat tautan (https://… atau /artikel/…)');
+    if (value === null) return;
+    const href = safeArticleHref(value.trim());
+    if (!href) {
+      setLinkError('Gunakan alamat HTTP, HTTPS, atau path yang dimulai dengan satu garis miring.');
+      return;
+    }
+    setLinkError('');
+    format('createLink', href);
   }
 
   return <div className="job-editor">
     <span className="job-editor-label">{label}{!required && ' (opsional)'}</span>
     <div className="job-editor-tools" role="group" aria-label={'Format ' + label.toLowerCase()}>
+      {richText && <>
+        <button type="button" disabled={disabled} onMouseDown={event => event.preventDefault()}
+          onClick={() => format('bold')}><Bold size={16} /> Tebal</button>
+        <button type="button" disabled={disabled} onMouseDown={event => event.preventDefault()}
+          onClick={() => format('italic')}><Italic size={16} /> Miring</button>
+        <button type="button" disabled={disabled} onMouseDown={event => event.preventDefault()}
+          onClick={addLink}><Link size={16} /> Tambah tautan</button>
+        <button type="button" disabled={disabled} onMouseDown={event => event.preventDefault()}
+          onClick={() => { setLinkError(''); format('unlink'); }}><Unlink size={16} /> Hapus tautan</button>
+        <button type="button" disabled={disabled} aria-pressed={heading === 'H2'}
+          onMouseDown={event => event.preventDefault()} onClick={() => format('formatBlock', heading === 'H2' ? 'p' : 'h2')}>
+          <Heading2 size={16} /> H2
+        </button>
+        <button type="button" disabled={disabled} aria-pressed={heading === 'H3'}
+          onMouseDown={event => event.preventDefault()} onClick={() => format('formatBlock', heading === 'H3' ? 'p' : 'h3')}>
+          <Heading3 size={16} /> H3
+        </button>
+      </>}
       <button type="button" disabled={disabled} aria-pressed={list === 'UL'}
         onMouseDown={event => event.preventDefault()} onClick={() => format('insertUnorderedList')}><List size={16} /> Bullet list</button>
       <button type="button" disabled={disabled} aria-pressed={list === 'OL'}
@@ -131,7 +176,7 @@ export default function JobContentEditor({ label, name, limit, required = false,
       aria-describedby={[showCharacterCount && hint, describedBy].filter(Boolean).join(' ') || undefined}
       aria-invalid={invalid || length > limit || undefined}
       aria-disabled={disabled || undefined}
-      contentEditable={!disabled} data-job-content={name} data-limit={limit} onInput={update}
+      contentEditable={!disabled} data-job-content={name} data-limit={limit} data-rich-text={richText} onInput={update}
       onKeyUp={rememberSelection} onMouseUp={rememberSelection} onBlur={rememberSelection}
       onPaste={event => {
         event.preventDefault();
@@ -139,6 +184,7 @@ export default function JobContentEditor({ label, name, limit, required = false,
         update();
       }}
       onDrop={event => event.preventDefault()} />
+    {linkError && <p className="error" role="alert">{linkError}</p>}
     {showCharacterCount && <p className={length > limit ? 'error' : undefined} id={hint}>
       {length.toLocaleString('id-ID')} / {limit.toLocaleString('id-ID')} karakter
     </p>}

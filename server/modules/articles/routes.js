@@ -2,6 +2,7 @@ import { jobCategoryName, relatedArticle } from './links.js';
 import { Router } from 'express';
 import { pool } from '../../database/pool.js';
 import { sendPage } from '../../render-page.js';
+import { sendArticleCover } from './covers.js';
 
 export const articles = Router();
 const pageSize = 12;
@@ -46,9 +47,10 @@ articles.get('/', async (req, res) => {
   const { rows } = await pool.query(
     `WITH matching AS (
        SELECT content.article_id AS "articleId", content.locale, content.slug, content.title, content.excerpt,
-         content.published_at AS "publishedAt", articles.category_code AS "categoryCode"
+         content.published_at AS "publishedAt", articles.category_code AS "categoryCode",
+         (content.cover_version IS NOT NULL) AS "hasCover", content.cover_alt AS "coverAlt"
        FROM article_translations AS content JOIN articles ON articles.id = content.article_id
-       WHERE content.locale = $1 AND content.published_at <= now()
+       WHERE content.locale = $1 AND articles.deleted_at IS NULL AND content.published_at <= now()
          AND ($2 = '' OR articles.category_code = $2)
          AND strpos(lower(concat_ws(' ', content.title, content.excerpt)), lower($3)) > 0
      )
@@ -84,19 +86,42 @@ async function findPublishedArticle(slug, locale) {
   }
   const { rows: [article] } = await pool.query(
     `SELECT content.locale, content.slug, content.title, content.excerpt, content.body,
-       content.published_at AS "publishedAt", articles.category_code AS "categoryCode", category_names.name AS category
+       content.published_at AS "publishedAt", articles.category_code AS "categoryCode", category_names.name AS category,
+       (content.cover_version IS NOT NULL) AS "hasCover", content.cover_alt AS "coverAlt", content.cover_credit AS "coverCredit",
+       CASE WHEN content.internal_links IS NOT NULL THEN COALESCE((
+         SELECT jsonb_agg(item.link ORDER BY item.position)
+         FROM jsonb_array_elements(content.internal_links) WITH ORDINALITY AS item(link, position)
+         WHERE item.link->>'href' NOT LIKE '/artikel/%' OR EXISTS (
+           SELECT FROM article_translations linked JOIN articles linked_article ON linked_article.id = linked.article_id
+           WHERE linked.slug = substr(item.link->>'href', length('/artikel/') + 1)
+             AND linked.locale = 'id' AND linked.published_at <= now() AND linked_article.deleted_at IS NULL
+         )
+       ), '[]'::jsonb) END AS links
      FROM article_translations AS content JOIN articles ON articles.id = content.article_id
      LEFT JOIN article_category_translations AS category_names
        ON category_names.category_code = articles.category_code AND category_names.locale = content.locale
-     WHERE content.locale = $1 AND content.slug = $2 AND content.published_at <= now()`,
+     WHERE content.locale = $1 AND content.slug = $2 AND articles.deleted_at IS NULL AND content.published_at <= now()`,
     [locale, slug]
   );
   return article ?? null;
 }
 
+articles.get('/:slug/cover', async (req, res) => {
+  const { slug } = req.params;
+  if (slug.length > 200 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return res.sendStatus(404);
+  const { rows: [cover] } = await pool.query(
+    `SELECT a.id, t.cover_version AS version, t.cover_data AS data
+     FROM article_translations t JOIN articles a ON a.id = t.article_id
+     WHERE t.slug = $1 AND t.locale = $2 AND t.published_at <= now() AND a.deleted_at IS NULL`, [slug, res.locals.articleLocale]
+  );
+  res.set('Cache-Control', 'no-store');
+  await sendArticleCover(res, cover);
+});
+
 articles.get('/:slug', async (req, res) => {
   const article = await findPublishedArticle(req.params.slug, res.locals.articleLocale);
   if (!article) return res.status(404).json({ error: 'Artikel tidak ditemukan.' });
+  if (article.links !== null) return res.json({ article });
   const { rows: [links] } = await pool.query(
     `SELECT
        (SELECT json_build_object('name', name, 'slug', slug)
@@ -104,7 +129,7 @@ articles.get('/:slug', async (req, res) => {
        (SELECT json_agg(json_build_object('slug', t.slug, 'title', t.title)
                        ORDER BY (t.slug > $2) DESC, t.slug)
         FROM article_translations t JOIN articles a ON a.id = t.article_id
-        WHERE t.locale = $3 AND t.published_at <= now() AND t.slug <> $2
+        WHERE t.locale = $3 AND t.published_at <= now() AND a.deleted_at IS NULL AND t.slug <> $2
           AND a.category_code = $4) AS candidates`,
     [jobCategoryName(article), article.slug, article.locale, article.categoryCode]
   );
@@ -128,6 +153,7 @@ export async function renderArticlePage(req, res) {
     try {
       const article = await findPublishedArticle(slug, lang);
       if (article) title = article.title;
+      else res.status(404);
     } catch (error) {
       console.error('Judul artikel belum dapat dimuat.', error.code ?? '');
     }

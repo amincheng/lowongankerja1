@@ -9,6 +9,7 @@ import { workHistoryFields } from '../job-seekers/work-history.js';
 import { requireWebsitePermission } from '../jobs/publication.js';
 import { readPromotionSettings, savePromotionSettings } from './settings.js';
 import { sendPhoto } from './routes.js';
+import { promotionStatus } from './ads.js';
 import { containsContact } from './validation.js';
 import { validId } from '../recruitment/rules.js';
 import { readJobContent } from '../jobs/content.js';
@@ -124,6 +125,8 @@ promotionAdmin.get('/', async (req, res) => {
     `SELECT promotion.id, promotion.code, headline, users.email, moderated_at AS "moderatedAt",
        (promotion.review_version IS NOT NULL) AS "reviewRequired", promotion.review_ready AS "reviewReady",
        promotion.review_decision AS "reviewDecision",
+       CASE WHEN (${promotionStatus}) = 'active' AND NOT ((${promotionVisible} AND ${activeCandidate}) IS TRUE)
+         THEN 'inactive' ELSE (${promotionStatus}) END AS status,
        (${promotionVisible} AND ${activeCandidate}) IS TRUE AS active,
        CASE WHEN listing_starts_at IS NOT NULL THEN expires_at END AS "expiresAt",
        created_at AS "createdAt", listing_starts_at AS "startsAt", payment_requested_at AS "requestedAt",

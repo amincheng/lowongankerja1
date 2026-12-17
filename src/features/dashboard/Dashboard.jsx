@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { articleDashboardPath, articleDashboardSection } from '../../../server/site-pages.js';
 import { ArrowLeft, Bookmark, BriefcaseBusiness, Building2, ClipboardList, Plus, UserRound } from 'lucide-react';
 import { requestJson } from '../../shared/http.js';
 import { roleLabels } from '../../shared/roles.js';
@@ -25,6 +26,7 @@ import AdminRecords from './AdminRecords.jsx';
 import RecentChats from './RecentChats.jsx';
 import DatabaseBackup from './DatabaseBackup.jsx';
 import PromotionAdmin from '../promotions/PromotionAdmin.jsx';
+import ArticleAdmin from '../articles/ArticleAdmin.jsx';
 import PromotionSettings from '../promotions/PromotionSettings.jsx';
 import { directoryPath, promotionEditorPath, promotionManagePath } from '../promotions/PromotionFields.jsx';
 import { PromotionAccessInbox } from '../promotions/PromotionAccess.jsx';
@@ -102,7 +104,7 @@ const adminMenu = [
     ['premium', 'Iklan Premium'], ['premium-requests', 'Permintaan Premium'],
     ['employers', 'Daftar pemberi kerja'], ['seekers', 'Daftar pencari kerja'],
     ['accounts', 'Akun pengguna'], ['companies', 'Daftar perusahaan'], ['applications', 'Daftar lamaran'],
-    ['chats', 'Chat terbaru'], ['promotions', 'Cari Kerja'], ['team', 'Tim support dan izin']
+    ['chats', 'Chat terbaru'], ['promotions', 'Cari Kerja'], [articleDashboardSection, 'Kelola artikel'], ['team', 'Tim support dan izin']
   ]],
   ['Master data', [
     ['categories', 'Kategori lowongan'], ['subcategories', 'Subkategori lowongan'], ['employment-types', 'Tipe kerja'], ['skills', 'Master skill'],
@@ -129,6 +131,7 @@ function SuperAdminSections({ data, categories, section, onNavigate, onUpdated, 
   function content() {
     switch (active) {
       case 'promotions': return <PromotionAdmin />;
+      case articleDashboardSection: return <ArticleAdmin id={detail} />;
       case 'promotion-settings': return <PromotionSettings />;
       case 'overview': return <AdminOverview data={data} onOpen={onNavigate} onChat={onChat} />;
       case 'postings': return <StaffPosting categories={categories} canSearchAllTags />;
@@ -194,6 +197,7 @@ function SupportOverview({ data, categories }) {
     </section>}
     {permissions.includes('activate_users') && <PendingAccounts allAccounts /> }
     {permissions.includes('manage_promotions') && <PromotionAdmin />}
+    {permissions.includes('manage_articles') && <a className="secondary" href={articleDashboardPath}>Kelola artikel</a>}
     {(permissions.includes('manage_job_publication') || permissions.includes('edit_job_listings') ||
       permissions.includes('post_employer_jobs') || permissions.includes('delete_job_listings')) &&
       <PublicationManagement website categories={categories} canEdit={permissions.includes('edit_job_listings') || permissions.includes('post_employer_jobs')}
@@ -292,6 +296,8 @@ function SeekerOverview({ data, savedCount, onProfile, onSaved, onBrowse, onChat
 export default function Dashboard({ user, section, onNavigate, categories, revision, savedCount, onBrowse, onSaved, onProfile, onCompany, onPost, onChat,
   onCatalogChanged, siteSettings, onSiteCopySaved }) {
   const [data, setData] = useState(null);
+  const [requested, detail] = section.split('/');
+  const supportArticles = data?.role === 'support' && requested === articleDashboardSection && data.permissions.includes('manage_articles');
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
 
@@ -315,13 +321,13 @@ export default function Dashboard({ user, section, onNavigate, categories, revis
       </div>
       {error && <div className="dashboard-panel"><p role="alert">{error}</p><button className="secondary" onClick={() => setRetry(value => value + 1)}>Coba lagi</button></div>}
       {!data && !error && <p role="status">Memuat dashboard…</p>}
-      {data?.role === 'support' && data.permissions.includes('post_employer_jobs') &&
+      {data?.role === 'support' && !supportArticles && data.permissions.includes('post_employer_jobs') &&
         <StaffPosting categories={categories} />}
       {data?.role === 'super_admin' && <SuperAdminSections data={data} categories={categories} onChat={onChat}
         section={section} onNavigate={onNavigate}
         onUpdated={() => setRetry(value => value + 1)} onCatalogChanged={onCatalogChanged} siteSettings={siteSettings}
         onSiteCopySaved={onSiteCopySaved} />}
-      {data?.role === 'support' && <SupportOverview data={data} categories={categories} />}
+      {data?.role === 'support' && (supportArticles ? <ArticleAdmin id={detail} /> : <SupportOverview data={data} categories={categories} />)}
       {data?.role === 'employer' && <EmployerOverview data={data} revision={revision} section={section} onNavigate={onNavigate}
         onCompany={onCompany} onPost={onPost} onChat={onChat} />}
       {data?.role === 'job_seeker' && <SeekerOverview data={data} savedCount={savedCount} onProfile={onProfile} onSaved={onSaved} onBrowse={onBrowse} onChat={onChat} />}

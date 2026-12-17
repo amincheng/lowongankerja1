@@ -1,12 +1,17 @@
 import React, { useId, useState } from 'react';
 import { requestJson } from '../../shared/http.js';
 import { useLocationList } from '../../shared/LocationRegion.jsx';
+import StatusUpdate from '../../shared/StatusUpdate.jsx';
 import JobContentEditor, { jobEditorValues } from '../jobs/JobContentEditor.jsx';
 import { promotionHeadlineLimit, promotionSummaryLength, promotionWordCount, promotionWordLimit } from '../../../server/promotion-word-limit.js';
 import { availabilityOptions, directoryPath, educationOptions, experienceOptions, genderOptions,
   jsonOptions, optionLabel, promotionPaymentDuration, promotionStatuses, rupiah, TaxonomyFields, wibDate } from './PromotionFields.jsx';
 
 const base = '/api/auth/admin/promotions';
+
+const statusLabel = ad => promotionStatuses[ad.status] ?? 'Tidak tayang';
+const visibilityOptions = ad => ad.moderatedAt ?
+  [['restore', 'Pulihkan status sebelumnya']] : [['hide', 'Disembunyikan']];
 
 function ReviewContent({ code, revision, ...actions }) {
   const result = useLocationList(base + '/' + code + '/review?revision=' + revision, 'ad');
@@ -17,12 +22,13 @@ function ReviewContent({ code, revision, ...actions }) {
   return <ReviewEditor key={ad.version} ad={ad} code={code} categories={taxonomy.items} {...actions} />;
 }
 
-function ReviewEditor({ ad, code, categories, busy, onReview, onCancel, onReload }) {
+function ReviewEditor({ ad, code, categories, busy, listing, onModerate, onReview, onCancel, onReload }) {
   const wordsId = useId();
   const [category, setCategory] = useState(ad.category ?? '');
   const [subcategoryId, setSubcategoryId] = useState(ad.subcategoryId ?? '');
   const [summary, setSummary] = useState(ad.summary);
   const [dirty, setDirty] = useState(false);
+  const [statusChoice, setStatusChoice] = useState('save');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const wordCount = promotionWordCount(summary);
@@ -48,7 +54,12 @@ function ReviewEditor({ ad, code, categories, busy, onReview, onCancel, onReload
   function submit(event) {
     event.preventDefault();
     const form = event.currentTarget;
-    const action = event.nativeEvent.submitter?.value ?? 'save';
+    const action = statusChoice;
+    if (action === 'hide' || action === 'restore') {
+      discard(() => onModerate(listing, action));
+      return;
+    }
+    if ((action === 'save' && !dirty) || (action !== 'save' && !ad.approvable)) return;
     if (action === 'reject' || action === 'request_changes') {
       if (!message.trim()) {
         setError('Isi pesan atau alasan untuk pemasang iklan.');
@@ -60,6 +71,7 @@ function ReviewEditor({ ad, code, categories, busy, onReview, onCancel, onReload
       onReview(code, ad.version, action, undefined, message);
       return;
     }
+    if (!form.reportValidity()) return;
     const { content, error: contentError } = jobEditorValues(form);
     const { displayName, headline } = Object.fromEntries(new FormData(form));
     if (contentError || tooManyWords || !category || !subcategoryId) {
@@ -85,7 +97,7 @@ function ReviewEditor({ ad, code, categories, busy, onReview, onCancel, onReload
       'Pencari kerja masih perlu mengirimkan perubahan untuk moderasi.'}</p>}
     {ad.reviewMessage && <p>Pesan admin sebelumnya · {ad.reviewMessage}</p>}
     <form className="application" onSubmit={submit} onInput={event => {
-      if (event.target.name !== 'message') setDirty(true);
+      if (!['message', 'reviewStatus'].includes(event.target.name)) setDirty(true);
     }}>
       <fieldset className="profile-fields" disabled={busy}>
         <label>Nama tampil <input name="displayName" defaultValue={ad.displayName} maxLength={100} required /></label>
@@ -101,13 +113,24 @@ function ReviewEditor({ ad, code, categories, busy, onReview, onCancel, onReload
           <textarea name="message" rows={4} maxLength={1000} value={message}
             onChange={event => setMessage(event.target.value)} aria-describedby={wordsId + '-message'} />
         </label>
-        <small id={wordsId + '-message'}>Alasan wajib diisi untuk meminta perbaikan atau menolak iklan.</small>
+        <small id={wordsId + '-message'}>Alasan wajib diisi untuk status Perlu perbaikan atau Ditolak.</small>
+        <label>Status
+          <select name="reviewStatus" value={statusChoice} onChange={event => setStatusChoice(event.target.value)}>
+            <option value="save">{statusLabel(listing)} · Pertahankan status</option>
+            {ad.approvable && <>
+              <option value="approve">Tayang</option>
+              <option value="request_changes">Perlu perbaikan</option>
+              <option value="reject">Ditolak</option>
+            </>}
+            {visibilityOptions(listing).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
         {error && <p className="error" role="alert">{error}</p>}
         <div className="account-actions">
-          <button className="secondary" type="submit" value="save" disabled={tooManyWords || !dirty}>Simpan koreksi</button>
-          <button className="primary" type="submit" value="approve" disabled={!ad.approvable || tooManyWords}>Setujui dan tayangkan</button>
-          <button className="secondary" type="submit" value="request_changes" formNoValidate disabled={!ad.approvable}>Minta perbaikan</button>
-          <button className="secondary" type="submit" value="reject" formNoValidate disabled={!ad.approvable}>Tolak iklan</button>
+          <button className="primary" type="submit" formNoValidate
+            disabled={(statusChoice === 'save' && !dirty) || (['save', 'approve'].includes(statusChoice) && tooManyWords)}>
+            Simpan
+          </button>
           <button className="secondary" type="button" onClick={() => discard(onReload)}>Muat ulang data iklan</button>
           <button className="secondary" type="button" onClick={() => discard(onCancel)}>Kembali ke daftar</button>
         </div>
@@ -132,11 +155,14 @@ export default function PromotionAdmin() {
     ...(page.length && { before: page.at(-1) }) });
   const result = useLocationList(base + '?' + params, null);
 
-  async function moderate(ad) {
+  async function moderate(ad, action) {
     setPending(true);
     setError('');
+    setMessage('');
     try {
-      await requestJson(base + '/' + ad.code, jsonOptions('PUT', { hidden: !ad.moderatedAt }));
+      await requestJson(base + '/' + ad.code, jsonOptions('PUT', { hidden: action === 'hide' }));
+      setContentReview(null);
+      setMessage('Status iklan diperbarui.');
       setRevision(value => value + 1);
     } catch (err) {
       setError(err.message);
@@ -208,10 +234,7 @@ export default function PromotionAdmin() {
     {result?.items?.items.length > 0 && <div className="promotion-admin-list">{result.items.items.map(ad =>
       <article key={ad.id}>
         <div><strong>{ad.active ? <a href={directoryPath + '/' + ad.code}>{ad.headline}</a> : ad.headline}</strong>
-          <p>{ad.email} · {ad.moderatedAt ? 'Disembunyikan pengelola' : ad.active ? 'Tayang' :
-            ad.requestedAt && !ad.paidAt ? 'Menunggu konfirmasi pembayaran' :
-            ad.reviewRequired ? (ad.reviewReady ? 'Menunggu persetujuan' :
-              promotionStatuses[ad.reviewDecision === 'approved' ? 'draft' : ad.reviewDecision ?? 'draft']) : 'Tidak tayang'}</p>
+          <p>{ad.email} · {statusLabel(ad)}</p>
           <p>Kode iklan <code>{ad.code}</code></p>
           <p>Input {wibDate(ad.createdAt)}</p>
           <p>Mulai tayang {ad.startsAt ? wibDate(ad.startsAt) : '—'}</p>
@@ -219,7 +242,7 @@ export default function PromotionAdmin() {
           {ad.requestedAt && <p>{rupiah(ad.paymentAmount)} · {promotionPaymentDuration(ad)}
             {ad.paidAt && ' · Dikonfirmasi ' + wibDate(ad.paidAt) + ' · ' + ad.paymentReference}</p>}
           {contentReview === ad.code && <ReviewContent code={ad.code} revision={revision} busy={pending}
-            onReview={saveReview} onCancel={() => setContentReview(null)} onReload={() => setRevision(value => value + 1)} />}
+            listing={ad} onModerate={moderate} onReview={saveReview} onCancel={() => setContentReview(null)} onReload={() => setRevision(value => value + 1)} />}
           {review === ad.code && <form className="application" onSubmit={event => approve(event, ad)}>
             <label>Referensi transaksi<input name="reference" minLength={3} maxLength={120} required disabled={pending} /></label>
             <label><input type="checkbox" required disabled={pending} /> Transfer {rupiah(ad.paymentAmount)} sudah diterima untuk kode iklan ini.</label>
@@ -230,12 +253,12 @@ export default function PromotionAdmin() {
           </form>}
         </div>
         <div className="account-actions">
-          {ad.reviewRequired && <button className="secondary" type="button" disabled={pending}
+          {ad.reviewRequired && contentReview !== ad.code && <button className="secondary" type="button" disabled={pending}
             onClick={() => { setContentReview(ad.code); setError(''); setMessage(''); }}>Edit untuk moderasi</button>}
           {ad.requestedAt && !ad.paidAt && !ad.moderatedAt && <button className="secondary" type="button" disabled={pending}
             onClick={() => setReview(ad.code)}>Periksa pembayaran</button>}
-          <button className="secondary" type="button" disabled={pending}
-            onClick={() => moderate(ad)}>{ad.moderatedAt ? 'Cabut sembunyikan' : 'Sembunyikan'}</button>
+          {!ad.reviewRequired && <StatusUpdate key={ad.status} item={ad.headline} current={statusLabel(ad)}
+            options={visibilityOptions(ad)} busy={pending} onSave={action => moderate(ad, action)} />}
         </div>
       </article>)}</div>}
     {(page.length > 0 || result?.items?.next) && <div className="account-actions">

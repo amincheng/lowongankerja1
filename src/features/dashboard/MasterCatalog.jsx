@@ -1,3 +1,4 @@
+import { dashboardPath } from '../../../server/site-pages.js';
 import React, { useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { requestJson } from '../../shared/http.js';
@@ -126,7 +127,7 @@ export default function MasterCatalog({ kind, categories, categorySlug, onNaviga
           {matching.slice((selectedPage - 1) * size, selectedPage * size).map(item => <li key={item[config.key]}>
             <div>
               {kind === 'categories' ? <>
-                <a className="dashboard-link" href={'/dashboard/categories/' + item.slug} onClick={event => {
+                <a className="dashboard-link" href={dashboardPath('categories/' + item.slug)} onClick={event => {
                   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                   event.preventDefault();
                   onNavigate('categories/' + item.slug);
