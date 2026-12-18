@@ -12,6 +12,7 @@ import { companyLogoUrl } from '../storage/company-logo.js';
 export const jobs = Router();
 
 const publicJobQuery = (includeContent = false) => `SELECT ${includeContent ? `jobs.content_blocks AS "contentBlocks",
+       NULLIF(btrim(staff_job_postings.application_instructions), '') AS "applicationInstructions",
        (SELECT slug FROM categories WHERE name = jobs.category) AS "categorySlug",
        (CASE WHEN subcategories.id IS NULL THEN '[]'::jsonb
          ELSE jsonb_build_array(jsonb_build_object('id', subcategories.id, 'name', subcategories.name, 'slug', subcategories.slug)) END)

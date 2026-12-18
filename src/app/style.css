@@ -351,6 +351,7 @@ dialog h2 { margin: 14px 0 3px; letter-spacing: -.035em; }
 .job-taxonomy { align-items: center; margin-block: 14px 18px; }
 .job-taxonomy > span { font-size: 13px; color: var(--muted); }
 .job-detail-card .description { white-space: pre-wrap; }
+.job-apply-area { margin-bottom: 18px; }
 .job-detail-card .application h2 { margin: 0; font-size: 18px; }
 .job-company-profile { overflow-wrap: anywhere; margin-bottom: 18px; border-top: 1px solid var(--line); padding-top: 14px; }
 .job-company-profile h2 { margin: 0; font-size: 16px; }

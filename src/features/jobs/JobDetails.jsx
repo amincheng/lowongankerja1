@@ -193,6 +193,51 @@ function JobDetails({ job, user, checkingSession, onSignIn, onChat }) {
           </ul>
         </section>
       )}
+      <section className="job-apply-area" aria-labelledby="job-apply-heading">
+        <div className="job-company-profile">
+          <h2 id="job-apply-heading">Cara Melamar</h2>
+          {job.applicationInstructions && <JobContent text={job.applicationInstructions} />}
+        </div>
+        {!user && !checkingSession && <button className="primary" onClick={onSignIn}>Masuk atau daftar untuk melamar</button>}
+        {user && !seeker && <p>Masuk sebagai pencari kerja untuk melamar.</p>}
+        {seeker && <>
+          <div className="account-actions">
+            {options.system && !applying && !success &&
+              <button className="primary" onClick={() => setApplying(true)}>Lamar lewat Lowongan1 <ArrowUpRight size={17} /></button>}
+            {options.chat && <button className="secondary" disabled={contactPending} onClick={() => openContact(true)}>Chat pemberi kerja</button>}
+            {(options.whatsapp || options.email) && !contact &&
+              <button className="secondary" disabled={contactPending} onClick={() => openContact(false)}>
+                Lihat kontak lamaran
+              </button>}
+            {contact?.whatsapp && <a className="secondary" href={'https://wa.me/' + contact.whatsapp} target="_blank" rel="nofollow noreferrer">WhatsApp</a>}
+            {contact?.email && <a className="secondary" href={'mailto:' + encodeURIComponent(contact.email).replace('%40', '@')} rel="nofollow">Kirim email lamaran</a>}
+          </div>
+          {success ? <p className="success" role="status"><Check size={18} />{success}</p> : applying && (
+            <form className="application" onSubmit={submit}>
+              <h2>{job.demo ? 'Kirim Lamaran Demo' : 'Kirim Lamaran'}</h2>
+              {job.demo && <p>Gunakan data contoh. Lamaran disimpan di database situs dan tidak dikirim ke perusahaan.</p>}
+              {!job.demo && <p>Jenis kelamin, umur, pendidikan, pengalaman, dan skill dari profil akan disertakan untuk penyaringan.</p>}
+              <label>Nama lengkap<input name="name" maxLength={120} required /></label>
+              <label>Email akun<input value={user.email} type="email" readOnly /></label>
+              {cv?.items?.enabled && cv.items.document && <label className="recruitment-checkbox">
+                <input type="checkbox" name="attachCv" /> Lampirkan {cv.items.document.filename}
+              </label>}
+              {job.workLocations?.length > 0 && <label>Lokasi penempatan yang diminati
+                <select name="workLocationId">
+                  <option value="">Semua lokasi</option>
+                  {job.workLocations.map(place => <option key={place.id} value={place.id}>
+                    {[place.district, place.city, place.province].filter(Boolean).join(', ')}
+                  </option>)}
+                </select>
+              </label>}
+              <label>Tautan portofolio (opsional)<input name="portfolio" type="url" maxLength={500} placeholder="https://…" /></label>
+              <label>Pesan lamaran<textarea name="message" rows={3} maxLength={3000} required /></label>
+              <button className="primary" disabled={sending}>{sending ? 'Mengirim…' : 'Kirim lamaran'}<ArrowRight size={17} /></button>
+            </form>
+          )}
+        </>}
+        {error && <p className="error" role="alert">{error}</p>}
+      </section>
       {job.company_profile && (
         <section className="job-company-profile">
           <h2>Tentang {job.company_profile.name}</h2>
@@ -204,49 +249,6 @@ function JobDetails({ job, user, checkingSession, onSignIn, onChat }) {
           {job.company_profile.website && <a className="dashboard-link" href={job.company_profile.website} target="_blank" rel="nofollow noreferrer">Situs perusahaan</a>}
         </section>
       )}
-      {!user && !checkingSession && <button className="primary" onClick={onSignIn}>Masuk atau daftar untuk melamar</button>}
-      {user && !seeker && <p>Masuk sebagai pencari kerja untuk melamar.</p>}
-      {seeker && <>
-        <div className="account-actions">
-          {options.system && !applying && !success &&
-            <button className="primary" onClick={() => setApplying(true)}>Lamar lewat Lowongan1 <ArrowUpRight size={17} /></button>}
-          {options.chat && <button className="secondary" disabled={contactPending} onClick={() => openContact(true)}>Chat pemberi kerja</button>}
-          {(job.hasApplicationInstructions || options.whatsapp || options.email) && !contact &&
-            <button className="secondary" disabled={contactPending} onClick={() => openContact(false)}>
-              {job.hasApplicationInstructions ? 'Lihat cara melamar' : 'Lihat kontak lamaran'}
-            </button>}
-          {contact?.whatsapp && <a className="secondary" href={'https://wa.me/' + contact.whatsapp} target="_blank" rel="nofollow noreferrer">WhatsApp</a>}
-          {contact?.email && <a className="secondary" href={'mailto:' + encodeURIComponent(contact.email).replace('%40', '@')} rel="nofollow">Kirim email lamaran</a>}
-        </div>
-        {contact?.instructions && <section className="job-company-profile">
-          <h2>Cara Melamar</h2>
-          <p className="description">{contact.instructions}</p>
-        </section>}
-        {success ? <p className="success" role="status"><Check size={18} />{success}</p> : applying && (
-          <form className="application" onSubmit={submit}>
-            <h2>{job.demo ? 'Kirim Lamaran Demo' : 'Kirim Lamaran'}</h2>
-            {job.demo && <p>Gunakan data contoh. Lamaran disimpan di database situs dan tidak dikirim ke perusahaan.</p>}
-            {!job.demo && <p>Jenis kelamin, umur, pendidikan, pengalaman, dan skill dari profil akan disertakan untuk penyaringan.</p>}
-            <label>Nama lengkap<input name="name" maxLength={120} required /></label>
-            <label>Email akun<input value={user.email} type="email" readOnly /></label>
-            {cv?.items?.enabled && cv.items.document && <label className="recruitment-checkbox">
-              <input type="checkbox" name="attachCv" /> Lampirkan {cv.items.document.filename}
-            </label>}
-            {job.workLocations?.length > 0 && <label>Lokasi penempatan yang diminati
-              <select name="workLocationId">
-                <option value="">Semua lokasi</option>
-                {job.workLocations.map(place => <option key={place.id} value={place.id}>
-                  {[place.district, place.city, place.province].filter(Boolean).join(', ')}
-                </option>)}
-              </select>
-            </label>}
-            <label>Tautan portofolio (opsional)<input name="portfolio" type="url" maxLength={500} placeholder="https://…" /></label>
-            <label>Pesan lamaran<textarea name="message" rows={3} maxLength={3000} required /></label>
-            <button className="primary" disabled={sending}>{sending ? 'Mengirim…' : 'Kirim lamaran'}<ArrowRight size={17} /></button>
-          </form>
-        )}
-      </>}
-      {error && <p className="error" role="alert">{error}</p>}
     </article>
   );
 }
