@@ -47,7 +47,7 @@ export function ApplicationHistory() {
   const [cursor, setCursor] = useState(null);
   const [data, error] = usePage('/api/auth/recruitment/my-applications' + (cursor ? '?before=' + cursor : ''));
   return <section className="dashboard-panel">
-    <h2>Lamaran saya</h2>
+    <h2>Lamaran Saya</h2>
     {data?.entries.length ? <ul className="company-list">
       {data.entries.map(item => <li key={item.id}>
         <div><strong>{item.title}</strong><p>{item.company}</p></div>
@@ -104,7 +104,7 @@ export function HiringInbox() {
   }
 
   return <section className="dashboard-panel">
-    <h2>Kelola lamaran kerja</h2>
+    <h2>Kelola Lamaran Kerja</h2>
     <form className="application" onSubmit={event => {
       event.preventDefault();
       setJobQuery(jobSearch);
@@ -249,7 +249,7 @@ export function CandidateDirectory({ companies, onChat }) {
   }
 
   return <section className="dashboard-panel">
-    <h2>Cari kandidat</h2>
+    <h2>Cari Kandidat</h2>
     <form className="application" onSubmit={event => {
       event.preventDefault();
       const values = Object.fromEntries(new FormData(event.currentTarget));

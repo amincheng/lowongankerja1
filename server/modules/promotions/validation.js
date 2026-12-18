@@ -75,7 +75,7 @@ export function adInput(input) {
   const phone = whatsapp ? normalizePromotionWhatsApp(whatsapp) : null;
   const region = parseDomicile(domicile);
   const email = typeof contactEmail === 'string' ? contactEmail.trim() : contactEmail;
-  const content = readJobContent(summaryBlocks, plainSummary, promotionSummaryLength, false);
+  const content = readJobContent(summaryBlocks, plainSummary, promotionSummaryLength, false, { allowLinks: false });
   if (!text(headline, promotionHeadlineLimit)) {
     return { error: 'Judul iklan Cari Kerja maksimal 80 karakter.' };
   }

@@ -50,10 +50,10 @@ export default function SearchSynonyms() {
   }
 
   return <section className="dashboard-panel">
-    <h2>Sinonim pencarian lowongan</h2>
+    <h2>Sinonim Pencarian Lowongan</h2>
     <form className="application" onSubmit={save}>
       <fieldset className="profile-fields" disabled={busy}>
-        <legend>{draft.id ? 'Edit grup sinonim' : 'Tambah grup sinonim'}</legend>
+        <legend>{draft.id ? 'Edit Grup Sinonim' : 'Tambah Grup Sinonim'}</legend>
         <label>Kata atau frasa
           <textarea rows={4} maxLength={2000} value={draft.terms} aria-describedby="job-synonym-hint" required
             placeholder={'layanan pelanggan\ncustomer service'}

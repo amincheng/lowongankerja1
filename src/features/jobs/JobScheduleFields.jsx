@@ -11,7 +11,7 @@ export const wibDisplay = value => displayFormat.format(new Date(value)) + ' WIB
 
 export default function JobScheduleFields({ startsAt, endsAt, listingDays }) {
   return <fieldset className="profile-fields">
-    <legend>Jadwal tayang</legend>
+    <legend>Jadwal Tayang</legend>
     <div className="form-columns">
       <label>Mulai tayang (WIB)<input type="datetime-local" name="startsAt" defaultValue={startsAt} /></label>
       <label>Akhir tayang (WIB)<input type="datetime-local" name="endsAt" defaultValue={endsAt} /></label>

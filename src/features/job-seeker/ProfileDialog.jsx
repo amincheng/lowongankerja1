@@ -161,13 +161,13 @@ export default function ProfileDialog({ onClose, adminUser, onSaved }) {
         <span className="company-logo"><UserRound size={24} /></span>
         <button className="save-icon" type="button" onClick={() => dialog.current.close()} aria-label="Tutup profil"><X size={20} /></button>
       </div>
-      <h2 id="profile-title">Data diri &amp; skill</h2>
+      <h2 id="profile-title">Data Diri &amp; Skill</h2>
       {adminUser && <p>{adminUser.email}</p>}
       {!profile && (error ? <p role="alert">{error}</p> : <p role="status">Memuat profil…</p>)}
       {profile && (
         <form className="application account-form" onSubmit={save}>
           <fieldset className="profile-fields" disabled={saving}>
-            <legend>Data diri</legend>
+            <legend>Data Diri</legend>
             <label>Nama lengkap<input name="fullName" autoComplete="name" maxLength={120} value={profile.fullName} onChange={changeField} required /></label>
             <div className="form-columns">
               <label>Nomor HP<input name="phone" type="tel" autoComplete="tel" maxLength={40} value={profile.phone} onChange={changeField} /></label>
@@ -220,7 +220,7 @@ export default function ProfileDialog({ onClose, adminUser, onSaved }) {
               Bagikan riwayat kerja, pendidikan, dan total pengalaman kepada perekrut</label>
           </fieldset>
           <fieldset className="profile-fields" disabled={saving}>
-            <legend>Skill dan pengalaman</legend>
+            <legend>Skill dan Pengalaman</legend>
             <label>Cari skill
               <input type="search" value={search} maxLength={120} placeholder="Contoh Excel, accounting, atau React"
                 onChange={event => { setSearch(event.target.value); setSelected(''); setSuggestion(null); }} />

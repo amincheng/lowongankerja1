@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Router, raw } from 'express';
 import { pool } from '../../database/pool.js';
+import { promotionPath } from '../../public-slug.js';
 import { sessionUser } from '../auth/routes.js';
 import { positiveId } from '../access/policy.js';
 import { activeCandidate, promotionVisible, validPromotionCode } from './visibility.js';
@@ -16,14 +17,21 @@ import { deleteObject, getObject, putObject, sendObject, storageEnabled } from '
 import { detectImage, imageTypes, maxResizedBytes, resizedImageType, shrinkImage } from '../storage/image.js';
 
 export const publicPromotions = Router();
+export const signedInPromotion = Router();
 export const ownPromotion = Router();
 const visible = promotionVisible + ' AND ' + activeCandidate;
-const cardFields = `promotion.code, display_name AS "displayName", headline,
+const maskedName = `COALESCE(
+  substring(btrim(promotion.display_name) FROM '^([^[:space:]]+)[[:space:]]+[^[:space:]]') || ' xx',
+  left(btrim(promotion.display_name), greatest(0, least(2, char_length(btrim(promotion.display_name)) - 1))) || 'xx'
+)`;
+const cardFields = (displayName = maskedName) => `promotion.id, promotion.code, ${displayName} AS "displayName", headline,
   CASE WHEN details->'domicile'->>'key' LIKE 'district:%' THEN substring(location FROM ', (.*)$')
     ELSE COALESCE(details->'domicile'->>'publicName', location) END AS location,
   details->'employmentTypes' AS "employmentTypes",
   CASE WHEN photo_version IS NOT NULL THEN '/api/promotions/' || promotion.code || '/photo?v=' || photo_version END AS "photoUrl"`;
-const publicFields = `${cardFields}, promotion.category, subcategories.name AS subcategory, subcategories.id AS "subcategoryId",
+const detailDisplayName = `CASE WHEN $2::boolean OR promotion.user_id = $3::integer
+  THEN promotion.display_name ELSE ${maskedName} END`;
+const publicFields = `${cardFields(detailDisplayName)}, promotion.category, subcategories.name AS subcategory, subcategories.id AS "subcategoryId",
   promotion.summary, promotion.summary_blocks AS "summaryBlocks",
   jsonb_build_object('preferredCities', COALESCE((
       SELECT jsonb_agg(jsonb_build_object('name', place.value->>'name') ORDER BY place.position)
@@ -42,19 +50,39 @@ const publicFields = `${cardFields}, promotion.category, subcategories.name AS s
   END AS "maskedWhatsApp",
   CASE WHEN promotion.contact_email IS NOT NULL THEN
     left(split_part(promotion.contact_email, '@', 1), 1) || '***@***'
-  END AS "maskedEmail"`;
+  END AS "maskedEmail",
+  CASE WHEN promotion.user_id = $3::integer THEN jsonb_build_object(
+    'domicile', promotion.location,
+    'email', promotion.contact_email,
+    'whatsapp', NULLIF(promotion.whatsapp_number, ''),
+    'whatsappVisible', promotion.whatsapp_visible,
+    'createdAt', promotion.created_at,
+    'publishedAt', promotion.listing_starts_at,
+    'sharesCv', promotion.share_cv AND EXISTS (
+      SELECT FROM candidate_cv_files cv WHERE cv.id = promotion.shared_cv_id AND cv.is_current
+    )
+  ) END AS "ownerDetails"`;
 const publicSource = `FROM candidate_promotions AS promotion JOIN users ON users.id = promotion.user_id
   LEFT JOIN subcategories ON subcategories.id = promotion.subcategory_id`;
 const photoEnabled = () => storageEnabled('media') || process.env.NODE_ENV !== 'production';
 const objectKey = (code, version) => 'candidate-promotions/' + code + '/' + version + '.webp';
 
-export async function readPublicPromotion(code) {
-  if (!validPromotionCode(code)) return null;
+function withPublicUrl({ id, ...promotion }) {
+  return { ...promotion, url: promotionPath(promotion.headline, id) };
+}
+
+export async function readPublicPromotion(slug, { revealName = false, ownerId = null } = {}) {
+  if (typeof slug !== 'string' || slug.length > 110) return null;
+  const number = slug.match(/^(?:[a-z0-9]+-)+ck-([0-9]{6,10})$/);
+  const id = number && positiveId(number[1]);
+  if (!id) return null;
   const { rows: [promotion] } = await pool.query(
-    `SELECT ${publicFields} ${publicSource}
-     WHERE promotion.code = $1 AND ${visible}`, [code]
+    `SELECT ${publicFields} ${publicSource} WHERE promotion.id = $1 AND ${visible}`, [id, revealName, ownerId]
   );
-  return promotion;
+  if (!promotion) return null;
+  const { ownerDetails, ...fields } = promotion;
+  const result = withPublicUrl(ownerDetails ? { ...fields, ownerDetails } : fields);
+  return result.url === '/cari-kerja/' + slug ? result : null;
 }
 
 publicPromotions.use((_req, res, next) => {
@@ -90,9 +118,9 @@ publicPromotions.get('/', async (req, res) => {
        FROM region_groups AS groups JOIN region_group_cities AS member ON member.region_group_id = groups.id
        WHERE groups.active AND groups.id = $14::integer
      )
-     SELECT ${cardFields} FROM candidate_promotions AS promotion JOIN users ON users.id = promotion.user_id
+     SELECT ${cardFields()} FROM candidate_promotions AS promotion JOIN users ON users.id = promotion.user_id
      WHERE ${visible}
-     AND strpos(lower(concat_ws(' ', headline, display_name)), lower($1)) > 0
+     AND strpos(lower(concat_ws(' ', headline, ${maskedName})), lower($1)) > 0
      AND ($2 = '' OR promotion.category = $2)
      AND ($3::integer IS NULL OR promotion.subcategory_id = $3)
      AND ($4 = '' OR EXISTS (
@@ -126,7 +154,7 @@ publicPromotions.get('/', async (req, res) => {
     [q.trim(), category, subcategoryId, kind, employment, experience, education, skillIds,
       limit + 1, (Number(page) - 1) * limit, country, province, cityCode, groupId, gender, minAge || null, maxAge || null]
   );
-  res.json({ promotions: rows.slice(0, limit), next: rows.length > limit });
+  res.json({ promotions: rows.slice(0, limit).map(withPublicUrl), next: rows.length > limit });
 });
 
 publicPromotions.get('/:code/photo', async (req, res) => {
@@ -140,10 +168,21 @@ publicPromotions.get('/:code/photo', async (req, res) => {
   await sendPhoto(res, photo);
 });
 
-publicPromotions.get('/:code', async (req, res) => {
-  const promotion = await readPublicPromotion(req.params.code);
+async function sendPromotionDetail(req, res, user = null) {
+  const promotion = await readPublicPromotion(req.params.slug, {
+    revealName: user?.role === 'employer',
+    ownerId: user?.role === 'job_seeker' ? user.id : null
+  });
   if (!promotion) return res.status(404).json({ error: 'Iklan Cari Kerja tidak tersedia.' });
   res.json({ promotion });
+}
+
+publicPromotions.get('/:slug', (req, res) => sendPromotionDetail(req, res));
+signedInPromotion.get('/:slug', async (req, res) => {
+  res.set('Cache-Control', 'private, no-store').vary('Cookie');
+  const user = await sessionUser(req);
+  if (!user) return res.status(401).json({ error: 'Sesi berakhir. Masuk kembali untuk membuka detail iklan.' });
+  return sendPromotionDetail(req, res, user);
 });
 
 ownPromotion.use(async (req, res, next) => {
@@ -184,7 +223,7 @@ ownPromotion.get('/', async (req, res) => {
 ownPromotion.get('/ads', async (req, res) => {
   const before = req.query.before === undefined ? null : positiveId(req.query.before);
   if (req.query.before !== undefined && !before) return res.status(400).json({ error: 'Halaman iklan tidak valid.' });
-  const { rows } = await pool.query(`SELECT id, ${privateFields} FROM candidate_promotions
+  const { rows } = await pool.query(`SELECT ${privateFields} FROM candidate_promotions
     WHERE user_id = $1 AND ($2::integer IS NULL OR id < $2)
       AND (headline <> '' OR display_name <> '' OR summary <> '' OR location <> '' OR category IS NOT NULL
         OR details <> '{}'::jsonb OR photo_version IS NOT NULL OR NULLIF(whatsapp_number, '') IS NOT NULL OR contact_email IS NOT NULL

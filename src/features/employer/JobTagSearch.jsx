@@ -20,7 +20,7 @@ export default function JobTagSearch({ location, onChange }) {
   }
 
   return <fieldset className="job-location-options tag-picker">
-    <legend>Tag lokasi kerja (opsional)</legend>
+    <legend>Tag Lokasi Kerja (Opsional)</legend>
     <label className="job-tag-search">Cari tag lokasi
       <input type="search" value={query} maxLength={120} placeholder="Ketik nama gedung atau kawasan"
         onChange={event => { setQuery(event.target.value); setPages(['']); }}

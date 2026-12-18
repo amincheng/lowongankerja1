@@ -4,7 +4,6 @@ import { isDistrictCode, regionCodes, tagCoversRegion } from '../locations/tags.
 import { recruitmentOptions } from '../recruitment/rules.js';
 import { readJobContent, serializeJobContent } from '../jobs/content.js';
 import { normalizeArrangement } from '../jobs/arrangement.js';
-import { readSchedule } from '../jobs/schedule.js';
 import { hasEmploymentType, validEmploymentTypeName } from '../jobs/employment-types.js';
 import { findUsage, readAvailableCredit, readChoice, recordUsage, validRequestKey, withCompanyCredits } from '../job-packages/credits.js';
 
@@ -154,7 +153,7 @@ export async function publishJob(req, res) {
     descriptionBlocks, requirementsBlocks, openingBlocks,
     packageChoice = 'default', requestKey = null } = req.body ?? {};
   const arrangement = normalizeArrangement(req.body?.arrangement);
-  if (!validJobTitle(title)) return res.status(400).json({ error: jobTitleError });
+  if (!validJobTitle(title)) return res.status(400).json({ error: 'Isi nama posisi dengan maksimal ' + jobTitleLimit + ' karakter.' });
   const choice = readChoice(packageChoice);
   const description = readJobContent(descriptionBlocks, req.body?.description, 3000, false);
   const requirements = readJobContent(requirementsBlocks, undefined, 2000);
@@ -178,8 +177,7 @@ export async function publishJob(req, res) {
   if (!prepared) return res.status(400).json({ error: 'Isi provinsi dan kabupaten/kota untuk setiap lokasi yang berbeda.' });
   const settings = recruitmentOptions(req.body.recruitment);
   if (!settings) return res.status(400).json({ error: 'Periksa pilihan melamar, kontak, dan persyaratan lowongan.' });
-  const schedule = readSchedule(req.body);
-  if (!schedule) return res.status(400).json({ error: 'Periksa waktu mulai dan waktu akhir tayang WIB.' });
+  const schedule = { start: null, end: null };
 
   const userId = res.locals.employerId;
   const result = await withCompanyCredits(companyId, userId, async client => {
@@ -187,14 +185,6 @@ export async function publishJob(req, res) {
     if (prior) return prior.operation === 'publish' ? { prior } : { unavailable: true };
     const credit = await readAvailableCredit(client, companyId, choice);
     if (!credit) return { unavailable: true };
-    if (schedule.end && credit.listingDays !== null) {
-      const { rows: [{ valid }] } = await client.query(
-        `SELECT $2::timestamptz <= COALESCE($1::timestamptz, now()) + make_interval(days => $3)
-          AND ($4::integer IS NULL OR $2::timestamptz >= COALESCE($1::timestamptz, now()) + make_interval(days => $4)) AS valid`,
-        [schedule.start, schedule.end, credit.listingDays, credit.premiumDays]
-      );
-      if (!valid) return { invalidSchedule: true };
-    }
     const posting = await insertJob(client, { companyId, title, prepared, employmentType, arrangement,
       salary, description, requirements, opening, userId, subcategoryId, settings, schedule,
       listingDays: credit.listingDays, premiumDays: credit.premiumDays, inheritCompanyTags: true });
@@ -205,7 +195,6 @@ export async function publishJob(req, res) {
     return res.status(403).json({ error: 'Izin menerbitkan lowongan untuk perusahaan ini belum aktif.' });
   }
   if (result.unavailable) return res.status(409).json({ error: 'Kuota paket tidak tersedia. Periksa paket perusahaan.' });
-  if (result.invalidSchedule) return res.status(400).json({ error: 'Akhir tayang harus sesuai durasi listing dan Premium pada paket yang dipilih.' });
   if (result.prior) return res.json({ job: result.prior });
   const posting = result.posting;
   const error = postingError(posting);

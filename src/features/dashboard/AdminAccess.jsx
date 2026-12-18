@@ -81,7 +81,7 @@ function SupportAccess({ onUpdated }) {
   return <section className="dashboard-panel">
     <h2>Izin User Support</h2>
     {users && <details className="support-create">
-      <summary>Tambah akun User Support</summary>
+      <summary>Tambah Akun User Support</summary>
       <form className="application account-form" onSubmit={createAccount}>
         <label>Email User Support<input name="email" type="email" autoComplete="off" maxLength={254} required /></label>
         <label>Kata sandi awal<input name="password" type="password" autoComplete="new-password" minLength={6} maxLength={256} required /></label>
@@ -136,7 +136,7 @@ function MembershipAccess() {
   }
 
   return <section className="dashboard-panel">
-    <h2>Keanggotaan perusahaan</h2>
+    <h2>Keanggotaan Perusahaan</h2>
     <form className="application membership-filters" onSubmit={event => {
       event.preventDefault();
       setFilters(previous => ({ ...previous, q: search, offset: 0 }));

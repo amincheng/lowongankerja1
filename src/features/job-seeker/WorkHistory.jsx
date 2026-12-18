@@ -55,7 +55,7 @@ export default function WorkHistory({ path }) {
   }
 
   return <section className="work-history">
-    <h3>Riwayat kerja</h3>
+    <h3>Riwayat Kerja</h3>
     {data?.months != null && <p>Pengalaman dari riwayat kerja: {data.months} bulan. Periode yang bertumpang tindih dihitung sekali.</p>}
     {data?.entries.length ? <ul className="company-list">{data.entries.map(entry => <li key={entry.id}>
       <div><strong>{entry.title} · {entry.company}</strong><p><WorkPeriod entry={entry} /></p>

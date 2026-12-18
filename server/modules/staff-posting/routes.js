@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { pool } from '../../database/pool.js';
 import { positiveId } from '../access/policy.js';
 import { hashPassword } from '../auth/routes.js';
-import { validEmployerType } from '../companies/profile.js';
+import { companyContactValues, validEmployerType } from '../companies/profile.js';
 import { insertJob, jobTitleError, postingError, prepareLocations, validJobTitle, validText } from '../employers/posting.js';
 import { publicListing, validRequestKey } from '../job-packages/credits.js';
 import { requireWebsitePermission } from '../jobs/publication.js';
@@ -21,20 +21,20 @@ import { normalizeEmail, sendPostingEmail } from './mail.js';
 export const staffPosting = Router();
 staffPosting.use(requireWebsitePermission('post_employer_jobs'));
 
-const postings = `SELECT jobs.id, jobs.title, jobs.company, users.email, users.id AS "employerId", users.active,
+const postings = `SELECT jobs.id, jobs.title, jobs.company, users.email, users.id AS "employerId",
        jobs.company_id AS "companyId", ${companyLogoUrl} AS "logoUrl",
        (${publicListing}) AS "isPublic", jobs.listing_starts_at AS "listingStartsAt",
        (jobs.publication_status = 'active' AND jobs.listing_starts_at > now()) AS scheduled,
        staff_job_postings.notified_at AS "notifiedAt", staff_job_postings.test_sent_at AS "testSentAt",
-       employer_setups.user_id IS NOT NULL AS "needsSetup", employer_setups.expires_at > now() AS "setupReady"
+       employer_setups.user_id IS NOT NULL AS "needsSetup"
   FROM staff_job_postings JOIN jobs ON jobs.id = staff_job_postings.job_id
   JOIN companies ON companies.id = jobs.company_id
   JOIN users ON users.id = staff_job_postings.employer_id
   LEFT JOIN employer_setups ON employer_setups.user_id = users.id`;
 const visiblePostings = '($1::integer IS NULL OR staff_job_postings.posted_by = $1)';
 const actorFilter = user => user.role === 'super_admin' ? null : user.id;
-const displayPosting = ({ id, title, company, email, notifiedAt, needsSetup, setupReady, isPublic, listingStartsAt, scheduled, logoUrl }) => ({
-  id, title, company, email, notifiedAt, needsSetup, setupReady: Boolean(setupReady), isPublic, listingStartsAt, scheduled, logoUrl, url: jobCodePath(id)
+const displayPosting = ({ id, title, company, email, notifiedAt, testSentAt, needsSetup, isPublic, listingStartsAt, scheduled, logoUrl }) => ({
+  id, title, company, email, notifiedAt, testSentAt, needsSetup, isPublic, listingStartsAt, scheduled, logoUrl, url: jobCodePath(id)
 });
 
 class PostingError extends Error {
@@ -73,7 +73,7 @@ async function employerForPosting(client, email) {
   return employer.id;
 }
 
-async function companyForPosting(client, employerId, { name, profile, employerType, industry }) {
+async function companyForPosting(client, employerId, { name, profile, employerType, industry, website, whatsapp }) {
   const { rows: [match] } = await client.query(
     `SELECT companies.id, (membership.status = 'active' AND
        (membership.role = 'owner' OR 'publish_jobs' = ANY(membership.permissions))) AS allowed
@@ -84,14 +84,19 @@ async function companyForPosting(client, employerId, { name, profile, employerTy
   );
   if (match) {
     if (!match.allowed) throw new PostingError(403, 'Akun pemberi kerja ini tidak memiliki izin aktif untuk menerbitkan lowongan di perusahaan tersebut.');
-    if (industry) await client.query(
-      "UPDATE companies SET industry = $2 WHERE id = $1 AND btrim(industry) = ''", [match.id, industry]
+    if (industry || website || whatsapp) await client.query(
+      `UPDATE companies SET industry = CASE WHEN btrim(industry) = '' THEN $2 ELSE industry END,
+         website = CASE WHEN btrim(website) = '' THEN $3 ELSE website END,
+         whatsapp = CASE WHEN whatsapp = '' THEN $4 ELSE whatsapp END
+       WHERE id = $1 AND (($2 <> '' AND btrim(industry) = '') OR ($3 <> '' AND btrim(website) = '') OR ($4 <> '' AND whatsapp = ''))`,
+      [match.id, industry, website, whatsapp]
     );
     return match.id;
   }
   const { rows: [company] } = await client.query(
-    'INSERT INTO companies (created_by, name, description, employer_type, industry) VALUES ($1, $2, $3, $4, $5) RETURNING id',
-    [employerId, name, profile, employerType, industry]
+    `INSERT INTO companies (created_by, name, description, employer_type, industry, website, whatsapp)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+    [employerId, name, profile, employerType, industry, website, whatsapp]
   );
   await client.query(
     "INSERT INTO company_memberships (company_id, user_id, role) VALUES ($1, $2, 'owner')", [company.id, employerId]
@@ -105,6 +110,8 @@ staffPosting.post('/', async (req, res) => {
     salary = '' } = req.body ?? {};
   const arrangement = normalizeArrangement(req.body?.arrangement ?? 'Di kantor');
   if (!validJobTitle(title)) return res.status(400).json({ error: jobTitleError });
+  const contact = companyContactValues(req.body?.companyWebsite, req.body?.companyWhatsapp);
+  if (contact.error) return res.status(400).json({ error: contact.error });
   const recipient = normalizeEmail(email);
   const description = readJobContent(descriptionBlocks, req.body?.description, 3000, false);
   const requirements = readJobContent(requirementsBlocks, requirementsText, 2000);
@@ -146,7 +153,8 @@ staffPosting.post('/', async (req, res) => {
       }
       const userId = await employerForPosting(client, recipient);
       const companyId = await companyForPosting(client, userId, {
-        name: company.trim(), profile: companyProfile.text, employerType, industry: industry.trim()
+        name: company.trim(), profile: companyProfile.text, employerType, industry: industry.trim(),
+        website: contact.website, whatsapp: contact.whatsapp
       });
       const posting = await insertJob(client, {
         companyId, title, prepared, employmentType, arrangement, salary, description, requirements, opening, companyProfile,
@@ -203,6 +211,7 @@ staffPosting.post('/:id/email', async (req, res) => {
 
   const actor = res.locals.websiteUser;
   const client = await pool.connect();
+  let transaction = false;
   try {
     const original = await readPosting(client, actor, id);
     if (!original) return res.status(404).json({ error: 'Iklan tidak ditemukan.' });
@@ -215,34 +224,31 @@ staffPosting.post('/:id/email', async (req, res) => {
     if (!job) return res.status(404).json({ error: 'Iklan tidak ditemukan.' });
     if (!job.isPublic) return res.status(409).json({ error: 'Aktifkan iklan sebelum mengirim tautannya.' });
     const test = to !== job.email;
-    if (test && job.testSentAt && Date.now() - new Date(job.testSentAt).valueOf() < 30000) {
-      return res.status(429).json({ error: 'Tunggu 30 detik sebelum mengirim tes berikutnya.' });
-    }
-    if (!test && job.notifiedAt && (!job.needsSetup || job.setupReady)) {
-      return res.json({ job: displayPosting(job), message: 'Email sudah dikirim ke perusahaan.' });
+    const lastSent = test ? job.testSentAt : job.notifiedAt;
+    if (lastSent && Date.now() - new Date(lastSent).valueOf() < 30000) {
+      return res.set('Retry-After', '30').status(429).json({ error: 'Tunggu 30 detik sebelum mengirim ulang email.' });
     }
 
-    let password = test && job.needsSetup && !job.setupReady ? 'CONTOH-SANDI-SEMENTARA' : null;
-    let issuedHash;
-    if (!test && job.needsSetup && !job.setupReady) {
-      if (!job.active) return res.status(409).json({ error: 'Akun ini dinonaktifkan. Aktifkan akun sebelum mengirim detail login.' });
-      const candidate = randomBytes(18).toString('base64url');
-      const hash = await hashPassword(candidate);
-      const { rowCount } = await client.query(
-        `UPDATE employer_setups SET temporary_hash = $2, expires_at = now() + interval '24 hours'
-         WHERE user_id = $1 AND (expires_at IS NULL OR expires_at <= now())`, [job.employerId, hash]
+    await client.query('BEGIN');
+    transaction = true;
+    let password = test ? 'CONTOH-KATA-SANDI' : null;
+    if (!test && job.needsSetup) {
+      const { rowCount: active } = await client.query(
+        `SELECT id FROM users WHERE id = $1 AND email = $2 AND role = 'employer'
+         AND active AND NOT activation_pending AND archived_at IS NULL FOR UPDATE`, [job.employerId, to]
       );
-      if (rowCount) {
-        issuedHash = hash;
-        password = candidate;
+      if (!active) return res.status(409).json({ error: 'Periksa email dan status akun sebelum mengirim detail login.' });
+      const { rowCount: needsPassword } = await client.query(
+        'DELETE FROM employer_setups WHERE user_id = $1', [job.employerId]
+      );
+      if (needsPassword) {
+        password = randomBytes(18).toString('base64url');
+        await client.query('UPDATE users SET password_hash = $2 WHERE id = $1', [job.employerId, await hashPassword(password)]);
       }
     }
     try {
       await sendPostingEmail(config, { job, to, test, password });
     } catch (error) {
-      if (issuedHash) await client.query(
-        'UPDATE employer_setups SET expires_at = NULL WHERE user_id = $1 AND temporary_hash = $2', [job.employerId, issuedHash]
-      );
       console.error('Pengiriman email lowongan gagal.', error.code ?? error.name);
       return res.status(502).json({ error: 'Email belum berhasil dikirim. Iklan tetap tersimpan dan bisa dicoba lagi.' });
     }
@@ -251,9 +257,15 @@ staffPosting.post('/:id/email', async (req, res) => {
         'UPDATE staff_job_postings SET notified_at = now() WHERE job_id = $1', [id]
     );
     const updated = await readPosting(client, actor, id);
+    await client.query('COMMIT');
+    transaction = false;
     res.json({ job: displayPosting(updated), message: test ? 'Email tes sudah dikirim.' : 'Email sudah dikirim ke perusahaan.' });
   } finally {
-    // A dedicated connection owns the advisory lock for the whole SMTP attempt.
-    client.release(true);
+    try {
+      if (transaction) await client.query('ROLLBACK');
+    } finally {
+      // Closing the connection releases the advisory lock.
+      client.release(true);
+    }
   }
 });

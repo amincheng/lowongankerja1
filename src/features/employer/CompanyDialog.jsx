@@ -9,7 +9,7 @@ import CompanyLogoUpload from './CompanyLogoUpload.jsx';
 import LocationRegion, { emptyRegion, ForeignRegionFields } from '../../shared/LocationRegion.jsx';
 import { domicileCountries } from '../../../server/country-codes.js';
 
-const emptyCompany = { name: '', industry: '', location: '', address: '', email: '', website: '', description: '', openingTemplate: '', employerType: 'company' };
+const emptyCompany = { name: '', industry: '', location: '', address: '', email: '', whatsapp: '', website: '', description: '', openingTemplate: '', employerType: 'company' };
 export default function CompanyDialog({ companyId, onClose, onSaved, admin = false }) {
   const endpoint = admin ? '/api/auth/admin/people/companies' : '/api/auth/employer/companies';
   const dialog = useRef(null);
@@ -96,7 +96,7 @@ export default function CompanyDialog({ companyId, onClose, onSaved, admin = fal
         <span className="company-logo"><Building2 size={24} /></span>
         <button className="save-icon" type="button" onClick={() => dialog.current.close()} aria-label="Tutup profil perusahaan"><X size={20} /></button>
       </div>
-      <h2 id="company-title">{companyId || company?.id ? 'Profil pemberi kerja' : 'Tambah profil pemberi kerja'}</h2>
+      <h2 id="company-title">{companyId || company?.id ? 'Profil Pemberi Kerja' : 'Tambah Profil Pemberi Kerja'}</h2>
       {company ? (
         <>
           <form className="application account-form" onSubmit={save}>
@@ -106,7 +106,7 @@ export default function CompanyDialog({ companyId, onClose, onSaved, admin = fal
             </label>
             <label>Bidang usaha<input name="industry" value={company.industry} onChange={change} maxLength={120} readOnly={readOnly} disabled={pending} /></label>
             <fieldset className="profile-fields" disabled={Boolean(readOnly) || pending}>
-              <legend>Domisili pemberi kerja</legend>
+              <legend>Domisili Pemberi Kerja</legend>
               <LocationRegion region={profileRegion} onChange={changeRegion} countryOptions={domicileCountries}
                 showRegions={domestic} districtRequired />
               {profileRegion.countryCode && !domestic &&
@@ -121,6 +121,11 @@ export default function CompanyDialog({ companyId, onClose, onSaved, admin = fal
               <input name="email" type="email" maxLength={254} value={company.email ?? ''} onChange={change}
                 placeholder="Contoh info@perusahaan.co.id" readOnly={readOnly} disabled={pending} />
             </label>
+            <label>Nomor WhatsApp {company.employerType === 'individual' ? 'pemberi kerja' : 'perusahaan'} (opsional)
+              <input name="whatsapp" type="tel" maxLength={35} value={company.whatsapp ?? ''} onChange={change}
+                placeholder="Contoh 081234567890 atau +6281234567890" readOnly={readOnly} disabled={pending} />
+            </label>
+            <small>Email dan nomor WhatsApp ini akan mengisi kontak lamaran saat opsi terkait diaktifkan pada iklan baru.</small>
             <label>Situs web<input type="url" name="website" value={company.website} onChange={change} placeholder="https://…" maxLength={500} readOnly={readOnly} disabled={pending} /></label>
             <label>Tentang pemberi kerja<textarea name="description" value={company.description} onChange={change} rows={4} maxLength={admin ? 3000 : 2000} readOnly={readOnly} disabled={pending} /></label>
             <label>Template paragraf pembuka lowongan (opsional)
@@ -143,7 +148,7 @@ export default function CompanyDialog({ companyId, onClose, onSaved, admin = fal
           {(readOnly || admin) && company.logoUrl && <img src={company.logoUrl} alt="Logo pemberi kerja" className="company-logo-preview" />}
           {company.id && <CompanyLocations endpoint={endpoint + '/' + company.id + '/locations'} readOnly={readOnly} onUpdated={onSaved} />}
           {admin && members.length > 0 && <section className="company-team">
-            <h3>Tim pemberi kerja</h3>
+            <h3>Tim Pemberi Kerja</h3>
             <ul>{members.map(member => <li key={member.id}>
               <strong>{member.email}</strong><span>{member.role === 'owner' ? 'Kepala tim' : 'Anggota tim'} · {membershipLabels[member.status]}</span>
               {member.role === 'member' && member.status === 'active' && member.active &&

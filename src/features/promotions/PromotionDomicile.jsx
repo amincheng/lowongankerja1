@@ -31,7 +31,7 @@ export default function PromotionDomicile({ region, onChange }) {
   }
 
   return <fieldset className="profile-fields">
-    <legend>Domisili saat ini</legend>
+    <legend>Domisili saat Ini</legend>
     <LocationRegion region={region} onChange={update} countryOptions={domicileCountries}
       showRegions={domestic} districtRequired districtFieldRequired={false} required={false} />
     {domestic && <small>Pilih provinsi, kabupaten/kota, dan kecamatan sebelum menerbitkan iklan.</small>}

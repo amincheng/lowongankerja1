@@ -49,7 +49,7 @@ function TagEditor({ initialTag, types, onClose, onChanged, onTotalChanged }) {
       event.preventDefault();
       save(path, tag.id ? 'PUT' : 'POST', draft, tag.id ? 'Tag disimpan.' : 'Tag dibuat. Cakupan wilayah dapat ditambahkan di bawah.');
     }}>
-      <h3>{tag.id ? 'Edit tag lokasi' : 'Tambah tag lokasi'}</h3>
+      <h3>{tag.id ? 'Edit Tag Lokasi' : 'Tambah Tag Lokasi'}</h3>
       <div className="form-columns">
         <label>Nama tag lokasi<input value={draft.name} maxLength={120} required disabled={pending}
           onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
@@ -67,7 +67,7 @@ function TagEditor({ initialTag, types, onClose, onChanged, onTotalChanged }) {
       </div>
     </form>
     {tag.id && <div className="work-history">
-      <h3>Cakupan wilayah</h3>
+      <h3>Cakupan Wilayah</h3>
       {tag.regions.length ? <ul className="company-list">{tag.regions.map(scope => <li key={scope.id}>
         <span>{coverageLabel(scope)}</span>
         <button className="secondary" type="button" disabled={pending} aria-label={'Hapus cakupan ' + coverageLabel(scope)}
@@ -115,7 +115,7 @@ export default function LocationTagCatalog({ onTotalChanged }) {
   }
 
   return <section className="dashboard-panel">
-    <h2>Tag lokasi</h2>
+    <h2>Tag Lokasi</h2>
     <p>Simpan nama dan jenis tag terlebih dahulu. Setelah itu, tambahkan satu atau beberapa provinsi, kabupaten/kota, atau kecamatan.</p>
     <form className="application location-tag-toolbar" onSubmit={event => {
       event.preventDefault();

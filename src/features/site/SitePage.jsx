@@ -21,7 +21,7 @@ export default function SitePage({ page }) {
     </header>
     <div className="container site-page-layout">
       <nav className="site-page-index" aria-label="Daftar isi">
-        <h2>Di halaman ini</h2>
+        <h2>Di Halaman Ini</h2>
         <ul>{page.sections.map(section => <li key={section.id}><a href={'#' + section.id}>{section.title}</a></li>)}</ul>
       </nav>
       <article className="site-page-article" aria-label={page.title}>

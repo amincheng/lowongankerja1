@@ -39,7 +39,7 @@ export default function CandidatePhotoUpload() {
   }
 
   return <fieldset className="profile-fields application">
-    <legend>Foto wajah</legend>
+    <legend>Foto Wajah</legend>
     <div className="promotion-photo-editor">
       <CandidatePortrait photoUrl={photo?.photoUrl} />
       <div className="application">

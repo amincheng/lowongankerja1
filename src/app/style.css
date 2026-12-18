@@ -156,6 +156,12 @@ dialog.promotion-photo-dialog { width: min(550px, calc(100% - 24px)); padding: 1
 .promotion-photo-dialog h2 { margin: 0; }
 .promotion-photo-dialog img { display: block; margin: auto; max-width: 100%; max-height: 75dvh; object-fit: contain; }
 .promotion-profile .promotion-summary { margin-block: 18px; white-space: pre-wrap; }
+.promotion-chat-inbox {
+  margin-block-start: clamp(24px, 5vw, 36px);
+  padding-block-start: clamp(20px, 4vw, 28px);
+  border-block-start: 1px solid var(--line);
+}
+.promotion-chat-inbox > h2 { margin: 0; }
 dialog { width: min(550px, calc(100% - 30px)); max-height: calc(100% - 30px); padding: 24px; border: 1px solid var(--line); border-radius: 15px; color: var(--ink); }
 dialog.job-posting-dialog { width: min(1040px, calc(100% - 24px)); padding: clamp(12px, 3vw, 32px); }
 html:has(dialog.job-posting-fullscreen[open]) { overflow: hidden; }
@@ -182,6 +188,7 @@ dialog.job-posting-fullscreen > h2 { margin-inline: auto; }
 .job-editor-area :is(p, ul, ol) { margin: 0; }
 .job-content-blocks { margin-block: 10px 20px; line-height: 1.6; white-space: pre-wrap; }
 .job-content-blocks > * { margin: 0 0 .45em; }
+.job-editor-area a, .job-content-blocks a { color: #21634d; text-decoration: underline; text-underline-offset: .16em; }
 .job-company-profile .job-content-blocks { margin-block: 6px 12px; }
 .job-company-profile .job-content-blocks p { font-size: inherit; color: inherit; line-height: inherit; }
 dialog::backdrop { background: #102d28a6; }
@@ -333,7 +340,7 @@ dialog h2 { margin: 14px 0 3px; letter-spacing: -.035em; }
 .article-body { max-width: 69ch; font-size: clamp(16px, 2vw, 18px); line-height: 1.74; }
 .article-body h2 { margin: 1.35em 0 .4em; font-size: 1.28em; line-height: 1.25; }
 .article-body p { margin: 0 0 1em; }
-.article-heading p a, .article-body a { color: #21634d; text-decoration: underline; text-underline-offset: .16em; }
+.article-title-link, .article-heading p a, .article-body a { color: #21634d; text-decoration: underline; text-underline-offset: .16em; }
 .article-feedback { padding-block: 18px; }
 .job-detail { max-width: 820px; padding-block: 26px 55px; }
 .job-back { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 16px; color: #285942; font-weight: 650; }
@@ -485,3 +492,60 @@ dialog h2 { margin: 14px 0 3px; letter-spacing: -.035em; }
 
 .article-editor .job-editor-area h2, .article-body h2 { font-size: clamp(22px, 4vw, 30px); }
 .article-editor .job-editor-area h3, .article-body h3 { font-size: clamp(18px, 3vw, 23px); }
+
+.dashboard-chat.container { width: min(1600px, calc(100% - 40px)); }
+.recruiter-chat-inbox {
+  display: grid;
+  grid-template-columns: minmax(288px, 365px) minmax(0, 1fr);
+  height: clamp(570px, 76dvh, 900px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff;
+}
+.recruiter-chat-sidebar { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; border-inline-end: 1px solid var(--line); }
+.recruiter-chat-sidebar header { padding: 16px; border-bottom: 1px solid var(--line); }
+.recruiter-chat-inbox h2 { margin: 0; font-size: clamp(17px, 2.3vw, 22px); overflow-wrap: anywhere; }
+.recruiter-chat-sidebar form { margin-block-start: 12px; }
+.recruiter-chat-list { overflow: auto; }
+.recruiter-chat-list > p { padding-inline: 16px; color: var(--muted); }
+.recruiter-chat-list ul { margin: 0; padding: 0; list-style: none; }
+.recruiter-chat-list li { border-bottom: 1px solid var(--line); }
+.recruiter-chat-list button {
+  display: grid; gap: 4px; width: 100%; border: 0; border-inline-start: 3px solid transparent;
+  padding: 12px 14px; text-align: start; background: #fff; color: var(--ink); overflow-wrap: anywhere;
+}
+.recruiter-chat-list button:hover { background: #f4f7f3; }
+.recruiter-chat-list button[aria-pressed="true"] { border-inline-start-color: #285942; background: #eaf4ed; }
+.recruiter-chat-list button:focus-visible { outline-offset: -4px; }
+.recruiter-chat-row-heading { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: space-between; align-items: baseline; }
+.recruiter-chat-row-heading time, .recruiter-chat-row-heading ~ span { font-size: 12px; color: var(--muted); }
+.recruiter-chat-preview { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.recruiter-chat-pagination { padding: 10px 16px; border-top: 1px solid var(--line); }
+.recruiter-chat-content { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: clamp(12px, 2vw, 22px); }
+.recruiter-chat-content > .application { flex: 1; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
+.recruiter-chat-content .conversation-history { overflow-y: auto; padding-inline-end: 4px; }
+.recruiter-chat-content .chat-messages { margin-block: 8px; }
+.recruiter-chat-content textarea { max-height: 150px; }
+.recruiter-chat-empty { margin: auto; color: var(--muted); }
+.recruiter-chat-back { display: none; }
+@media (max-width: 720px) {
+  .dashboard-chat.container { width: calc(100% - 24px); }
+  .recruiter-chat-inbox { grid-template-columns: minmax(0, 1fr); }
+  .recruiter-chat-sidebar { border-inline-end: 0; }
+  .recruiter-chat-inbox[data-detail-open="false"] .recruiter-chat-content,
+  .recruiter-chat-inbox[data-detail-open="true"] .recruiter-chat-sidebar { display: none; }
+  .recruiter-chat-back { display: inline-flex; align-self: flex-start; margin-bottom: 12px; }
+}
+
+.employer-posting-page { min-height: 60vh; padding-block: 28px 50px; }
+.employer-posting-page h1 { margin: 0 0 18px; font-size: clamp(27px, 5vw, 42px); letter-spacing: -.035em; }
+.employer-posting-page .job-posting-form { max-width: none; }
+.job-posting-example-trigger { justify-self: start; }
+.job-posting-form .job-location-options label { display: grid; min-width: 0; }
+.job-posting-form .job-location-address input { width: 100%; min-width: 0; }
+.job-example-nav { margin-block: 12px 16px; }
+.job-example-nav [aria-pressed="true"] { background: #eaf4ed; border-color: #285942; }
+@media (max-width: 720px) {
+  .employer-posting-page .form-columns, .promotion-examples-dialog .form-columns { grid-template-columns: minmax(0, 1fr); }
+}

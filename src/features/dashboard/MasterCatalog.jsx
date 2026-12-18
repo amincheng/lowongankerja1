@@ -6,13 +6,13 @@ import { useLocationList } from '../../shared/LocationRegion.jsx';
 
 const base = '/api/auth/admin/master';
 const directory = {
-  categories: { title: 'Kategori lowongan', item: 'kategori', path: base + '/categories', key: 'slug' },
-  subcategories: { title: 'Subkategori lowongan', item: 'subkategori', path: base + '/subcategories', key: 'id' },
-  'employment-types': { title: 'Tipe kerja', item: 'tipe kerja', path: base + '/employment-types', key: 'name', remote: true, nameLimit: 80 },
-  skills: { title: 'Master skill', item: 'skill', path: base + '/skills', key: 'id', hasGroup: true, remote: true },
-  'article-categories': { title: 'Kategori artikel', item: 'kategori artikel', path: base + '/article-categories',
+  categories: { title: 'Kategori Lowongan', item: 'Kategori', path: base + '/categories', key: 'slug' },
+  subcategories: { title: 'Subkategori Lowongan', item: 'Subkategori', path: base + '/subcategories', key: 'id' },
+  'employment-types': { title: 'Tipe Kerja', item: 'Tipe Kerja', path: base + '/employment-types', key: 'name', remote: true, nameLimit: 80 },
+  skills: { title: 'Master Skill', item: 'Skill', path: base + '/skills', key: 'id', hasGroup: true, remote: true },
+  'article-categories': { title: 'Kategori Artikel', item: 'Kategori Artikel', path: base + '/article-categories',
     key: 'code', hasOrder: true, remote: true },
-  'tag-types': { title: 'Jenis tag lokasi', item: 'jenis tag', path: '/api/auth/admin/locations/tag-types',
+  'tag-types': { title: 'Jenis Tag Lokasi', item: 'Jenis Tag', path: '/api/auth/admin/locations/tag-types',
     key: 'code', hasOrder: true, hasCode: true, remote: true }
 };
 const emptyFields = { name: '', group: '', code: '', sortOrder: '100' };

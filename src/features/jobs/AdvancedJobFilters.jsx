@@ -15,7 +15,7 @@ export default function AdvancedJobFilters({ filters, onApply }) {
     (item.name + ' ' + item.group).toLowerCase().includes(query.trim().toLowerCase())) ?? [];
 
   return <details className="advanced-job-filters" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>Filter lanjutan{active ? ' · Aktif' : ''}</summary>
+    <summary>Filter Lanjutan{active ? ' · Aktif' : ''}</summary>
     <form className="application" onSubmit={event => {
       event.preventDefault();
       onApply({ ...Object.fromEntries(new FormData(event.currentTarget)), skills: selected.join(',') });

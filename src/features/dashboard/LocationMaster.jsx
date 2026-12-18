@@ -37,7 +37,7 @@ function MasterPicker({ label, selection, data, onSelect, onAdd, onEdit, onDelet
     </label>
     {data?.error && <p role="alert">{data.error}</p>}
     <div className="account-actions">
-      <button type="button" className="secondary" disabled={deleting || !enabled} onClick={onAdd}>Tambah {label.toLowerCase()}</button>
+      <button type="button" className="secondary" disabled={deleting || !enabled} onClick={onAdd}>Tambah {label}</button>
       <button type="button" className="secondary" disabled={deleting || !selected} onClick={() => onEdit(selected)}>Edit</button>
       <button type="button" className="secondary master-delete" disabled={deleting || !selected} onClick={() => onDelete(selected)}>Hapus</button>
     </div>
@@ -75,7 +75,7 @@ function MasterEditor({ editor, onSaved, onClose }) {
   }
 
   return <form className="application company-location-editor" onSubmit={save}>
-    <h3>{item ? 'Edit ' : 'Tambah '}{label.toLowerCase()}</h3>
+    <h3>{item ? 'Edit ' : 'Tambah '}{label}</h3>
     <label>Kode {label.toLowerCase()}<input value={values.code}
       maxLength={kind === 'country' ? 2 : 30} onChange={event => change('code', event.target.value.toUpperCase())}
       required readOnly={Boolean(item)} /></label>
@@ -182,7 +182,7 @@ function LocationCatalog() {
 
 export default function LocationMaster() {
   return <section className="dashboard-panel">
-    <h2>Negara, provinsi, kabupaten/kota, dan kecamatan</h2>
+    <h2>Negara, Provinsi, Kabupaten/Kota, dan Kecamatan</h2>
     <LocationCatalog />
   </section>;
 }

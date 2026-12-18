@@ -13,23 +13,24 @@ companies.get('/', async (_req, res) => {
 });
 
 companies.post('/', async (req, res) => {
-  const { error, values, address, email, openingTemplate, employerType = 'company' } = companyValues(req.body ?? {}, true);
+  const { error, values, address, email, whatsapp, openingTemplate, employerType = 'company' } = companyValues(req.body ?? {}, true);
   if (error) return res.status(400).json({ error });
   const region = await companyProfileRegion(req.body?.profileRegion);
   if (region.error) return res.status(400).json({ error: region.error });
 
   const { rows: [company] } = await pool.query(
     `WITH created AS (
-       INSERT INTO companies (created_by, name, industry, location, website, description, employer_type, address, email, opening_template, profile_region)
-       VALUES ($1, $2, $3, COALESCE($12, $4), $5, $6, $7, COALESCE($8, ''), COALESCE($9, ''), COALESCE($10, ''), $11)
-       RETURNING id, name, industry, location, website, description, address, email, opening_template AS "openingTemplate",
+       INSERT INTO companies (created_by, name, industry, location, website, description, employer_type,
+         address, email, opening_template, profile_region, whatsapp)
+       VALUES ($1, $2, $3, COALESCE($12, $4), $5, $6, $7, COALESCE($8, ''), COALESCE($9, ''), COALESCE($10, ''), $11, COALESCE($13, ''))
+       RETURNING id, name, industry, location, website, description, address, email, whatsapp, opening_template AS "openingTemplate",
          employer_type AS "employerType", profile_region AS "profileRegion", ${companyLogoUrl} AS "logoUrl"
      ), membership AS (
        INSERT INTO company_memberships (company_id, user_id, role)
        SELECT id, $1, 'owner' FROM created RETURNING role, status, permissions
      )
      SELECT created.*, membership.* FROM created CROSS JOIN membership`,
-    [res.locals.employerId, ...values, employerType, address, email, openingTemplate, region.profileRegion ?? null, region.location ?? null]
+    [res.locals.employerId, ...values, employerType, address, email, openingTemplate, region.profileRegion ?? null, region.location ?? null, whatsapp]
   );
   res.status(201).json({
     company,
@@ -43,7 +44,7 @@ companies.use('/:companyId', async (req, res, next) => {
     return res.status(404).json({ error: 'Perusahaan tidak ditemukan.' });
   }
   const { rows: [company] } = await pool.query(
-    `SELECT companies.id, companies.name, industry, location, website, description, companies.address, companies.email,
+    `SELECT companies.id, companies.name, industry, location, website, description, companies.address, companies.email, companies.whatsapp,
        companies.employer_type AS "employerType", companies.opening_template AS "openingTemplate",
        companies.profile_region AS "profileRegion", ${companyLogoUrl} AS "logoUrl",
        company_memberships.role, company_memberships.status, company_memberships.permissions
@@ -105,7 +106,7 @@ companies.get('/:companyId', async (_req, res) => {
 });
 
 companies.put('/:companyId', requireEditor, async (req, res) => {
-  const { error, values, address, email, openingTemplate, employerType } = companyValues(req.body ?? {}, true);
+  const { error, values, address, email, whatsapp, openingTemplate, employerType } = companyValues(req.body ?? {}, true);
   if (error) return res.status(400).json({ error });
   const region = await companyProfileRegion(req.body?.profileRegion);
   if (region.error) return res.status(400).json({ error: region.error });
@@ -120,13 +121,15 @@ companies.put('/:companyId', requireEditor, async (req, res) => {
      UPDATE companies SET name = $2, industry = $3, location = COALESCE($13, $4), website = $5, description = $6,
        employer_type = COALESCE($8, companies.employer_type),
        address = COALESCE($9, companies.address), email = COALESCE($10, companies.email),
-       opening_template = COALESCE($11, companies.opening_template), profile_region = COALESCE($12, companies.profile_region)
+       opening_template = COALESCE($11, companies.opening_template), profile_region = COALESCE($12, companies.profile_region),
+       whatsapp = COALESCE($14, companies.whatsapp)
      FROM allowed WHERE companies.id = allowed.company_id
-     RETURNING companies.id, name, industry, location, website, description, companies.address, companies.email, companies.employer_type AS "employerType",
+     RETURNING companies.id, name, industry, location, website, description, companies.address, companies.email, companies.whatsapp,
+       companies.employer_type AS "employerType",
        companies.opening_template AS "openingTemplate", companies.profile_region AS "profileRegion",
        ${companyLogoUrl} AS "logoUrl", allowed.role, allowed.status, allowed.permissions`,
     [res.locals.company.id, ...values, res.locals.employerId, employerType ?? null, address, email, openingTemplate,
-      region.profileRegion ?? null, region.location ?? null]
+      region.profileRegion ?? null, region.location ?? null, whatsapp]
   );
   if (!company) return res.status(403).json({ error: 'Izin mengedit profil perusahaan belum aktif.' });
   res.json({ company });

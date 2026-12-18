@@ -29,7 +29,7 @@ export default function MaintenanceHistory() {
 
   return (
     <section className="dashboard-panel">
-      <h2>Riwayat deploy dan database</h2>
+      <h2>Riwayat Deploy dan Database</h2>
       <div className="dashboard-actions">
         <label className="select">
           <select aria-label="Jenis riwayat" value={scope} onChange={event => {

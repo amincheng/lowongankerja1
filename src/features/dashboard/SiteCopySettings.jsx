@@ -41,7 +41,7 @@ export default function SiteCopySettings({ settings, onSaved }) {
   }
 
   return <section className="dashboard-panel">
-    <h2>Isi halaman dan copyright</h2>
+    <h2>Isi Halaman dan Copyright</h2>
     <label className="master-filter">Pilih teks yang ingin diedit
       <select value={key} onChange={event => select(event.target.value)} disabled={pending}>
         {settings.pages.map(page => <option value={page.path} key={page.path}>{page.title}</option>)}
@@ -50,7 +50,7 @@ export default function SiteCopySettings({ settings, onSaved }) {
     </label>
     <form className="application account-form" onSubmit={save}>
       <fieldset className="profile-fields" disabled={pending}>
-        <legend>{copyright ? 'Teks copyright' : 'Judul dan pengantar'}</legend>
+        <legend>{copyright ? 'Teks Copyright' : 'Judul dan Pengantar'}</legend>
         {copyright ? <label>Baris paling bawah situs<input required maxLength={240} value={draft.text}
           onChange={event => update('text', event.target.value)} /></label> : <>
           <label>Judul halaman<input required maxLength={100} value={draft.title} onChange={event => update('title', event.target.value)} /></label>

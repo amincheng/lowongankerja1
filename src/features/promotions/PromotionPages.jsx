@@ -7,9 +7,11 @@ import { contactApi, PromotionAccessInbox } from './PromotionAccess.jsx';
 import CandidatePortrait from '../storage/CandidatePortrait.jsx';
 import PromotionSignup from './PromotionSignup.jsx';
 import SkillPicker from './SkillPicker.jsx';
+import PromotionConversation from './PromotionConversation.jsx';
+import OwnerPromotionChats from './OwnerPromotionChats.jsx';
 import JobContent from '../jobs/JobContent.jsx';
 import {
-  availabilityOptions, directoryPath, educationOptions, experienceOptions, genderOptions, jsonOptions, OptionField,
+  availabilityOptions, directoryPath, educationOptions, experienceOptions, genderOptions, OptionField,
   optionLabel, ownApi, promotionEditorPath, promotionManagePath, promotionStatuses, publicApi, RegionField, TaxonomyFields, usePromotionCatalog, wibDate
 } from './PromotionFields.jsx';
 
@@ -21,9 +23,9 @@ function PromotionIdentity({ promotion, linked = false }) {
   return <div className="promotion-identity">
     <CandidatePortrait photoUrl={promotion.photoUrl} zoomable={!linked} />
     <div>
-      {linked ? <h3><a href={directoryPath + '/' + promotion.code}>{promotion.headline}</a></h3> : <h1>{promotion.headline}</h1>}
+      {linked ? <h3><a href={promotion.url}>{promotion.headline}</a></h3> : <h1>{promotion.headline}</h1>}
       <p>{promotion.displayName}</p>
-      <p className="promotion-location"><MapPin size={15} aria-hidden="true" />{promotion.location}</p>
+      <p className="promotion-location"><MapPin size={15} aria-hidden="true" />{promotion.ownerDetails?.domicile || promotion.location}</p>
       {employmentTypes?.length > 0 && <p className="promotion-employment">
         <strong>Jenis kerja yang dicari</strong> · {employmentTypes.join(', ')}
       </p>}
@@ -70,7 +72,7 @@ function PromotionFilters({ filters, onSearch }) {
         hint="Pilih grup wilayah, provinsi, atau kota dari saran. Contoh Jabodetabek, Jawa Barat, atau Bandung." />
     </div>
     <details>
-      <summary>Filter lanjutan</summary>
+      <summary>Filter Lanjutan</summary>
       <div className="form-columns">
         <OptionField label="Jenis kerja" options={catalog.employmentTypes.map(({ name }) => [name, name])}
           empty="Semua jenis kerja" value={draft.employment} onChange={value => update('employment', value)} />
@@ -203,10 +205,10 @@ export function PromotionEditor({ user, checkingSession, onSignIn, manage = fals
   </main>;
 }
 
-function PromotionContact({ promotion, user, onSignIn, onRegister, onChat, checkingSession }) {
+function PromotionContact({ promotion, user, onSignIn, onRegister, checkingSession }) {
   const [companyId, setCompanyId] = useState('');
   const employer = user?.role === 'employer';
-  const companies = useLocationList(employer && promotion.chatAllowed ? '/api/auth/employer/companies' : '', 'companies');
+  const companies = useLocationList(employer ? '/api/auth/employer/companies' : '', 'companies');
   const eligible = companies?.items?.filter(company => company.name && canUseCompany(company, 'manage_recruitment')) ?? [];
   const preferred = new URLSearchParams(window.location.search).get('perusahaan');
   const initial = eligible.find(company => String(company.id) === preferred) ?? (eligible.length === 1 ? eligible[0] : null);
@@ -216,21 +218,21 @@ function PromotionContact({ promotion, user, onSignIn, onRegister, onChat, check
     <button className="primary" type="button" onClick={onSignIn}>Masuk sebagai pemberi kerja</button>
     <button className="secondary" type="button" onClick={onRegister}>Daftar sebagai pemberi kerja</button>
   </div>;
-  if (!employer) return <p>Kontak lengkap tersedia untuk pemberi kerja yang masuk dengan akun aktif.</p>;
+  if (!employer) return null;
 
   return <div className="application">
     {(promotion.emailAvailable || promotion.whatsappAvailable) && <DirectContacts promotion={promotion} />}
-    {promotion.chatAllowed && <>
-      {eligible.length > 1 && <label>Kirim pesan sebagai
-        <select value={selected} onChange={event => setCompanyId(event.target.value)}>
-          <option value="">Pilih perusahaan</option>
-          {eligible.map(company => <option value={company.id} key={company.id}>{company.name}</option>)}
-        </select>
-      </label>}
-      {companies?.items && !eligible.length && <p>Untuk mengirim pesan, Anda memerlukan keanggotaan perusahaan dengan izin rekrutmen.</p>}
-      {companies?.error && <p role="alert">{companies.error}</p>}
-      {eligible.length > 0 && <RecruiterMessage promotion={promotion} company={selected} onChat={onChat} />}
-    </>}
+    {eligible.length > 1 && <label>Perusahaan untuk chat
+      <select value={selected} onChange={event => setCompanyId(event.target.value)}>
+        <option value="">Pilih perusahaan</option>
+        {eligible.map(company => <option value={company.id} key={company.id}>{company.name}</option>)}
+      </select>
+    </label>}
+    {!companies && <p role="status">Memuat perusahaan Anda…</p>}
+    {companies?.items && !eligible.length && <p>Chat tersedia untuk anggota perusahaan dengan izin rekrutmen.</p>}
+    {companies?.error && <p role="alert">{companies.error}</p>}
+    {eligible.length > 1 && !selected && <p>Pilih perusahaan untuk melihat riwayat chat.</p>}
+    {selected && <PromotionConversation key={selected} promotion={promotion} company={selected} />}
   </div>;
 }
 
@@ -270,44 +272,6 @@ function DirectContacts({ promotion }) {
   </section>;
 }
 
-function RecruiterMessage({ promotion, company, onChat }) {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
-
-  async function send(event) {
-    event.preventDefault();
-    const body = message.trim();
-    if (pending || !company || !body) return;
-    setPending(true);
-    setError('');
-    try {
-      const { id } = await requestJson('/api/auth/recruitment/chat',
-        jsonOptions('POST', { companyId: Number(company), promotionCode: promotion.code }));
-      await requestJson('/api/auth/recruitment/chat/' + id + '/messages', jsonOptions('POST', { message: body }));
-      setMessage('');
-      onChat(id);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return <form className="application" onSubmit={send}>
-    <label>Isi pesan
-      <textarea rows={4} maxLength={2000} value={message} required
-        onChange={event => setMessage(event.target.value)} disabled={pending} />
-    </label>
-    <div className="account-actions">
-      <button className="primary" disabled={pending || !company || !message.trim()}>
-        {pending ? 'Mengirim…' : 'Kirim pesan'}
-      </button>
-    </div>
-    {error && <p className="error" role="alert">{error}</p>}
-  </form>;
-}
-
 function PromotionDetails({ promotion }) {
   const fields = promotion.details ?? {};
   const currency = value => value != null ? new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR',
@@ -328,8 +292,37 @@ function PromotionDetails({ promotion }) {
     <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
 }
 
-export function PromotionDetail({ code, user, onSignIn, onRegister, onChat, checkingSession }) {
-  const result = useLocationList(publicApi + '/' + encodeURIComponent(code), 'promotion');
+function OwnerAdDetails({ promotion }) {
+  const own = promotion.ownerDetails;
+  const values = [
+    ['Email', own.email],
+    ['WhatsApp', own.whatsapp],
+    ['Tanggal input', own.createdAt && wibDate(own.createdAt)],
+    ['Mulai tayang', own.publishedAt && wibDate(own.publishedAt)]
+  ].filter(([, value]) => value);
+  const contact = [
+    promotion.chatAllowed && 'Chat Lowongan1',
+    own.email && 'Email',
+    own.whatsapp && own.whatsappVisible && 'WhatsApp'
+  ].filter(Boolean);
+
+  return <section aria-label="Data iklan saya">
+    <h2>Data Iklan Saya</h2>
+    <dl className="promotion-details">
+      {values.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+      <div><dt>Kontak yang dibagikan</dt><dd>{contact.join(', ') || 'Belum ada'}</dd></div>
+    </dl>
+    <div className="account-actions">
+      <a className="secondary" href={promotionManagePath + '/' + promotion.code}>Edit iklan saya</a>
+      {own.sharesCv && <a className="secondary" href={ownApi + '/cv/download'}>Unduh CV saya</a>}
+    </div>
+  </section>;
+}
+
+export function PromotionDetail({ slug, user, onSignIn, onRegister, checkingSession }) {
+  const signedIn = user?.role === 'job_seeker' || user?.role === 'employer';
+  const endpoint = signedIn ? '/api/auth/promotion-view' : publicApi;
+  const result = useLocationList(checkingSession ? '' : endpoint + '/' + encodeURIComponent(slug), 'promotion');
   const promotion = result?.items;
   useEffect(() => {
     document.title = (promotion?.headline ? promotion.headline + ' | ' : '') + 'Cari Kerja | Lowongan1';
@@ -346,17 +339,22 @@ export function PromotionDetail({ code, user, onSignIn, onRegister, onChat, chec
       </nav>}
       <section aria-label="Isi iklan">
         {promotion.summary && <>
-          <h2>Ringkasan diri dan pengalaman</h2>
+          <h2>Ringkasan Diri dan Pengalaman</h2>
           <JobContent blocks={promotion.summaryBlocks} text={promotion.summary} />
         </>}
         <PromotionDetails promotion={promotion} />
       </section>
-      {promotion.maskedEmail && <p>Email {promotion.maskedEmail}</p>}
-      {promotion.maskedWhatsApp && <p>WhatsApp {promotion.maskedWhatsApp}</p>}
-      {(promotion.emailAvailable || promotion.whatsappAvailable) &&
-        <p>Pemberi kerja dengan akun aktif dapat melihat kontak yang diaktifkan.</p>}
-      <PromotionContact key={code + '/' + user?.email} promotion={promotion} user={user} onSignIn={onSignIn}
-        onRegister={onRegister} onChat={onChat} checkingSession={checkingSession} />
+      {promotion.ownerDetails ? <>
+        <OwnerAdDetails promotion={promotion} />
+        <OwnerPromotionChats promotionCode={promotion.code} />
+      </> : <>
+        {promotion.maskedEmail && <p>Email {promotion.maskedEmail}</p>}
+        {promotion.maskedWhatsApp && <p>WhatsApp {promotion.maskedWhatsApp}</p>}
+        {!checkingSession && user?.role !== 'employer' &&
+          <p>Pemberi kerja dengan akun aktif dapat melihat nama lengkap dan kontak yang dibagikan setelah login.</p>}
+        <PromotionContact key={slug + '/' + user?.email} promotion={promotion} user={user} onSignIn={onSignIn}
+          onRegister={onRegister} checkingSession={checkingSession} />
+      </>}
     </article> : <p role={result?.error ? 'alert' : 'status'}>{result?.error || 'Memuat iklan…'}</p>}
   </main>;
 }

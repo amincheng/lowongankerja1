@@ -81,7 +81,7 @@ export default function EmailSettings() {
           {dirty && <button type="button" className="secondary" disabled={busy} onClick={() => { load(settings); setFeedback({}); }}>Batalkan perubahan</button>}
         </div>
       </form>
-      <h3>Tes pengiriman email</h3>
+      <h3>Tes Pengiriman Email</h3>
       <form id="email-test" className="application account-form" onSubmit={submit}>
         {settings.from !== settings.activationSender && <label>Pengirim<select name="sender">
           <option value="activation">Aktivasi · {settings.activationSender}</option>

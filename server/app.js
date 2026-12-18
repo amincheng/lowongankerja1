@@ -30,7 +30,7 @@ import { serveCompanyLogo } from './modules/storage/company-logo.js';
 import { employerPostingPath, dashboardRedirect, promotionEditorPath, promotionManagePath, sitePages, sitePageTitle } from './site-pages.js';
 import { sendPage } from './render-page.js';
 import { adminSiteCopy, publicSiteCopy, readSitePage } from './modules/dashboard/site-copy.js';
-import { ownPromotion, publicPromotions, readPublicPromotion } from './modules/promotions/routes.js';
+import { ownPromotion, publicPromotions, readPublicPromotion, signedInPromotion } from './modules/promotions/routes.js';
 
 import { promotionAdmin, promotionContact } from './modules/promotions/management.js';
 
@@ -62,6 +62,7 @@ auth.use('/profile', profile);
 auth.use('/employer', employers);
 auth.use('/dashboard', dashboard);
 auth.use('/promotion', ownPromotion);
+auth.use('/promotion-view', signedInPromotion);
 auth.use('/promotion-contact', promotionContact);
 auth.use('/admin/promotions', promotionAdmin);
 auth.use('/admin/access', access);
@@ -133,8 +134,6 @@ app.get('/promosikan-diri', (req, res) => {
   res.redirect(301, promotionEditorPath + (queryStart < 0 ? '' : req.originalUrl.slice(queryStart)));
 });
 app.get('/cari-kerja/iklan-saya', (_req, res) => res.redirect(302, promotionManagePath));
-app.get(['/butuh-kerjaan/:code', '/promosi-pencari-kerja/:code'], (req, res) =>
-  res.redirect(301, '/cari-kerja/' + encodeURIComponent(req.params.code)));
 app.get('/cari-kerja', (_req, res) => sendPage(res, 'Cari Kerja | Lowongan1'));
 app.get(promotionEditorPath, (_req, res) => sendPage(res, 'Pasang Iklan Cari Kerja | Lowongan1'));
 app.get([promotionManagePath, promotionManagePath + '/:code'], (req, res) => sendPage(
@@ -142,9 +141,9 @@ app.get([promotionManagePath, promotionManagePath + '/:code'], (req, res) => sen
   (req.params.code ? 'Edit Iklan Cari Kerja' : 'Iklan Cari Kerja Saya') + ' | Lowongan1'
 ));
 app.get('/cari-kerja/contoh', (_req, res) => sendPage(res, 'Contoh Iklan Cari Kerja | Lowongan1'));
-app.get('/cari-kerja/:code', async (req, res) => {
+app.get('/cari-kerja/:slug', async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
-  const promotion = await readPublicPromotion(req.params.code);
+  const promotion = await readPublicPromotion(req.params.slug);
   if (!promotion) return sendPage(res.status(404), 'Iklan Cari Kerja Tidak Tersedia | Lowongan1');
   return sendPage(res, promotion.headline + ' | Cari Kerja | Lowongan1');
 });

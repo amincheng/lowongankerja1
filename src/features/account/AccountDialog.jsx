@@ -18,6 +18,8 @@ export default function AccountDialog({ user, initialSetup, initialEmployerRegis
   const [delivery, setDelivery] = useState('');
   const [setup, setSetup] = useState(initialSetup);
   const [setupEmail, setSetupEmail] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordNotice, setPasswordNotice] = useState('');
   const [activatedEmail, setActivatedEmail] = useState('');
   const [approvalPending, setApprovalPending] = useState(false);
 
@@ -118,6 +120,26 @@ export default function AccountDialog({ user, initialSetup, initialEmployerRegis
     }
   }
 
+  async function changePassword(event) {
+    event.preventDefault();
+    if (pending) return;
+    setError('');
+    const { currentPassword, password, confirmPassword } = Object.fromEntries(new FormData(event.currentTarget));
+    if (password !== confirmPassword) return setError('Konfirmasi kata sandi harus sama.');
+    setPending(true);
+    try {
+      const { message } = await requestJson('/api/auth/password', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ currentPassword, password })
+      });
+      setPasswordNotice(message);
+      setChangingPassword(false);
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setPending(false);
+    }
+  }
+
   async function register(event) {
     event.preventDefault();
     if (pending || !captchaReady) return;
@@ -165,8 +187,8 @@ export default function AccountDialog({ user, initialSetup, initialEmployerRegis
         </button>
       </div>
 
-      <h2 id="account-title">{token !== undefined ? 'Konfirmasi email' : user ? 'Akun saya' : setup ? 'Aktifkan akun pemberi kerja' : registering ?
-        'Daftar sebagai ' + (registering === 'job-seeker' ? 'pencari kerja' : 'pemberi kerja') : 'Masuk ke Lowongan1'}</h2>
+      <h2 id="account-title">{token !== undefined ? 'Konfirmasi Email' : user ? (changingPassword ? 'Ganti Kata Sandi' : 'Akun Saya') : setup ? 'Aktifkan Akun Pemberi Kerja' : registering ?
+        'Daftar sebagai ' + (registering === 'job-seeker' ? 'Pencari Kerja' : 'Pemberi Kerja') : 'Masuk ke Lowongan1'}</h2>
       {token !== undefined ? (
         <div className="application account-form">
           <p>Jika Anda mendaftar di Lowongan1, konfirmasikan alamat email Anda untuk mengaktifkan akun.</p>
@@ -174,6 +196,24 @@ export default function AccountDialog({ user, initialSetup, initialEmployerRegis
           <button className="primary" disabled={pending} onClick={confirmEmail}>Aktifkan akun</button>
           <button className="secondary" disabled={pending} onClick={() => { setToken(undefined); setError(''); }}>Kembali ke akun</button>
         </div>
+      ) : changingPassword && user?.role === 'employer' ? (
+        <form key="change-password" className="application account-form" onSubmit={changePassword}>
+          <label>Kata sandi saat ini
+            <input name="currentPassword" type="password" autoComplete="current-password" maxLength={256} disabled={pending} required />
+          </label>
+          <label>Kata sandi baru (minimal 6 karakter)
+            <input name="password" type="password" autoComplete="new-password" minLength={6} maxLength={256} disabled={pending} required />
+          </label>
+          <label>Konfirmasi kata sandi baru
+            <input name="confirmPassword" type="password" autoComplete="new-password" minLength={6} maxLength={256} disabled={pending} required />
+          </label>
+          {error && <p className="error" role="alert">{error}</p>}
+          <div className="account-actions">
+            <button className="primary" disabled={pending}>{pending ? 'Menyimpan…' : 'Simpan Kata Sandi'}</button>
+            <button className="secondary" type="button" disabled={pending}
+              onClick={() => { setChangingPassword(false); setError(''); }}>Kembali ke Akun</button>
+          </div>
+        </form>
       ) : setup && !user ? (
         <form key="employer-setup" className="application account-form" onSubmit={activate}>
           <label>Email perusahaan<input name="email" type="email" defaultValue={setupEmail} autoComplete="username" maxLength={254} required /></label>
@@ -208,6 +248,7 @@ export default function AccountDialog({ user, initialSetup, initialEmployerRegis
           </div>
         </form>
       ) : <form key="session" className="application account-form" onSubmit={changeSession}>
+        {user && passwordNotice && <p className="success" role="status">{passwordNotice}</p>}
         {activatedEmail && <p className="success" role="status">{approvalPending ?
           'Email ' + activatedEmail + ' sudah terverifikasi. Akun menunggu persetujuan pengelola situs.' :
           'Akun ' + activatedEmail + ' sudah aktif.' + (!user ? ' Silakan masuk.' : '')}</p>}
@@ -232,8 +273,10 @@ export default function AccountDialog({ user, initialSetup, initialEmployerRegis
         {user ? (
           <div className="account-actions">
             <button className="secondary" type="button" disabled={pending} onClick={onDashboard}><LayoutDashboard size={17} /> Dashboard</button>
-            {user.role === 'employer' && <button className="primary" type="button" disabled={pending} onClick={onAddJob}><Plus size={17} /> Pasang lowongan</button>}
-            {user.role === 'job_seeker' && <button className="primary" type="button" disabled={pending} onClick={onOpenProfile}><UserRound size={17} /> Data diri &amp; skill</button>}
+            {user.role === 'employer' && <button className="primary" type="button" disabled={pending} onClick={onAddJob}><Plus size={17} /> Pasang Lowongan</button>}
+            {user.role === 'employer' && <button className="secondary" type="button" disabled={pending}
+              onClick={() => { setError(''); setPasswordNotice(''); setChangingPassword(true); }}>Ganti Kata Sandi</button>}
+            {user.role === 'job_seeker' && <button className="primary" type="button" disabled={pending} onClick={onOpenProfile}><UserRound size={17} /> Data Diri &amp; Skill</button>}
             <button className="secondary" disabled={pending}>{pending ? 'Keluar…' : 'Keluar'} <LogOut size={17} /></button>
           </div>
         ) : (

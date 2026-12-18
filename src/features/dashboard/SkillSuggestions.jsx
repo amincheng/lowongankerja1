@@ -37,10 +37,10 @@ export default function SkillSuggestions({ onUpdated }) {
   }
 
   return <section className="dashboard-panel">
-    <h2>Usulan skill</h2>
+    <h2>Usulan Skill</h2>
     {selected && <form className="application" onSubmit={review} key={selected.id}>
       <fieldset className="profile-fields" disabled={busy}>
-        <legend>Tinjau usulan</legend>
+        <legend>Tinjau Usulan</legend>
         <label>Nama skill<input name="name" defaultValue={selected.name} maxLength={120} required /></label>
         <label>Kelompok skill<input name="group" list="skill-suggestion-groups"
           placeholder="Pilih atau isi kelompok skill" maxLength={120} required /></label>

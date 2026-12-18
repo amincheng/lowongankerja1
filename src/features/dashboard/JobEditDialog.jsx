@@ -7,6 +7,7 @@ import EmploymentTypeOptions from '../jobs/EmploymentTypeOptions.jsx';
 import JobScheduleFields, { wibInput } from '../jobs/JobScheduleFields.jsx';
 import { RecruitmentFields, recruitmentFormValues } from '../recruitment/fields.jsx';
 import JobLocationField, { emptyWorkLocation } from '../employer/JobLocationField.jsx';
+import JobSalaryField from '../jobs/JobSalaryField.jsx';
 import { jobTitleLimit } from '../../../server/job-title.js';
 
 const root = '/api/auth/management/job-editor/';
@@ -90,7 +91,7 @@ function EditForm({ job, categories, skills, onSaved, onPending }) {
     <p>Diinput {dateFormat.format(new Date(job.postedAt))} WIB</p>
     <a className="dashboard-link" href={job.url} target="_blank" rel="noreferrer">Buka halaman iklan</a>
     <fieldset className="profile-fields" disabled={pending}>
-      <legend>Detail lowongan</legend>
+      <legend>Detail Lowongan</legend>
       <label>Judul posisi (maksimal {jobTitleLimit} karakter)
         <input name="title" maxLength={jobTitleLimit} defaultValue={job.title} required />
       </label>
@@ -120,10 +121,10 @@ function EditForm({ job, categories, skills, onSaved, onPending }) {
         </select></label>
       </div>
       {taxonomyLocked && <p>Super Admin dapat mengubah pilihan subkategori pada iklan ini.</p>}
-      <label>Gaji (opsional)<input name="salary" maxLength={80} defaultValue={job.salary} /></label>
+      <JobSalaryField initial={job.salary ?? ''} />
     </fieldset>
     <fieldset className="profile-fields" disabled={pending}>
-      <legend>Lokasi penempatan dan tag lokasi</legend>
+      <legend>Lokasi Penempatan dan Tag Lokasi</legend>
       {!job.locations.length && job.location && <p>Lokasi pada iklan saat ini: {job.location}</p>}
       {locations.map((location, index) => <JobLocationField key={location.id ?? location.key} index={index} location={location} canSelectTags
         canSearchAllTags={job.canSearchAllTags}
@@ -138,14 +139,14 @@ function EditForm({ job, categories, skills, onSaved, onPending }) {
       </div>
     </fieldset>
     <fieldset className="profile-fields" disabled={pending}>
-      <legend>Isi dan publikasi lowongan</legend>
-      <JobContentEditor label="Paragraf pembuka" name="openingBlocks" limit={1000} disabled={pending}
+      <legend>Isi dan Publikasi Lowongan</legend>
+      <JobContentEditor emphasis links label="Paragraf pembuka" name="openingBlocks" limit={1000} disabled={pending}
         initialBlocks={job.contentBlocks?.opening} initialText={job.opening} />
-      {staffPosting && <JobContentEditor label="Profil pemberi kerja pada iklan" name="companyProfileBlocks" limit={3000} disabled={pending}
+      {staffPosting && <JobContentEditor emphasis links label="Profil pemberi kerja pada iklan" name="companyProfileBlocks" limit={3000} disabled={pending}
         initialBlocks={job.contentBlocks?.companyProfile} initialText={job.companyProfile} />}
-      <JobContentEditor label="Persyaratan" name="requirementsBlocks" limit={2000} disabled={pending}
+      <JobContentEditor emphasis links label="Persyaratan" name="requirementsBlocks" limit={2000} disabled={pending}
         initialBlocks={job.contentBlocks?.requirements} initialText={job.requirementsText} />
-      <JobContentEditor label="Deskripsi pekerjaan" name="descriptionBlocks" limit={3000} disabled={pending}
+      <JobContentEditor emphasis links label="Deskripsi pekerjaan" name="descriptionBlocks" limit={3000} disabled={pending}
         initialBlocks={job.contentBlocks?.description} initialText={job.description} />
       {job.applicationInstructions !== null && <label>Petunjuk cara melamar
         <textarea name="applicationInstructions" rows={3} maxLength={1500} defaultValue={job.applicationInstructions} />
@@ -168,7 +169,7 @@ export default function JobEditDialog({ id, categories, onSaved, onClose }) {
   return <dialog ref={dialog} className="job-posting-dialog job-posting-fullscreen" aria-labelledby="job-editor-heading" onClose={onClose}
     onCancel={event => { if (pending) event.preventDefault(); }}>
     <div className="dialog-heading">
-      <h2 id="job-editor-heading">Detail dan edit lowongan</h2>
+      <h2 id="job-editor-heading">Detail dan Edit Lowongan</h2>
       <button className="save-icon" type="button" aria-label="Tutup" disabled={pending} onClick={() => dialog.current.close()}><X size={20} /></button>
     </div>
     {job?.items && skills?.items ? <EditForm job={job.items} skills={skills.items} categories={categories} onPending={setPending}

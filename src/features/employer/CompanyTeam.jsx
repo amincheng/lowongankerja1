@@ -90,7 +90,7 @@ export default function CompanyTeam({ companyId, members, onMembersChange }) {
 
   return (
     <section className="company-team" aria-labelledby="company-team-title">
-      <h3 id="company-team-title">Tim perusahaan</h3>
+      <h3 id="company-team-title">Tim Perusahaan</h3>
       <ul>
         {members.map(member => <li key={member.id}>
           <div><strong>{member.email}</strong><span>{member.role === 'owner' ? 'Kepala tim' : 'Anggota'} · {membershipLabels[member.status]}</span></div>

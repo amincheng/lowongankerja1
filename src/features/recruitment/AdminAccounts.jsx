@@ -102,7 +102,7 @@ export default function AdminAccounts({ onChat, accountsRevision, onAccountUpdat
   }
 
   return <section className="dashboard-panel">
-    <h2>Akun pengguna dan moderasi chat</h2>
+    <h2>Akun Pengguna dan Moderasi Chat</h2>
     <form className="application" onSubmit={event => {
       event.preventDefault();
       setCursor(null);
@@ -151,7 +151,7 @@ export default function AdminAccounts({ onChat, accountsRevision, onAccountUpdat
       <button className="secondary" onClick={() => onChat()}>Lihat percakapan pengguna</button>
     </div>
     <form className="application account-form" onSubmit={purge}>
-      <h3>Hapus riwayat chat</h3>
+      <h3>Hapus Riwayat Chat</h3>
       <div className="form-columns">
         <label>Pengguna<select value={all ? 'all' : 'selected'} onChange={event => setAll(event.target.value === 'all')}>
           <option value="selected">Pengguna terpilih ({selected.length})</option>

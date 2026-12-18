@@ -70,7 +70,7 @@ recruiterAccessRequests.get('/requests', async (req, res) => {
   if (!page) return res.status(400).json({ error: 'Halaman tidak valid.' });
   const { rows } = await pool.query(
     `SELECT access.id, access.promotion_code AS code, access.scope, access.status, access.requested_at AS "requestedAt",
-       promotion.headline, promotion.display_name AS "displayName", companies.name AS company,
+       promotion.id AS "promotionId", promotion.headline, promotion.display_name AS "displayName", companies.name AS company,
        access.company_id AS "companyId", ${canStillAccess} AS available
      FROM promotion_access_requests AS access JOIN candidate_promotions AS promotion ON promotion.code = access.promotion_code
      JOIN users ON users.id = promotion.user_id JOIN companies ON companies.id = access.company_id

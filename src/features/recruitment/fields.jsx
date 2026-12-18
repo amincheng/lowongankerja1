@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { educationLabels } from '../../shared/candidateEducation.js';
 import { useSkillSearch } from '../../shared/useSkillSearch.js';
+import SkillSuggestions from '../promotions/SkillPicker.jsx';
 
 export const genderLabels = { male: 'Laki-laki', female: 'Perempuan' };
 export { educationLabels };
@@ -22,23 +23,27 @@ export function recruitmentFormValues(fields, skillIds) {
   };
 }
 
-export function RecruitmentFields({ catalog, skillIds, onSkillsChange, initial }) {
+export function RecruitmentFields({ catalog, skillIds, onSkillsChange, initial, companyContact, suggestSkills = false }) {
   const [whatsapp, setWhatsapp] = useState(Boolean(initial?.whatsapp));
   const [email, setEmail] = useState(Boolean(initial?.applicationEmail));
   return <>
     <fieldset className="profile-fields">
-      <legend>Cara melamar dan menghubungi</legend>
+      <legend>Cara Melamar dan Menghubungi</legend>
       <label className="recruitment-checkbox"><input type="checkbox" name="systemApply" defaultChecked={initial?.systemApply ?? true} /> Lamar lewat Lowongan1</label>
       <label className="recruitment-checkbox"><input type="checkbox" name="chatEnabled" defaultChecked={initial?.chatEnabled ?? false} /> Izinkan chat lewat Lowongan1</label>
       <label className="recruitment-checkbox"><input type="checkbox" checked={whatsapp} onChange={event => setWhatsapp(event.target.checked)} /> Izinkan WhatsApp</label>
       {whatsapp && <label>Nomor WhatsApp (contoh 6281234567890)
-        <input name="whatsapp" type="tel" pattern="[1-9][0-9]{7,14}" maxLength={15} defaultValue={initial?.whatsapp} required />
+        <input key={companyContact?.id} name="whatsapp" type="tel" pattern="[1-9][0-9]{7,14}" maxLength={15}
+          defaultValue={initial?.whatsapp ?? companyContact?.whatsapp} required />
       </label>}
       <label className="recruitment-checkbox"><input type="checkbox" checked={email} onChange={event => setEmail(event.target.checked)} /> Terima lamaran melalui email</label>
-      {email && <label>Email tujuan<input name="applicationEmail" type="email" maxLength={254} defaultValue={initial?.applicationEmail} required /></label>}
+      {email && <label>Email tujuan
+        <input key={companyContact?.id} name="applicationEmail" type="email" maxLength={254}
+          defaultValue={initial?.applicationEmail ?? companyContact?.email} required />
+      </label>}
     </fieldset>
     <fieldset className="profile-fields">
-      <legend>Persyaratan kandidat (opsional)</legend>
+      <legend>Persyaratan Kandidat (Opsional)</legend>
       <div className="form-columns">
         <label>Jenis kelamin<select name="gender" defaultValue={initial?.gender ?? ''}><SelectOptions labels={genderLabels} empty="Semua" /></select></label>
         <label>Pendidikan minimum<select name="education" defaultValue={initial?.education ?? ''}><SelectOptions labels={educationLabels} empty="Semua" /></select></label>
@@ -46,8 +51,10 @@ export function RecruitmentFields({ catalog, skillIds, onSkillsChange, initial }
         <label>Usia maksimum<input name="maxAge" type="number" min={15} max={100} defaultValue={initial?.maxAge} /></label>
         <label>Pengalaman kerja minimum (bulan)<input name="experience" type="number" min={0} max={960} defaultValue={initial?.experience} /></label>
       </div>
-      <SkillPicker catalog={catalog} skillIds={skillIds} onSkillsChange={onSkillsChange}
-        searchLabel="Cari skill wajib" selectLabel="Pilih skill wajib" />
+      {suggestSkills ? <SkillSuggestions catalog={catalog} skillIds={skillIds} onSkillsChange={onSkillsChange}
+        label="Keahlian (opsional)" showAllOnOpen limit={30} /> :
+        <SkillPicker catalog={catalog} skillIds={skillIds} onSkillsChange={onSkillsChange}
+          searchLabel="Cari skill wajib" selectLabel="Pilih skill wajib" />}
     </fieldset>
   </>;
 }

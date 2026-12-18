@@ -2,25 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { requestJson } from '../../shared/http.js';
 
-const siteOrigins = ['https://www.lowongan1.com', 'https://lowongan1.com',
-  'https://www.lowongankerja1.com', 'https://lowongankerja1.com'];
-
-const dateFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
-
-function messageBody(body) {
-  const urls = /(https?:\/\/[^\s/]+\/lowongan\/[a-z0-9-]+|(?<![\w/:])\/lowongan\/[a-z0-9-]+)/gi;
-  return body.split(urls).map((part, index) => {
-    if (index % 2 === 0) return part;
-    let url;
-    try {
-      url = new URL(part, window.location.origin);
-    } catch {
-      return part;
-    }
-    if (url.origin !== window.location.origin && !siteOrigins.includes(url.origin)) return part;
-    return <a key={index} href={url.href} target="_blank" rel="noreferrer">{part}</a>;
-  });
-}
+import ChatMessages from './ChatMessages.jsx';
 
 export default function ChatDialog({ initialThread, admin, onClose }) {
   const dialog = useRef(null);
@@ -115,7 +97,7 @@ export default function ChatDialog({ initialThread, admin, onClose }) {
 
   return <dialog ref={dialog} className="profile-dialog" onClose={onClose} aria-labelledby="chat-title">
     <div className="dialog-heading">
-      <h2 id="chat-title">{admin ? 'Pantau percakapan' : 'Chat rekrutmen'}</h2>
+      <h2 id="chat-title">{admin ? 'Pantau Percakapan' : 'Chat Rekrutmen'}</h2>
       <button className="save-icon" onClick={() => dialog.current.close()} aria-label="Tutup chat"><X size={20} /></button>
     </div>
     {threadId ? <>
@@ -134,18 +116,10 @@ export default function ChatDialog({ initialThread, admin, onClose }) {
           {thread.next && <button className="secondary" onClick={() => setOlder(thread.next)}>Pesan lebih lama</button>}
           {older && <button className="secondary" onClick={() => setOlder(null)}>Pesan terbaru</button>}
         </div>
-        <ul className="chat-messages" aria-label="Pesan">
-          {thread.messages.map(item => <li key={item.id} className={item.isMine ? 'own-message' : ''}>
-            <strong>{item.isMine ? 'Anda' : item.sender}</strong>
-            <time dateTime={item.createdAt}>{dateFormat.format(new Date(item.createdAt))} WIB</time>
-            <p>{messageBody(item.body)}</p>
-          </li>)}
-        </ul>
-        {!thread.messages.length && <p>Belum ada pesan.</p>}
+        <ChatMessages messages={thread.messages} />
         {!admin && thread.canSend === false && <p>Pengiriman pesan di percakapan ini dinonaktifkan.</p>}
         {!admin && thread.canSend !== false && <form className="application" onSubmit={send}>
           <label>Pesan<textarea value={message} maxLength={2000} rows={3} onChange={event => setMessage(event.target.value)} required /></label>
-          <p>Super Admin dapat meninjau percakapan untuk moderasi.</p>
           <button className="primary" disabled={pending || !message.trim()}>{pending ? 'Mengirim…' : 'Kirim pesan'}</button>
         </form>}
       </>}

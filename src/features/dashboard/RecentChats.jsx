@@ -7,7 +7,7 @@ export default function RecentChats({ onChat }) {
   const [revision, setRevision] = useState(0);
   const list = useLocationList('/api/auth/admin/chat/recent?revision=' + revision, 'threads');
   return <section className="dashboard-panel">
-    <h2>Chat terbaru</h2>
+    <h2>Chat Terbaru</h2>
     {!list && <p role="status">Memuat percakapan…</p>}
     {list?.error && <p role="alert">{list.error}</p>}
     {list?.items && (list.items.length ? <ul className="company-list">{list.items.map(thread => <li key={thread.id}>

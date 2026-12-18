@@ -87,7 +87,7 @@ export default function CompanyLocations({ endpoint, readOnly, onUpdated }) {
   }
 
   return <section className="company-team" aria-labelledby="company-locations-title">
-    <h3 id="company-locations-title">Lokasi perusahaan</h3>
+    <h3 id="company-locations-title">Lokasi Perusahaan</h3>
     {error ? <p role="alert">{error}</p> : !locations ? <p role="status">Memuat lokasi…</p> : (
       <>
         {locations.length ? <ul>

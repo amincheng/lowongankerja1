@@ -44,7 +44,7 @@ export default function StorageSettings() {
       <li><strong>Media website</strong><span>{statusLabel(status.media)}</span></li>
       <li><strong>Dokumen pribadi</strong><span>{statusLabel(status.documents)}</span></li>
     </ul>}
-    <h3>Tes simpan file</h3>
+    <h3>Tes Simpan File</h3>
     <form className="application account-form" onSubmit={event => { event.preventDefault(); run('test'); }}>
       <label>Bucket yang diuji
         <select value={testBucket} onChange={event => setTestBucket(event.target.value)} disabled={busy}>

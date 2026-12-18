@@ -62,7 +62,7 @@ export function jobEditorValues(form) {
 }
 
 export default function JobContentEditor({ label, name, limit, required = false, disabled, initialBlocks, initialText,
-  describedBy, invalid = false, onContentChange, showCharacterCount = true, richText = false }) {
+  describedBy, invalid = false, onContentChange, showCharacterCount = true, richText = false, emphasis = false, links = richText }) {
   const editor = useRef(null);
   const selection = useRef(null);
   const [length, setLength] = useState(0);
@@ -149,15 +149,19 @@ export default function JobContentEditor({ label, name, limit, required = false,
   return <div className="job-editor">
     <span className="job-editor-label">{label}{!required && ' (opsional)'}</span>
     <div className="job-editor-tools" role="group" aria-label={'Format ' + label.toLowerCase()}>
-      {richText && <>
+      {(richText || emphasis) && <>
         <button type="button" disabled={disabled} onMouseDown={event => event.preventDefault()}
           onClick={() => format('bold')}><Bold size={16} /> Tebal</button>
         <button type="button" disabled={disabled} onMouseDown={event => event.preventDefault()}
           onClick={() => format('italic')}><Italic size={16} /> Miring</button>
+      </>}
+      {links && <>
         <button type="button" disabled={disabled} onMouseDown={event => event.preventDefault()}
           onClick={addLink}><Link size={16} /> Tambah tautan</button>
         <button type="button" disabled={disabled} onMouseDown={event => event.preventDefault()}
           onClick={() => { setLinkError(''); format('unlink'); }}><Unlink size={16} /> Hapus tautan</button>
+      </>}
+      {richText && <>
         <button type="button" disabled={disabled} aria-pressed={heading === 'H2'}
           onMouseDown={event => event.preventDefault()} onClick={() => format('formatBlock', heading === 'H2' ? 'p' : 'h2')}>
           <Heading2 size={16} /> H2
@@ -176,7 +180,7 @@ export default function JobContentEditor({ label, name, limit, required = false,
       aria-describedby={[showCharacterCount && hint, describedBy].filter(Boolean).join(' ') || undefined}
       aria-invalid={invalid || length > limit || undefined}
       aria-disabled={disabled || undefined}
-      contentEditable={!disabled} data-job-content={name} data-limit={limit} data-rich-text={richText} onInput={update}
+      contentEditable={!disabled} data-job-content={name} data-limit={limit} data-rich-text={richText || emphasis || links} onInput={update}
       onKeyUp={rememberSelection} onMouseUp={rememberSelection} onBlur={rememberSelection}
       onPaste={event => {
         event.preventDefault();

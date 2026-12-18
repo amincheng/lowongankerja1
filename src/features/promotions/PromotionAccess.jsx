@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
+import { promotionPath } from '../../../server/public-slug.js';
 import { useLocationList } from '../../shared/LocationRegion.jsx';
 import { requestJson } from '../../shared/http.js';
-import { directoryPath, jsonOptions, ownApi, wibDate } from './PromotionFields.jsx';
+import { jsonOptions, ownApi, wibDate } from './PromotionFields.jsx';
 
 export const contactApi = '/api/auth/promotion-contact';
 export const scopes = { details: 'Lihat detail', whatsapp: 'Lihat WhatsApp' };
@@ -30,7 +31,7 @@ export function PromotionAccessInbox({ employer = false }) {
   }
 
   return <section className="dashboard-panel" id="permintaan-cari-kerja">
-    <h2>{employer ? 'Permintaan akses yang dikirim' : 'Permintaan akses iklan Cari Kerja'}</h2>
+    <h2>{employer ? 'Permintaan Akses yang Dikirim' : 'Permintaan Akses Iklan Cari Kerja'}</h2>
     {!employer && <p>Detail dan WhatsApp disetujui secara terpisah. Izin berlaku untuk akun perekrut dan perusahaan yang tercantum.</p>}
     {!result && <p role="status">Memuat permintaan…</p>}
     {(error || result?.error) && <p className="error" role="alert">{error || result.error}</p>}
@@ -44,7 +45,7 @@ export function PromotionAccessInbox({ employer = false }) {
         </div>
         <div className="account-actions">
           {employer && item.available &&
-            <a className="secondary" href={directoryPath + '/' + item.code + '?perusahaan=' + item.companyId}>Buka iklan</a>}
+            <a className="secondary" href={promotionPath(item.headline, item.promotionId) + '?perusahaan=' + item.companyId}>Buka iklan</a>}
           {!employer && item.status === 'pending' && <>
             <button type="button" className="primary" disabled={busy || !item.available}
               onClick={() => decide(item, 'approved')}>Setujui {item.scope === 'details' ? 'detail' : 'WhatsApp'}</button>

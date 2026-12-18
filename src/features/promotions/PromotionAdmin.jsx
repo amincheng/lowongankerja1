@@ -1,10 +1,11 @@
 import React, { useId, useState } from 'react';
+import { promotionPath } from '../../../server/public-slug.js';
 import { requestJson } from '../../shared/http.js';
 import { useLocationList } from '../../shared/LocationRegion.jsx';
 import StatusUpdate from '../../shared/StatusUpdate.jsx';
 import JobContentEditor, { jobEditorValues } from '../jobs/JobContentEditor.jsx';
 import { promotionHeadlineLimit, promotionSummaryLength, promotionWordCount, promotionWordLimit } from '../../../server/promotion-word-limit.js';
-import { availabilityOptions, directoryPath, educationOptions, experienceOptions, genderOptions,
+import { availabilityOptions, educationOptions, experienceOptions, genderOptions,
   jsonOptions, optionLabel, promotionPaymentDuration, promotionStatuses, rupiah, TaxonomyFields, wibDate } from './PromotionFields.jsx';
 
 const base = '/api/auth/admin/promotions';
@@ -88,7 +89,7 @@ function ReviewEditor({ ad, code, categories, busy, listing, onModerate, onRevie
   }
 
   return <section className="dashboard-panel">
-    <h3>Edit iklan untuk moderasi</h3>
+    <h3>Edit Iklan untuk Moderasi</h3>
     {ad.photoVersion && <img className="promotion-portrait" src={base + '/' + code + '/review/photo/' + ad.version}
       alt="Foto pada iklan yang ditinjau" />}
     <dl className="promotion-details">{values.map(([label, value]) =>
@@ -233,7 +234,7 @@ export default function PromotionAdmin() {
     {result?.items?.items.length === 0 && <p>Belum ada iklan.</p>}
     {result?.items?.items.length > 0 && <div className="promotion-admin-list">{result.items.items.map(ad =>
       <article key={ad.id}>
-        <div><strong>{ad.active ? <a href={directoryPath + '/' + ad.code}>{ad.headline}</a> : ad.headline}</strong>
+        <div><strong>{ad.active ? <a href={promotionPath(ad.headline, ad.id)}>{ad.headline}</a> : ad.headline}</strong>
           <p>{ad.email} · {statusLabel(ad)}</p>
           <p>Kode iklan <code>{ad.code}</code></p>
           <p>Input {wibDate(ad.createdAt)}</p>

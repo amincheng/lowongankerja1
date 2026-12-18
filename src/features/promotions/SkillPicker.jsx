@@ -3,10 +3,8 @@ import { normalizeSynonym } from '../../../server/search-synonyms.js';
 import SuggestionInput from '../../shared/SuggestionInput.jsx';
 import { useSkillSearch } from '../../shared/useSkillSearch.js';
 
-const limit = 20;
-
 export default function SkillPicker({ catalog, skillIds, onSkillsChange, label = 'Cari skill',
-  placeholder = 'Contoh Excel, accounting, atau React' }) {
+  placeholder = 'Contoh Excel, accounting, atau React', limit = 20, showAllOnOpen = false }) {
   const [query, setQuery] = useState('');
   const { matches, loading } = useSkillSearch(query);
   const term = normalizeSynonym(query);
@@ -22,11 +20,17 @@ export default function SkillPicker({ catalog, skillIds, onSkillsChange, label =
     return normalized.includes(term) ? 2 : 3;
   }
 
+  function matchingSkills(items) {
+    const results = items.filter(matches).sort((a, b) => relevance(a.name) - relevance(b.name));
+    return showAllOnOpen ? results : results.slice(0, 12);
+  }
+
   return <>
     <SuggestionInput label={label} placeholder={placeholder}
-      options={options} minChars={2} onQueryChange={setQuery} loading={loading}
+      options={options} minChars={showAllOnOpen ? 1 : 2} showAllOnOpen={showAllOnOpen}
+      onQueryChange={setQuery} loading={loading}
       disabled={skillIds.length >= limit} onChange={value => onSkillsChange([...skillIds, Number(value)])}
-      getMatches={items => items.filter(matches).sort((a, b) => relevance(a.name) - relevance(b.name)).slice(0, 12)} />
+      getMatches={matchingSkills} />
     {skillIds.length >= limit && <small role="status">Maksimal {limit} skill.</small>}
     {skillIds.length > 0 && <ul className="promotion-chips" aria-label="Skill yang dipilih">
       {skillIds.map(id => {

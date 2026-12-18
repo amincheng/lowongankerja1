@@ -73,7 +73,7 @@ adminPeople.get('/employers/:userId', loadAccount('employer'), async (_req, res)
 adminPeople.use('/companies/:companyId', async (req, res, next) => {
   const id = positiveId(req.params.companyId);
   const { rows: [company] } = await pool.query(
-    `SELECT id, name, industry, location, website, description, address, email, opening_template AS "openingTemplate",
+    `SELECT id, name, industry, location, website, description, address, email, whatsapp, opening_template AS "openingTemplate",
        employer_type AS "employerType", profile_region AS "profileRegion", ${companyLogoUrl} AS "logoUrl"
      FROM companies WHERE id = $1`, [id]
   );
@@ -108,19 +108,20 @@ adminPeople.put('/companies/:companyId/owners/:userId', async (req, res) => {
 });
 
 adminPeople.put('/companies/:companyId', async (req, res) => {
-  const { error, values, address, email, openingTemplate, employerType } = companyValues(req.body ?? {}, true, 3000);
+  const { error, values, address, email, whatsapp, openingTemplate, employerType } = companyValues(req.body ?? {}, true, 3000);
   if (error) return res.status(400).json({ error });
   const region = await companyProfileRegion(req.body?.profileRegion);
   if (region.error) return res.status(400).json({ error: region.error });
   const { rows: [company] } = await pool.query(
     `UPDATE companies SET name = $2, industry = $3, location = COALESCE($12, $4), website = $5, description = $6,
        employer_type = COALESCE($7, employer_type), address = COALESCE($8, address), email = COALESCE($9, email),
-       opening_template = COALESCE($10, opening_template), profile_region = COALESCE($11, profile_region)
+       opening_template = COALESCE($10, opening_template), profile_region = COALESCE($11, profile_region),
+       whatsapp = COALESCE($13, whatsapp)
      WHERE id = $1
-     RETURNING id, name, industry, location, website, description, address, email, opening_template AS "openingTemplate",
+     RETURNING id, name, industry, location, website, description, address, email, whatsapp, opening_template AS "openingTemplate",
        employer_type AS "employerType", profile_region AS "profileRegion", ${companyLogoUrl} AS "logoUrl"`,
     [res.locals.company.id, ...values, employerType ?? null, address, email, openingTemplate,
-      region.profileRegion ?? null, region.location ?? null]
+      region.profileRegion ?? null, region.location ?? null, whatsapp]
   );
   if (!company) return res.status(404).json({ error: 'Profil pemberi kerja tidak ditemukan.' });
   res.json({ company });

@@ -297,10 +297,10 @@ auth.post(['/login', '/resend-activation'], async (req, res) => {
       DELETE FROM sessions WHERE expires_at <= now() OR token_hash = $4
     )
     INSERT INTO sessions (token_hash, user_id, expires_at)
-    SELECT $1, id, $3 FROM users WHERE id = $2 AND active FOR SHARE`,
-    [digest(token), user.id, new Date(Date.now() + sessionDuration), readSession(req)]
+    SELECT $1, id, $3 FROM users WHERE id = $2 AND active AND password_hash = $5 FOR SHARE`,
+    [digest(token), user.id, new Date(Date.now() + sessionDuration), readSession(req), user.password_hash]
   );
-  if (!rowCount) return res.status(403).json({ error: 'Akun ini dinonaktifkan. Hubungi pengelola situs.' });
+  if (!rowCount) return res.status(403).json({ error: 'Akses akun berubah saat masuk. Silakan coba lagi.' });
   res.cookie(sessionCookie, token, { ...cookieOptions, maxAge: sessionDuration });
   res.json({ user: { email: user.email, role: user.role } });
 });
@@ -335,6 +335,51 @@ auth.post('/setup-employer', async (req, res) => {
   if (!rowCount) return res.status(401).json({ error: invalid });
   attempt.count--;
   res.json({ email: email.trim().toLowerCase() });
+});
+
+auth.put('/password', async (req, res) => {
+  const user = await sessionUser(req);
+  if (!user) return res.status(401).json({ error: 'Masuk untuk mengganti kata sandi.' });
+  if (user.role !== 'employer') return res.status(403).json({ error: 'Pengaturan ini tersedia untuk akun pemberi kerja.' });
+
+  const { currentPassword, password } = req.body ?? {};
+  if (typeof currentPassword !== 'string' || !currentPassword.length || currentPassword.length > 256 ||
+      typeof password !== 'string' || password.length < 6 || password.length > 256 || password === currentPassword) {
+    return res.status(400).json({ error: 'Isi kata sandi saat ini dan buat kata sandi baru yang berbeda, minimal 6 karakter.' });
+  }
+  const attempt = loginAttempt(req, res);
+  if (!attempt) return;
+  const { rows: [account] } = await pool.query(
+    "SELECT password_hash FROM users WHERE id = $1 AND role = 'employer' AND active AND archived_at IS NULL", [user.id]
+  );
+  const valid = await verifyPassword(currentPassword, account?.password_hash ?? invalidPasswordHash);
+  if (!account || !valid) return res.status(400).json({ error: 'Kata sandi saat ini salah.' });
+
+  const hash = await hashPassword(password);
+  const tokenHash = readSession(req);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rowCount } = await client.query(
+      `UPDATE users SET password_hash = $2
+       WHERE id = $1 AND password_hash = $3 AND role = 'employer' AND active AND archived_at IS NULL
+         AND EXISTS (SELECT FROM sessions WHERE user_id = $1 AND token_hash = $4 AND expires_at > now())`,
+      [user.id, hash, account.password_hash, tokenHash]
+    );
+    if (!rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Akses akun berubah. Masuk kembali sebelum mengganti kata sandi.' });
+    }
+    await client.query('DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2', [user.id, tokenHash]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+  attempt.count--;
+  res.json({ message: 'Kata sandi berhasil diganti.' });
 });
 
 auth.get('/session', async (req, res) => {

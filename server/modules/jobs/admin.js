@@ -30,7 +30,7 @@ jobEditor.get('/:jobId', async (req, res) => {
        premium_until AS "premiumUntil", content_revision AS revision, jobs.content_blocks AS "contentBlocks",
        staff_job_postings.opening, staff_job_postings.requirements_text AS "requirementsText",
        staff_job_postings.company_profile AS "companyProfile", staff_job_postings.application_instructions AS "applicationInstructions",
-       json_build_object('systemApply', system_apply, 'chatEnabled', chat_enabled, 'whatsapp', whatsapp,
+       json_build_object('systemApply', system_apply, 'chatEnabled', chat_enabled, 'whatsapp', jobs.whatsapp,
          'applicationEmail', application_email, 'gender', required_gender, 'minAge', min_age, 'maxAge', max_age,
          'education', min_education, 'experience', min_experience_months,
          'skillIds', COALESCE((SELECT json_agg(skill_id ORDER BY skill_id) FROM job_required_skills WHERE job_id = jobs.id), '[]')) AS recruitment,

@@ -95,7 +95,7 @@ export default function PackageAdministration() {
   }
 
   return <section className="dashboard-panel">
-    <h2>Master paket dan kuota iklan</h2>
+    <h2>Master Paket dan Kuota Iklan</h2>
     <label className="select" aria-label="Pilih paket">
       <select aria-label="Pilih paket" value={selectedPackage} disabled={busy} onChange={event => {
         const item = catalog?.items?.find(entry => entry.code === event.target.value);
@@ -127,7 +127,7 @@ export default function PackageAdministration() {
       </div>
     </form>
 
-    <h3>Kuota per perusahaan</h3>
+    <h3>Kuota per Perusahaan</h3>
     <form className="application" onSubmit={event => {
       event.preventDefault();
       setQuery(search);
@@ -169,10 +169,10 @@ export default function PackageAdministration() {
         <button className="primary" disabled={busy || grantable.length === 0}>Tambahkan kuota</button>
       </form>
       {data && <>
-        <h3>Kuota tersedia</h3>
+        <h3>Kuota Tersedia</h3>
         <ul className="company-list">{data.options.map(option => <li key={option.key}>{creditLabel(option)}</li>)}</ul>
         {!data.options.length && <p>Belum ada kuota aktif.</p>}
-        <h3>Pemberian kuota dan pembayaran</h3>
+        <h3>Pemberian Kuota dan Pembayaran</h3>
         <ul className="company-list">{data.grants.map(item => <li key={item.id}>
           <div><strong>{item.packageName}</strong>
             <p>{item.used} dari {item.quantity ?? 'tanpa batas'} terpakai
@@ -186,7 +186,7 @@ export default function PackageAdministration() {
           }}>Cabut sisa kuota</button>}
         </li>)}</ul>
         <Pagination cursor={grantCursor} next={data.grantsNext} onChange={setGrantCursor} />
-        <h3>Riwayat pemakaian</h3>
+        <h3>Riwayat Pemakaian</h3>
         <UsageHistory entries={data.usage} />
         <Pagination cursor={usageCursor} next={data.next} onChange={setUsageCursor} />
       </>}

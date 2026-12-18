@@ -1,11 +1,33 @@
+import { safeArticleHref } from '../../article-content.js';
 import { validEmail } from '../recruitment/rules.js';
 import { pool } from '../../database/pool.js';
 import { domicileCountryName } from '../../country-codes.js';
+import { normalizeIndonesianMobile } from '../../indonesian-mobile.js';
 import { isDistrictCode, regionCodes } from '../locations/tags.js';
 
 export const validEmployerType = value => ['company', 'individual'].includes(value);
 
 const companyFields = { name: 120, industry: 120, location: 250, website: 500 };
+
+export function companyContactValues(website = '', whatsapp = '') {
+  if (typeof website !== 'string' || website.length > 500) {
+    return { error: 'Alamat situs perusahaan maksimal 500 karakter.' };
+  }
+  const address = website.trim();
+  const url = address ? safeArticleHref(address) : '';
+  if (address && (!url || url.startsWith('/'))) {
+    return { error: 'Alamat situs perusahaan harus menggunakan HTTP atau HTTPS.' };
+  }
+  if (typeof whatsapp !== 'string' || whatsapp.length > 35) {
+    return { error: 'Isi nomor WhatsApp perusahaan yang valid.' };
+  }
+  const phone = whatsapp.trim();
+  const number = (normalizeIndonesianMobile(phone) ?? phone).replace(/^\+/, '');
+  if (phone && !/^[1-9]\d{7,14}$/.test(number)) {
+    return { error: 'Gunakan nomor WhatsApp dengan kode negara, misalnya 6281234567890.' };
+  }
+  return { website: address, whatsapp: number };
+}
 
 export function companyValues(data, nameRequired, descriptionLimit = 2000) {
   const fields = Object.entries({ ...companyFields, description: descriptionLimit });
@@ -16,11 +38,9 @@ export function companyValues(data, nameRequired, descriptionLimit = 2000) {
       (nameRequired && !data.name.trim())) {
     return { error: nameRequired ? 'Isi nama perusahaan dan periksa kembali data lainnya.' : 'Periksa kembali data perusahaan.' };
   }
-  const website = data.website.trim();
-  if (website && !['https:', 'http:'].includes(URL.parse(website)?.protocol)) {
-    return { error: 'Alamat situs perusahaan harus menggunakan HTTP atau HTTPS.' };
-  }
-  const { address, email, openingTemplate } = data;
+  const { address, email, openingTemplate, whatsapp } = data;
+  const contact = companyContactValues(data.website, whatsapp);
+  if (contact.error) return contact;
   if (openingTemplate !== undefined &&
       (typeof openingTemplate !== 'string' || openingTemplate.length > 1000 || openingTemplate.includes('\0'))) {
     return { error: 'Template paragraf pembuka maksimal 1.000 karakter.' };
@@ -33,7 +53,8 @@ export function companyValues(data, nameRequired, descriptionLimit = 2000) {
     return { error: 'Isi email perusahaan yang valid.' };
   }
   return { values: fields.map(([key]) => data[key].trim()), employerType: data.employerType,
-    address: address?.trim() ?? null, email: email?.trim() ?? null, openingTemplate: openingTemplate?.trim() ?? null };
+    address: address?.trim() ?? null, email: email?.trim() ?? null, whatsapp: whatsapp === undefined ? null : contact.whatsapp,
+    openingTemplate: openingTemplate?.trim() ?? null };
 }
 
 export async function companyProfileRegion(region) {

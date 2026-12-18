@@ -22,8 +22,8 @@ function ArticleCover({ article, thumbnail = false }) {
   </figure>;
 }
 
-function ArticleLine({ text, runs }) {
-  if (!runs?.length) return <ArticleText text={text} />;
+function ArticleLine({ text, runs, autoLink = true }) {
+  if (!runs?.length) return autoLink ? <ArticleText text={text} /> : text;
   return runs.map((run, index) => {
     let content = run.text;
     if (run.bold) content = <strong>{content}</strong>;
@@ -42,7 +42,25 @@ function ArticleBlock({ block }) {
     </li>)}</List>;
   }
   const Element = block.type === 'heading' ? 'h2' : block.type === 'subheading' ? 'h3' : 'p';
-  return <Element><ArticleLine text={block.text} runs={block.inline?.[0]} /></Element>;
+  return <Element>
+    <ArticleLine text={block.text} runs={block.inline?.[0]} autoLink={block.type !== 'heading'} />
+  </Element>;
+}
+
+export function ArticleBody({ article }) {
+  return <div className="article-body">
+    {article.body.map((block, index) => <ArticleBlock key={index} block={block} />)}
+    {article.links?.length > 0 && <section>
+      <h2>Baca Juga</h2>
+      <ul>{article.links.map(link => <li key={link.href}><a href={link.href}>{link.label}</a></li>)}</ul>
+    </section>}
+    {article.related && <p>Baca juga{' '}
+      <a href={'/artikel/' + article.related.slug + localeQuery(article.locale)}>{article.related.title}</a>
+    </p>}
+    {article.jobCategory && <p>
+      <a href={jobPageHref(article.jobCategory)}>Lihat lowongan di bidang {article.jobCategory.name}</a>
+    </p>}
+  </div>;
 }
 
 function ArticleList({ articles }) {
@@ -174,21 +192,7 @@ export default function ArticlePage({ slug, categoryCode }) {
           {article.excerpt && article.excerpt !== articleExcerpt(article.body) && <p><ArticleText text={article.excerpt} /></p>}
         </header>
         <ArticleCover article={article} />
-        <div className="article-body">
-          {article.body.map((block, index) => <ArticleBlock key={index} block={block} />)}
-          {article.links?.length > 0 && <section>
-            <h2>Baca juga</h2>
-            <ul>{article.links.map(link => <li key={link.href}><a href={link.href}>{link.label}</a></li>)}</ul>
-          </section>}
-          {article.related && <p>Baca juga{' '}
-            <a href={'/artikel/' + article.related.slug + localeQuery(article.locale)}>
-              {article.related.title}
-            </a>
-          </p>}
-          {article.jobCategory && <p>
-            <a href={jobPageHref(article.jobCategory)}>Lihat lowongan di bidang {article.jobCategory.name}</a>
-          </p>}
-        </div>
+        <ArticleBody article={article} />
       </article>
     ) : loadingOrError}
   </main>;

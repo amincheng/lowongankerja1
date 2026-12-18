@@ -160,14 +160,14 @@ function JobDetails({ job, user, checkingSession, onSignIn, onChat }) {
       {(job.description || job.contentBlocks?.description?.length > 0) &&
         <JobContent text={job.description} blocks={job.contentBlocks?.description} />}
       {(job.requirementsText || job.contentBlocks?.requirements?.length > 0 || criteria.length > 0) && <section className="job-company-profile">
-        <h2>Persyaratan kandidat</h2>
+        <h2>Persyaratan Kandidat</h2>
         {(job.requirementsText || job.contentBlocks?.requirements?.length > 0) &&
           <JobContent text={job.requirementsText} blocks={job.contentBlocks?.requirements} />}
         {criteria.length > 0 && <ul>{criteria.map(criterion => <li key={criterion}>{criterion}</li>)}</ul>}
       </section>}
       {job.workLocations?.length > 0 && (
         <section className="job-company-profile">
-          <h2>Lokasi kerja</h2>
+          <h2>Lokasi Kerja</h2>
           <ul className="job-locations">
             {job.workLocations.map(location => <li key={location.id}>
               <strong>{[location.district, location.city, location.province].filter(Boolean).join(', ')}</strong>
@@ -183,7 +183,7 @@ function JobDetails({ job, user, checkingSession, onSignIn, onChat }) {
       )}
       {!job.workLocations?.length && job.locations?.length > 0 && (
         <section className="job-company-profile">
-          <h2>Lokasi kerja</h2>
+          <h2>Lokasi Kerja</h2>
           <ul className="job-locations">
             {job.locations.map(location => <li key={location.id}>
               <strong className="location-tag">{location.label}</strong>
@@ -201,7 +201,7 @@ function JobDetails({ job, user, checkingSession, onSignIn, onChat }) {
           {job.contentBlocks?.companyProfile?.length > 0
             ? <JobContent blocks={job.contentBlocks.companyProfile} />
             : job.company_profile.description && <p className="company-description">{job.company_profile.description}</p>}
-          {job.company_profile.website && <a className="dashboard-link" href={job.company_profile.website} target="_blank" rel="noreferrer">Situs perusahaan</a>}
+          {job.company_profile.website && <a className="dashboard-link" href={job.company_profile.website} target="_blank" rel="nofollow noreferrer">Situs perusahaan</a>}
         </section>
       )}
       {!user && !checkingSession && <button className="primary" onClick={onSignIn}>Masuk atau daftar untuk melamar</button>}
@@ -215,16 +215,16 @@ function JobDetails({ job, user, checkingSession, onSignIn, onChat }) {
             <button className="secondary" disabled={contactPending} onClick={() => openContact(false)}>
               {job.hasApplicationInstructions ? 'Lihat cara melamar' : 'Lihat kontak lamaran'}
             </button>}
-          {contact?.whatsapp && <a className="secondary" href={'https://wa.me/' + contact.whatsapp} target="_blank" rel="noreferrer">WhatsApp</a>}
-          {contact?.email && <a className="secondary" href={'mailto:' + encodeURIComponent(contact.email).replace('%40', '@')}>Kirim email lamaran</a>}
+          {contact?.whatsapp && <a className="secondary" href={'https://wa.me/' + contact.whatsapp} target="_blank" rel="nofollow noreferrer">WhatsApp</a>}
+          {contact?.email && <a className="secondary" href={'mailto:' + encodeURIComponent(contact.email).replace('%40', '@')} rel="nofollow">Kirim email lamaran</a>}
         </div>
         {contact?.instructions && <section className="job-company-profile">
-          <h2>Cara melamar</h2>
+          <h2>Cara Melamar</h2>
           <p className="description">{contact.instructions}</p>
         </section>}
         {success ? <p className="success" role="status"><Check size={18} />{success}</p> : applying && (
           <form className="application" onSubmit={submit}>
-            <h2>{job.demo ? 'Kirim lamaran demo' : 'Kirim lamaran'}</h2>
+            <h2>{job.demo ? 'Kirim Lamaran Demo' : 'Kirim Lamaran'}</h2>
             {job.demo && <p>Gunakan data contoh. Lamaran disimpan di database situs dan tidak dikirim ke perusahaan.</p>}
             {!job.demo && <p>Jenis kelamin, umur, pendidikan, pengalaman, dan skill dari profil akan disertakan untuk penyaringan.</p>}
             <label>Nama lengkap<input name="name" maxLength={120} required /></label>

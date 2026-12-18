@@ -21,7 +21,7 @@ export default function CandidatePortrait({ photoUrl, zoomable = false }) {
     </button>
     <dialog ref={dialog} className="promotion-photo-dialog" aria-labelledby={titleId}>
       <div className="dialog-heading">
-        <h2 id={titleId}>Foto kandidat</h2>
+        <h2 id={titleId}>Foto Kandidat</h2>
         <form method="dialog">
           <button type="submit" className="save-icon" aria-label="Tutup foto"><X size={20} /></button>
         </form>

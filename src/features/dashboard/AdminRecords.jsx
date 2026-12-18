@@ -41,7 +41,7 @@ export default function AdminRecords({ kind, onUpdated }) {
   }
 
   return <section className="dashboard-panel">
-    <h2>{companies ? 'Daftar perusahaan' : 'Daftar lamaran'}</h2>
+    <h2>{companies ? 'Daftar Perusahaan' : 'Daftar Lamaran'}</h2>
     <form className="application" onSubmit={event => {
       event.preventDefault();
       setQ(search);
@@ -65,7 +65,7 @@ export default function AdminRecords({ kind, onUpdated }) {
       </> : <div>
         <strong>{item.name} · {item.title}</strong><p>{item.email} · {item.company}{item.jobDeleted && ' · Lowongan dihapus'}</p>
         <p>{date.format(new Date(item.createdAt))} WIB</p>
-        {item.message && <details><summary>Lihat pesan lamaran</summary><p className="company-description">{item.message}</p></details>}
+        {item.message && <details><summary>Lihat Pesan Lamaran</summary><p className="company-description">{item.message}</p></details>}
       </div>}
     </li>)}</ul> : <p>Tidak ada data yang cocok.</p>)}
     <div className="account-actions">

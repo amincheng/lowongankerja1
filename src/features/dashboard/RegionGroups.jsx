@@ -70,7 +70,7 @@ export default function RegionGroups() {
   }
 
   return <section className="dashboard-panel">
-    <h2>Grup wilayah pencarian</h2>
+    <h2>Grup Wilayah Pencarian</h2>
     <form className="application" onSubmit={save}>
       <label>Grup wilayah
         <select value={group.id ?? ''} disabled={saving} onChange={event => select(event.target.value)}>
@@ -88,7 +88,7 @@ export default function RegionGroups() {
           setGroup(previous => ({ ...previous, cities: previous.cities.filter(item => cityKey(item) !== cityKey(city)) }))}>Keluarkan</button>
       </li>)}</ul> : <p>Belum ada kota dalam grup ini.</p>}
       <fieldset className="profile-fields" disabled={saving}>
-        <legend>Tambah kota anggota</legend>
+        <legend>Tambah Kota Anggota</legend>
         <LocationRegion region={region} onChange={values => setRegion(previous => ({ ...previous, ...values }))}
           showDistrict={false} required={false} disabled={saving} />
         <button type="button" className="secondary" onClick={addCity}

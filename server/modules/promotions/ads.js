@@ -12,7 +12,7 @@ export const promotionStatus = `CASE WHEN moderated_at IS NOT NULL THEN 'hidden'
       ELSE 'draft' END
     WHEN published_at IS NULL THEN 'draft' ELSE 'active' END`;
 
-export const privateFields = `code, display_name AS "displayName", headline, location, summary, summary_blocks AS "summaryBlocks",
+export const privateFields = `id, code, display_name AS "displayName", headline, location, summary, summary_blocks AS "summaryBlocks",
   category, subcategory_id AS "subcategoryId", details, whatsapp_number AS whatsapp,
   whatsapp_visible AS "whatsappVisible", chat_allowed AS "chatAllowed", contact_email AS "contactEmail",
   (share_cv AND EXISTS (SELECT FROM candidate_cv_files AS cv WHERE cv.id = shared_cv_id AND cv.is_current)) AS "shareCv",

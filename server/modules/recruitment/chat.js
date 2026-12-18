@@ -4,7 +4,7 @@ import { positiveId } from '../access/policy.js';
 import { requireSuperAdmin, sessionUser } from '../auth/routes.js';
 import { recruiterMembership, validDate, validId } from './rules.js';
 import { publicListing } from '../job-packages/credits.js';
-import { promotionVisible, validPromotionCode } from '../promotions/visibility.js';
+import { activeCandidate, promotionVisible, validPromotionCode } from '../promotions/visibility.js';
 
 export const recruitment = Router();
 export const chatAdmin = Router();
@@ -75,8 +75,9 @@ function readThread(admin) {
            CASE WHEN $2 THEN users.email WHEN message.sender_id = allowed.seeker_id THEN allowed.seeker ELSE allowed.company END AS sender
          FROM allowed JOIN recruitment_messages AS message ON message.conversation_id = allowed.id
          JOIN users ON users.id = message.sender_id
-         WHERE ($4::integer IS NULL OR message.id < $4)
-         ORDER BY message.id DESC LIMIT 51
+         LEFT JOIN recruitment_messages AS cursor ON cursor.id = $4 AND cursor.conversation_id = allowed.id
+         WHERE ($4::integer IS NULL OR (message.created_at, message.id) < (cursor.created_at, cursor.id))
+         ORDER BY message.created_at DESC, message.id DESC LIMIT 51
        )
        SELECT allowed.id, company, job, seeker,
          EXISTS (SELECT FROM users AS actor WHERE actor.id = $1 AND actor.active AND actor.chat_suspended_at IS NULL)
@@ -90,7 +91,7 @@ function readThread(admin) {
            WHERE participant.id IN (allowed.seeker_id, allowed.created_by)
              OR EXISTS (SELECT 1 FROM recruitment_messages WHERE conversation_id = allowed.id AND sender_id = participant.id)
          ), '[]') END AS participants,
-         COALESCE((SELECT json_agg(page ORDER BY id DESC) FROM page), '[]') AS messages
+         COALESCE((SELECT json_agg(page ORDER BY "createdAt" DESC, id DESC) FROM page), '[]') AS messages
        FROM allowed`,
       [admin ? res.locals.adminId : res.locals.recruitmentUser.id, admin, thread, cursor]
     );
@@ -102,6 +103,102 @@ function readThread(admin) {
 }
 
 recruitment.get('/chat', listThreads(false));
+recruitment.get('/chat/inbox', async (req, res) => {
+  const actor = res.locals.recruitmentUser;
+  const { before = '', q = '' } = req.query;
+  const cursor = before === '' ? null : positiveId(before);
+  if (actor.role !== 'employer') return res.status(403).json({ error: 'Kotak masuk ini tersedia untuk pemberi kerja.' });
+  if ((before !== '' && !cursor) || typeof q !== 'string' || q.length > 120 || q.includes('\0')) {
+    return res.status(400).json({ error: 'Filter chat tidak valid.' });
+  }
+  const { rows } = await pool.query(
+    `WITH visible_threads AS (
+       SELECT conversation.id, companies.name AS company, jobs.title AS job, ${seekerName} AS seeker,
+         last.preview, COALESCE(last.created_at, conversation.created_at) AS "activityAt",
+         COALESCE(last.id, 0) AS "lastMessageId", last.is_mine AS "isMine"
+       FROM company_memberships AS membership
+       JOIN recruitment_conversations AS conversation ON conversation.company_id = membership.company_id
+       JOIN companies ON companies.id = conversation.company_id
+       LEFT JOIN jobs ON jobs.id = conversation.job_id
+       LEFT JOIN job_seeker_profiles AS profile ON profile.user_id = conversation.seeker_id
+       LEFT JOIN LATERAL (
+         SELECT message.id, message.created_at, message.sender_id = $1 AS is_mine,
+           CASE WHEN char_length(message.body) > 160 THEN left(message.body, 159) || '…'
+             ELSE message.body END AS preview
+         FROM recruitment_messages AS message WHERE message.conversation_id = conversation.id
+         ORDER BY message.created_at DESC, message.id DESC LIMIT 1
+       ) AS last ON true
+       WHERE membership.user_id = $1 AND ${recruiterMembership}
+     )
+     SELECT thread.*
+     FROM visible_threads AS thread
+     LEFT JOIN visible_threads AS cursor ON cursor.id = $2
+     WHERE (cursor.id IS NULL OR (thread."activityAt", thread."lastMessageId", thread.id) <
+       (cursor."activityAt", cursor."lastMessageId", cursor.id))
+       AND strpos(lower(concat_ws(' ', thread.seeker, thread.company, thread.job)), lower($3)) > 0
+     ORDER BY thread."activityAt" DESC, thread."lastMessageId" DESC, thread.id DESC LIMIT 26`,
+    [actor.id, cursor, q.trim()]
+  );
+  res.json({ threads: rows.slice(0, 25), next: rows.length > 25 ? rows[24].id : null });
+});
+
+recruitment.get('/chat/promotion/:code/threads', async (req, res) => {
+  const actor = res.locals.recruitmentUser;
+  const { before = '' } = req.query;
+  const cursor = before === '' ? null : positiveId(before);
+  if (actor.role !== 'job_seeker') return res.status(403).json({ error: 'Riwayat ini tersedia untuk pemilik iklan.' });
+  if (!validPromotionCode(req.params.code) || (before !== '' && !cursor)) {
+    return res.status(400).json({ error: 'Iklan atau halaman percakapan tidak valid.' });
+  }
+  const { rows } = await pool.query(
+    `SELECT thread.*
+     FROM candidate_promotions AS promotion
+     LEFT JOIN LATERAL (
+       SELECT conversation.id, companies.name AS company, last.id AS "lastMessageId",
+         last.preview, last."sentAt", last."isMine"
+       FROM recruitment_conversations AS conversation
+       JOIN companies ON companies.id = conversation.company_id
+       JOIN LATERAL (
+         SELECT message.id, CASE WHEN char_length(message.body) > 160
+           THEN left(message.body, 159) || '…' ELSE message.body END AS preview,
+           message.created_at AS "sentAt", message.sender_id = $1 AS "isMine"
+         FROM recruitment_messages AS message WHERE message.conversation_id = conversation.id
+         ORDER BY message.id DESC LIMIT 1
+       ) AS last ON true
+       WHERE conversation.seeker_id = promotion.user_id AND conversation.job_id IS NULL
+         AND ($3::integer IS NULL OR last.id < $3)
+       ORDER BY last.id DESC LIMIT 21
+     ) AS thread ON true
+     WHERE promotion.code = $2 AND promotion.user_id = $1
+     ORDER BY thread."lastMessageId" DESC`,
+    [actor.id, req.params.code, cursor]
+  );
+  if (!rows.length) return res.status(404).json({ error: 'Iklan Cari Kerja tidak ditemukan.' });
+  const threads = rows[0].id ? rows.slice(0, 20) : [];
+  res.json({ threads, next: rows.length > 20 ? threads[19].lastMessageId : null });
+});
+
+recruitment.get('/chat/promotion/:code', async (req, res) => {
+  const actor = res.locals.recruitmentUser;
+  const company = positiveId(req.query.companyId);
+  if (actor.role !== 'employer') return res.status(403).json({ error: 'Riwayat ini tersedia untuk pemberi kerja.' });
+  if (!company || !validPromotionCode(req.params.code)) {
+    return res.status(400).json({ error: 'Pilih perusahaan dan iklan Cari Kerja yang valid.' });
+  }
+  const { rows: [entry] } = await pool.query(
+    `SELECT conversation.id AS "threadId"
+     FROM candidate_promotions AS promotion
+     JOIN users ON users.id = promotion.user_id
+     JOIN company_memberships AS membership ON membership.company_id = $2 AND membership.user_id = $1
+     LEFT JOIN recruitment_conversations AS conversation ON conversation.company_id = membership.company_id
+       AND conversation.seeker_id = promotion.user_id AND conversation.job_id IS NULL
+     WHERE promotion.code = $3 AND ${promotionVisible} AND ${activeCandidate} AND ${recruiterMembership}`,
+    [actor.id, company, req.params.code]
+  );
+  if (!entry) return res.status(404).json({ error: 'Percakapan tidak tersedia untuk perusahaan ini.' });
+  res.json(entry);
+});
+
 recruitment.get('/chat/:threadId', readThread(false));
 
 recruitment.post('/chat', async (req, res) => {

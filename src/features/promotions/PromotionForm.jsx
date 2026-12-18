@@ -1,4 +1,5 @@
 import React, { useId, useRef, useState } from 'react';
+import { promotionPath } from '../../../server/public-slug.js';
 import CandidatePortrait from '../storage/CandidatePortrait.jsx';
 import { maxCvBytes } from '../storage/CandidateCvUpload.jsx';
 import { useLocationList } from '../../shared/LocationRegion.jsx';
@@ -10,7 +11,7 @@ import PromotionDomicile, { domicileReady, domicileValue, initialDomicile } from
 import JobContentEditor from '../jobs/JobContentEditor.jsx';
 import SkillPicker from './SkillPicker.jsx';
 import {
-  availabilityOptions, directoryPath, educationOptions, experienceOptions, genderOptions, jsonOptions, OptionField,
+  availabilityOptions, educationOptions, experienceOptions, genderOptions, jsonOptions, OptionField,
   ownApi, promotionPaymentDuration, promotionStatuses, RegionField, rupiah, TaxonomyFields, Toggle, usePromotionCatalog, wibDate
 } from './PromotionFields.jsx';
 
@@ -218,7 +219,7 @@ export default function PromotionForm({ initial }) {
       ? 'Iklan tambahan berbayar ' + rupiah(initial.priceRupiah) + '. Lengkapi iklan untuk mendapatkan kode dan petunjuk transfer.'
       : 'Pembayaran iklan tambahan belum tersedia. Buka Iklan Cari Kerja Saya untuk mengelola iklan sebelumnya.'}</p>}
     {awaitingPayment && <section className="profile-fields">
-      <h3>Pembayaran iklan tambahan</h3>
+      <h3>Pembayaran Iklan Tambahan</h3>
       {promotion.paymentWhatsappPhone ? <>
         <p>Transfer {rupiah(promotion.paymentAmount)} ke nomor e-wallet <strong>{displayWhatsApp(promotion.paymentPhone)}</strong>
           {' '}melalui GoPay, OVO, atau ShopeePay.</p>
@@ -234,7 +235,7 @@ export default function PromotionForm({ initial }) {
     {catalog.error && <p className="error" role="alert">{catalog.error}</p>}
     <form className="application" onSubmit={submit}>
       <fieldset className="profile-fields" disabled={busy}>
-        <legend>Data wajib</legend>
+        <legend>Data Wajib</legend>
         <button className="secondary promotion-examples-trigger" type="button" aria-haspopup="dialog"
           onClick={() => setShowExamples(true)}>Lihat 10 contoh iklan Cari Kerja</button>
         <div className="promotion-field">
@@ -251,7 +252,7 @@ export default function PromotionForm({ initial }) {
             <ul>{promotionExampleTitles.slice(0, 3).map(title => <li key={title}>{title}</li>)}</ul>
           </div>
           <details className="promotion-title-examples">
-            <summary>Lihat 20 contoh judul</summary>
+            <summary>Lihat 20 Contoh Judul</summary>
             <ol>{promotionExampleTitles.map(title => <li key={title}>
               <button type="button" className="promotion-example-title" onClick={() => update('headline', title)}>{title}</button>
             </li>)}</ol>
@@ -281,7 +282,7 @@ export default function PromotionForm({ initial }) {
         <Toggle checked={fields.relocate} onChange={value => update('relocate', value)}>Bersedia ditempatkan di luar kota</Toggle>
         <Toggle checked={fields.liveIn} onChange={value => update('liveIn', value)}>Bersedia menginap / tinggal dalam</Toggle>
         <fieldset className="promotion-options">
-          <legend>Jenis kerja yang dicari</legend>
+          <legend>Jenis Kerja yang Dicari</legend>
           <small>Boleh pilih lebih dari satu, misalnya Paruh waktu dan Harian / Lepas.</small>
           {catalog.employmentTypes.map(({ name }) => <Toggle key={name} checked={fields.employmentTypes.includes(name)}
             onChange={checked => toggleType(name, checked)}>{name}</Toggle>)}
@@ -307,7 +308,7 @@ export default function PromotionForm({ initial }) {
       </fieldset>
 
       <fieldset className="profile-fields" disabled={busy}>
-        <legend>Data opsional</legend>
+        <legend>Data Opsional</legend>
         <div className="promotion-photo-editor">
           <CandidatePortrait photoUrl={promotion?.photoUrl} />
           <div>
@@ -354,7 +355,7 @@ export default function PromotionForm({ initial }) {
       </fieldset>
 
       <fieldset className="profile-fields" disabled={busy}>
-        <legend>Kontak dan privasi</legend>
+        <legend>Kontak dan Privasi</legend>
         <Toggle checked={fields.chatAllowed} onChange={value => update('chatAllowed', value)}>Chat lewat Lowongan1</Toggle>
         <Toggle checked={fields.emailAllowed} onChange={value => update('emailAllowed', value)}>Lewat email</Toggle>
         {fields.emailAllowed && <label>Email kontak
@@ -386,7 +387,7 @@ export default function PromotionForm({ initial }) {
           (['draft', 'publish'].includes(statusChoice) && contentLimitExceeded) ||
           (statusChoice === 'publish' && waitingForReview && !hasChanges)}>Simpan</button>
       </div>
-      {published && <a className="dashboard-link" href={directoryPath + '/' + promotion.code}>Lihat iklan yang terbit</a>}
+      {published && <a className="dashboard-link" href={promotionPath(promotion.headline, promotion.id)}>Lihat iklan yang terbit</a>}
       {feedback?.error && <p className="error" role="alert">{feedback.error}</p>}
       {feedback?.message && <p role="status">{feedback.message}</p>}
     </form>

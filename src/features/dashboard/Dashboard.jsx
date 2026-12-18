@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { articleDashboardPath, articleDashboardSection } from '../../../server/site-pages.js';
+import { articleDashboardPath, articleDashboardSection, dashboardPath } from '../../../server/site-pages.js';
 import { ArrowLeft, Bookmark, BriefcaseBusiness, Building2, ClipboardList, Plus, UserRound } from 'lucide-react';
 import { requestJson } from '../../shared/http.js';
 import { roleLabels } from '../../shared/roles.js';
@@ -32,7 +32,7 @@ import { directoryPath, promotionEditorPath, promotionManagePath } from '../prom
 import { PromotionAccessInbox } from '../promotions/PromotionAccess.jsx';
 import { MyPromotionList } from '../promotions/PromotionPages.jsx';
 import { ApplicationHistory, CandidateDirectory, HiringInbox } from '../recruitment/RecruitmentDashboard.jsx';
-import ChatDialog from '../recruitment/ChatDialog.jsx';
+import EmployerChatInbox from '../recruitment/EmployerChatInbox.jsx';
 
 const EmailSettings = React.lazy(() => import('./EmailSettings.jsx'));
 
@@ -70,7 +70,7 @@ function JobSummary({ jobs, showApplications, heading, empty }) {
 
 function RecentCompanies({ companies }) {
   return <section className="dashboard-panel">
-    <h2>Profil perusahaan terbaru</h2>
+    <h2>Profil Perusahaan Terbaru</h2>
     {companies.length ? <ul className="company-list">
       {companies.map(company => <li key={company.id}>
         <div><strong>{company.name || 'Profil belum bernama'}</strong><p>{[company.industry, company.location].filter(Boolean).join(' · ')}</p></div>
@@ -87,11 +87,11 @@ function AdminOverview({ data, onOpen, onChat }) {
     <Metrics onOpen={onOpen} items={[
       ['Akun', totals.users, 'accounts'], ['Lowongan', totals.jobs, 'moderation'], ['Lamaran', totals.applications, 'applications'],
       ['Perusahaan', totals.companies, 'companies'], ['Kategori', totals.categories, 'categories'],
-      ['Subkategori', totals.subcategories, 'subcategories/all'], ['Master skill', totals.skills, 'skills'],
-      ['Tag lokasi', totals.locationTags, 'location-tags']
+      ['Subkategori', totals.subcategories, 'subcategories/all'], ['Master Skill', totals.skills, 'skills'],
+      ['Tag Lokasi', totals.locationTags, 'location-tags']
     ]} />
     <section className="dashboard-panel">
-      <h2>Akun berdasarkan peran</h2>
+      <h2>Akun Berdasarkan Peran</h2>
       <Metrics onOpen={onOpen} items={Object.entries(roleLabels).map(([role, label]) => [label, counts.get(role) ?? 0, 'accounts/' + role])} />
     </section>
     <RecentChats onChat={onChat} />
@@ -100,21 +100,30 @@ function AdminOverview({ data, onOpen, onChat }) {
 
 const adminMenu = [
   ['Operasional', [
-    ['overview', 'Ringkasan'], ['postings', 'Posting lowongan'], ['moderation', 'Daftar lowongan'],
-    ['premium', 'Iklan Premium'], ['premium-requests', 'Permintaan Premium'],
-    ['employers', 'Daftar pemberi kerja'], ['seekers', 'Daftar pencari kerja'],
-    ['accounts', 'Akun pengguna'], ['companies', 'Daftar perusahaan'], ['applications', 'Daftar lamaran'],
-    ['chats', 'Chat terbaru'], ['promotions', 'Cari Kerja'], [articleDashboardSection, 'Kelola artikel'], ['team', 'Tim support dan izin']
+    ['overview', 'Ringkasan'], ['moderation', 'Daftar Lowongan'], ['postings', 'Posting Lowongan'],
+    ['applications', 'Daftar Lamaran'], ['promotions', 'Moderasi Iklan Cari Kerja'], ['chats', 'Chat Terbaru']
   ]],
-  ['Master data', [
-    ['categories', 'Kategori lowongan'], ['subcategories', 'Subkategori lowongan'], ['employment-types', 'Tipe kerja'], ['skills', 'Master skill'],
-    ['article-categories', 'Kategori artikel'], ['locations', 'Master wilayah'], ['location-tags', 'Tag lokasi'], ['tag-types', 'Jenis tag lokasi'],
-    ['skill-suggestions', 'Usulan skill'],
-    ['region-groups', 'Grup wilayah pencarian'], ['search-synonyms', 'Sinonim pencarian lowongan'], ['packages', 'Paket iklan dan kuota']
+  ['Akun dan Perusahaan', [
+    ['accounts', 'Akun Pengguna'], ['employers', 'Daftar Pemberi Kerja'], ['companies', 'Daftar Perusahaan'],
+    ['seekers', 'Daftar Pencari Kerja'], ['team', 'Tim Support dan Izin']
   ]],
-  ['Pengaturan', [
-    ['page-titles', 'Judul halaman'], ['site-copy', 'Isi halaman dan copyright'], ['email', 'Pengaturan Email'], ['storage', 'Penyimpanan R2'],
-    ['promotion-settings', 'Pengaturan iklan Cari Kerja'], ['backup', 'Cadangan PostgreSQL'], ['history', 'Riwayat deploy dan database']
+  ['Premium dan Kuota', [
+    ['premium-requests', 'Permintaan Premium'], ['premium', 'Iklan Premium'], ['packages', 'Paket Iklan dan Kuota']
+  ]],
+  ['Artikel', [
+    [articleDashboardSection, 'Kelola Artikel'], ['article-categories', 'Kategori Artikel']
+  ]],
+  ['Master Data', [
+    ['categories', 'Kategori Lowongan'], ['subcategories', 'Subkategori Lowongan'], ['employment-types', 'Tipe Kerja'], ['skills', 'Master Skill'],
+    ['skill-suggestions', 'Usulan Skill'], ['search-synonyms', 'Sinonim Pencarian Lowongan'],
+    ['locations', 'Master Wilayah'], ['region-groups', 'Grup Wilayah Pencarian'], ['tag-types', 'Jenis Tag Lokasi'], ['location-tags', 'Tag Lokasi']
+  ]],
+  ['Pengaturan Situs', [
+    ['page-titles', 'Judul Halaman'], ['site-copy', 'Isi Halaman dan Copyright'], ['promotion-settings', 'Pengaturan Iklan Cari Kerja'],
+    ['email', 'Pengaturan Email'], ['storage', 'Penyimpanan R2']
+  ]],
+  ['Pemeliharaan', [
+    ['history', 'Riwayat Deploy dan Database'], ['backup', 'Cadangan PostgreSQL']
   ]]
 ];
 
@@ -182,22 +191,26 @@ function SuperAdminSections({ data, categories, section, onNavigate, onUpdated, 
   </div>;
 }
 
+const canWriteArticles = permissions => permissions.includes('manage_articles') || permissions.includes('write_own_articles');
+
 function SupportOverview({ data, categories }) {
   const { operations, companies, memberships, permissions = [] } = data;
   const membershipCounts = new Map(memberships?.map(item => [item.status, item.count]));
   return <>
     {operations && <>
       <Metrics items={[[ 'Lowongan terbit', operations.totals.jobs ], [ 'Lamaran dalam 7 hari', operations.totals.recentApplications ]]} />
-      <JobSummary jobs={operations.recentJobs} heading="Lowongan terbaru" empty="Belum ada lowongan." />
+      <JobSummary jobs={operations.recentJobs} heading="Lowongan Terbaru" empty="Belum ada lowongan." />
     </>}
     {companies && <RecentCompanies companies={companies} />}
     {memberships && <section className="dashboard-panel">
-      <h2>Ringkasan keanggotaan</h2>
+      <h2>Ringkasan Keanggotaan</h2>
       <Metrics items={Object.entries(membershipLabels).map(([status, label]) => [label, membershipCounts.get(status) ?? 0])} />
     </section>}
     {permissions.includes('activate_users') && <PendingAccounts allAccounts /> }
     {permissions.includes('manage_promotions') && <PromotionAdmin />}
-    {permissions.includes('manage_articles') && <a className="secondary" href={articleDashboardPath}>Kelola artikel</a>}
+    {permissions.includes('post_employer_jobs') &&
+      <a className="secondary" href={dashboardPath('postings')}>Posting Lowongan</a>}
+    {canWriteArticles(permissions) && <a className="secondary" href={articleDashboardPath}>Kelola Artikel</a>}
     {(permissions.includes('manage_job_publication') || permissions.includes('edit_job_listings') ||
       permissions.includes('post_employer_jobs') || permissions.includes('delete_job_listings')) &&
       <PublicationManagement website categories={categories} canEdit={permissions.includes('edit_job_listings') || permissions.includes('post_employer_jobs')}
@@ -211,40 +224,41 @@ function EmployerOverview({ data, revision, section, onNavigate, onCompany, onPo
   const [packageRevision, setPackageRevision] = useState(0);
   const canRecruit = companies.some(company => canUseCompany(company, 'manage_recruitment'));
   const canPublish = companies.some(company => canUseCompany(company, 'publish_jobs'));
-  const current = section === 'jobs' || (canRecruit && ['applications', 'access', 'chat'].includes(section)) ? section : 'overview';
+  const current = section === 'jobs' || (canRecruit && ['applications', 'candidates', 'access', 'chat'].includes(section)) ? section : 'overview';
   return <>
     <div className="dashboard-actions">
-      <button className="primary" onClick={() => onPost()}><Plus size={18} /> Pasang lowongan</button>
-      <button className="secondary" onClick={() => onCompany()}><Building2 size={18} /> Tambah perusahaan</button>
+      <button className="primary" onClick={() => onPost()}><Plus size={18} /> Pasang Lowongan</button>
+      <button className="secondary" onClick={() => onCompany()}><Building2 size={18} /> Tambah Perusahaan</button>
     </div>
     <nav className="dashboard-actions recruitment-tabs" aria-label="Menu pemberi kerja">
       <button className="secondary" type="button" aria-pressed={current === 'overview'}
         onClick={() => onNavigate('overview')}>Ringkasan</button>
       <button className="secondary" type="button" aria-pressed={current === 'jobs'}
-        onClick={() => onNavigate('jobs')}>Kelola lowongan kerja</button>
+        onClick={() => onNavigate('jobs')}>Kelola Lowongan Kerja</button>
       {canRecruit && <>
         <button className="secondary" type="button" aria-pressed={current === 'applications'}
-          onClick={() => onNavigate('applications')}>Kelola lamaran kerja</button>
+          onClick={() => onNavigate('applications')}>Kelola Lamaran Kerja</button>
         <button className="secondary" type="button" aria-pressed={current === 'chat'}
-          onClick={() => onNavigate('chat')}>Kelola chat</button>
-        <button className="secondary" type="button" aria-pressed={current === 'access'}
-          onClick={() => onNavigate('access')}>Permintaan akses Cari Kerja</button>
-        <a className="secondary" href={directoryPath}>Cari kandidat dari iklan</a>
+          onClick={() => onNavigate('chat')}>Kelola Chat</button>
+        <button className="secondary" type="button" aria-pressed={current === 'candidates'}
+          onClick={() => onNavigate('candidates')}>Cari Kandidat</button>
+        <a className="secondary" href={directoryPath}>Cari Kandidat dari Iklan</a>
       </>}
     </nav>
     {current === 'applications' && <HiringInbox />}
+    {current === 'candidates' && <CandidateDirectory companies={companies} onChat={onChat} />}
     {current === 'access' && <PromotionAccessInbox employer />}
-    {current === 'chat' && <ChatDialog onClose={() => onNavigate('overview')} />}
+    {current === 'chat' && <EmployerChatInbox />}
     {current === 'jobs' && (canPublish ?
       <PublicationManagement revisionKey={revision} onCreditUpdated={() => setPackageRevision(value => value + 1)} /> :
-      <JobSummary jobs={jobs} showApplications={totals.applications !== null} heading="Lowongan tim" empty="Belum ada lowongan untuk perusahaan yang dapat kamu akses." />)}
-    {(current === 'overview' || current === 'chat') && <>
+      <JobSummary jobs={jobs} showApplications={totals.applications !== null} heading="Lowongan Tim" empty="Belum ada lowongan untuk perusahaan yang dapat kamu akses." />)}
+    {current === 'overview' && <>
     <Metrics onOpen={onNavigate} items={[
-      ['Perusahaan saya', companies.length], ['Lowongan tim', totals.jobs, 'jobs'],
-      ...(totals.applications === null ? [] : [['Lamaran masuk', totals.applications, canRecruit ? 'applications' : null]])
+      ['Perusahaan Saya', companies.length], ['Lowongan Tim', totals.jobs, 'jobs'],
+      ...(totals.applications === null ? [] : [['Lamaran Masuk', totals.applications, canRecruit ? 'applications' : null]])
     ]} />
     <section className="dashboard-panel">
-      <h2>Profil pemberi kerja</h2>
+      <h2>Profil Pemberi Kerja</h2>
       {companies.length ? <ul className="company-list">
         {companies.map(company => <li key={company.id}>
           <div>
@@ -258,13 +272,12 @@ function EmployerOverview({ data, revision, section, onNavigate, onCompany, onPo
               {company.role === 'owner' ? 'Kelola profil & tim' : canUseCompany(company, 'edit_company') ? 'Edit profil' : 'Lihat profil'}
             </button>}
             {company.name && canUseCompany(company, 'publish_jobs') &&
-              <button className="secondary" onClick={() => onPost(company.id)} aria-label={'Pasang lowongan untuk ' + company.name}>Pasang lowongan</button>}
+              <button className="secondary" onClick={() => onPost(company.id)} aria-label={'Pasang lowongan untuk ' + company.name}>Pasang Lowongan</button>}
           </div>
         </li>)}
       </ul> : <p>Tambahkan perusahaan sendiri atau minta pemilik perusahaan menambahkan akunmu ke tim.</p>}
     </section>
     <CompanyCredits companies={companies} revision={revision + '-' + packageRevision} />
-    <CandidateDirectory companies={companies} onChat={onChat} />
     </>}
   </>;
 }
@@ -272,16 +285,16 @@ function EmployerOverview({ data, revision, section, onNavigate, onCompany, onPo
 function SeekerOverview({ data, savedCount, onProfile, onSaved, onBrowse, onChat }) {
   return <>
     <div className="dashboard-actions">
-      <button className="primary" onClick={onProfile}><UserRound size={18} /> Data diri &amp; skill</button>
+      <button className="primary" onClick={onProfile}><UserRound size={18} /> Data Diri &amp; Skill</button>
       <a className="secondary" href={promotionEditorPath}>Pasang Iklan Cari Kerja</a>
       <a className="secondary" href={promotionManagePath}>Iklan Cari Kerja Saya</a>
-      <button className="secondary" onClick={onBrowse}><BriefcaseBusiness size={18} /> Jelajahi lowongan</button>
-      <button className="secondary" onClick={onSaved}><Bookmark size={18} /> Lowongan tersimpan</button>
-      <button className="secondary" onClick={() => onChat()}>Chat rekrutmen</button>
+      <button className="secondary" onClick={onBrowse}><BriefcaseBusiness size={18} /> Jelajahi Lowongan</button>
+      <button className="secondary" onClick={onSaved}><Bookmark size={18} /> Lowongan Tersimpan</button>
+      <button className="secondary" onClick={() => onChat()}>Chat Rekrutmen</button>
     </div>
     <Metrics items={[[ 'Skill di profil', data.skills ], [ 'Tersimpan di browser', savedCount ]]} />
     <section className="dashboard-panel">
-      <h2>Profil pencari kerja</h2>
+      <h2>Profil Pencari Kerja</h2>
       <p>{data.fullName || 'Isi data diri dan skill untuk melengkapi profilmu.'}</p>
     </section>
     <section className="dashboard-panel">
@@ -297,7 +310,10 @@ export default function Dashboard({ user, section, onNavigate, categories, revis
   onCatalogChanged, siteSettings, onSiteCopySaved }) {
   const [data, setData] = useState(null);
   const [requested, detail] = section.split('/');
-  const supportArticles = data?.role === 'support' && requested === articleDashboardSection && data.permissions.includes('manage_articles');
+  const supportArticles = data?.role === 'support' && requested === articleDashboardSection && canWriteArticles(data.permissions);
+  const supportPosting = data?.role === 'support' && section === 'postings' && data.permissions.includes('post_employer_jobs');
+  const dashboardRole = data?.role === 'support' && data.permissions.length === 1 && data.permissions.includes('write_own_articles')
+    ? 'Penulis Artikel' : roleLabels[user.role];
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
 
@@ -313,21 +329,24 @@ export default function Dashboard({ user, section, onNavigate, categories, revis
   }, [revision, retry]);
 
   return (
-    <main className="dashboard container">
-      <button className="dashboard-back" onClick={onBrowse}><ArrowLeft size={17} /> Jelajahi lowongan</button>
+    <main className={'dashboard container' + (data?.role === 'employer' && section === 'chat' ? ' dashboard-chat' : '')}>
+      <button className="dashboard-back" onClick={onBrowse}><ArrowLeft size={17} /> Jelajahi Lowongan</button>
       <div className="dashboard-heading">
         <span className="company-logo"><ClipboardList size={24} /></span>
-        <div><h1>Dashboard {roleLabels[user.role]}</h1><p>{user.email}</p></div>
+        <div><h1>Dashboard {dashboardRole}</h1><p>{user.email}</p></div>
       </div>
       {error && <div className="dashboard-panel"><p role="alert">{error}</p><button className="secondary" onClick={() => setRetry(value => value + 1)}>Coba lagi</button></div>}
       {!data && !error && <p role="status">Memuat dashboard…</p>}
-      {data?.role === 'support' && !supportArticles && data.permissions.includes('post_employer_jobs') &&
-        <StaffPosting categories={categories} />}
       {data?.role === 'super_admin' && <SuperAdminSections data={data} categories={categories} onChat={onChat}
         section={section} onNavigate={onNavigate}
         onUpdated={() => setRetry(value => value + 1)} onCatalogChanged={onCatalogChanged} siteSettings={siteSettings}
         onSiteCopySaved={onSiteCopySaved} />}
-      {data?.role === 'support' && (supportArticles ? <ArticleAdmin id={detail} /> : <SupportOverview data={data} categories={categories} />)}
+      {supportArticles && <ArticleAdmin id={detail} />}
+      {supportPosting && <>
+        <a className="dashboard-back" href={dashboardPath('overview')}>← Ringkasan</a>
+        <StaffPosting categories={categories} />
+      </>}
+      {data?.role === 'support' && !supportArticles && !supportPosting && <SupportOverview data={data} categories={categories} />}
       {data?.role === 'employer' && <EmployerOverview data={data} revision={revision} section={section} onNavigate={onNavigate}
         onCompany={onCompany} onPost={onPost} onChat={onChat} />}
       {data?.role === 'job_seeker' && <SeekerOverview data={data} savedCount={savedCount} onProfile={onProfile} onSaved={onSaved} onBrowse={onBrowse} onChat={onChat} />}

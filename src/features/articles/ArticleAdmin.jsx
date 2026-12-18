@@ -4,6 +4,7 @@ import { requestJson } from '../../shared/http.js';
 import { wibDate } from '../../shared/wibDate.js';
 import { useLocationList } from '../../shared/LocationRegion.jsx';
 import JobContentEditor, { jobEditorValues } from '../jobs/JobContentEditor.jsx';
+import { ArticleBody } from './ArticlePage.jsx';
 
 const api = '/api/auth/admin/articles';
 const coverLimit = 4 * 1024 * 1024;
@@ -13,6 +14,8 @@ const jsonPost = { 'Content-Type': 'application/json' };
 const publicationTime = article => article.publishedAt ?? article.plannedPublicationAt;
 const hasPublished = article => Boolean(article.publishedAt && new Date(article.publishedAt).getTime() <= Date.now());
 const articleStatus = article => !article.publishedAt ? 'Draf' : hasPublished(article) ? 'Tayang' : 'Terjadwal';
+const articleReadPath = article => hasPublished(article)
+  ? '/artikel/' + encodeURIComponent(article.slug) : page + '/' + article.id + '?pratinjau=1';
 
 function wibInput(value) {
   return value ? new Date(new Date(value).getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 16) : '';
@@ -55,13 +58,14 @@ function ArticleAdminList() {
     {items?.length === 0 && <p>Belum ada artikel yang cocok.</p>}
     {items?.length > 0 && <ul className="company-list">{items.map(item => <li key={item.id}>
       <div>
-        <strong>{item.title}</strong>
+        <strong><a className="article-title-link" href={articleReadPath(item)} target="_blank" rel="noreferrer"
+          aria-label={item.title + ' (buka di tab baru)'}>{item.title}</a></strong>
         <p>{articleStatus(item)}{publicationTime(item) && ' · ' + wibDate(publicationTime(item))}</p>
       </div>
       <div className="account-actions">
         <a className="secondary" href={page + '/' + item.id} aria-label={'Edit ' + item.title}>Edit</a>
-        <button className="secondary master-delete" type="button" disabled={deleting} aria-label={'Hapus ' + item.title}
-          onClick={() => remove(item)}>Hapus artikel</button>
+        {result.items.canDelete && <button className="secondary master-delete" type="button" disabled={deleting}
+          aria-label={'Hapus ' + item.title} onClick={() => remove(item)}>Hapus artikel</button>}
       </div>
     </li>)}</ul>}
     {(before || result?.items?.next) && <nav className="account-actions" aria-label="Halaman pengelolaan artikel">
@@ -204,7 +208,7 @@ function ArticleEditor({ initial }) {
           initialBlocks={blocks} richText disabled={busy} />
       </fieldset>
       <fieldset className="profile-fields" disabled={busy}>
-        <legend>Sampul foto</legend>
+        <legend>Sampul Foto</legend>
         {visibleCover && <figure className="article-cover"><img src={visibleCover} alt="Pratinjau sampul" /></figure>}
         <label>Upload foto sampul<input type="file" accept={imageTypes.join(',')} onChange={chooseCover} /></label>
         <small>JPEG, PNG, atau WebP maksimal 4 MB. Foto akan diperkecil menjadi WebP di bawah 100 KB.</small>
@@ -219,7 +223,7 @@ function ArticleEditor({ initial }) {
         <label>Kredit foto<input name="coverCredit" maxLength={250} defaultValue={initial.coverCredit ?? ''} /></label>
       </fieldset>
       <fieldset className="profile-fields" disabled={busy}>
-        <legend>Tautan internal</legend>
+        <legend>Tautan Internal</legend>
         <div className="account-actions">
           <button className="secondary" type="button" disabled={(links?.length ?? 0) >= 15}
             onClick={event => suggest(event.currentTarget.form)}>Buat tautan otomatis</button>
@@ -256,12 +260,30 @@ function ArticleEditor({ initial }) {
   </>;
 }
 
+function ArticlePreview({ article }) {
+  return <article className="article-detail" lang="id">
+    <header className="article-heading">
+      <h1>{article.title}</h1>
+      <p>{articleStatus(article)}</p>
+    </header>
+    {article.coverVersion && <figure className="article-cover">
+      <img src={api + '/' + article.id + '/cover?v=' + article.coverVersion} alt={article.coverAlt ?? ''} />
+      {article.coverCredit && <figcaption>{article.coverCredit}</figcaption>}
+    </figure>}
+    <ArticleBody article={article} />
+  </article>;
+}
+
 export default function ArticleAdmin({ id }) {
   const result = useLocationList(id && id !== 'baru' ? api + '/' + encodeURIComponent(id) : '', 'article');
+  const preview = Boolean(id && id !== 'baru' && new URLSearchParams(window.location.search).get('pratinjau') === '1');
+  let content;
+  if (!id) content = <ArticleAdminList />;
+  else if (id === 'baru' || (!preview && result?.items)) content = <ArticleEditor key={id} initial={result?.items ?? emptyArticle} />;
+  else if (result?.items) content = <ArticlePreview article={result.items} />;
+  else content = <p role={result?.error ? 'alert' : 'status'}>{result?.error || 'Memuat artikel…'}</p>;
   return <section className="dashboard-panel">
-    <h2>{!id ? 'Kelola artikel' : id === 'baru' ? 'Tambah artikel' : 'Edit artikel'}</h2>
-    {!id ? <ArticleAdminList /> :
-      id === 'baru' || result?.items ? <ArticleEditor key={id} initial={result?.items ?? emptyArticle} /> :
-        <p role={result?.error ? 'alert' : 'status'}>{result?.error || 'Memuat artikel…'}</p>}
+    <h2>{!id ? 'Kelola Artikel' : id === 'baru' ? 'Tambah Artikel' : preview ? 'Pratinjau Artikel' : 'Edit Artikel'}</h2>
+    {content}
   </section>;
 }

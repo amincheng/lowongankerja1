@@ -97,7 +97,7 @@ export function PublicationManagement({ website = false, premiumOnly = false, ca
   }
 
   return <section className="dashboard-panel">
-    <h2>{premiumOnly ? 'Iklan Premium' : website ? 'Daftar lowongan' : 'Kelola lowongan kerja'}</h2>
+    <h2>{premiumOnly ? 'Iklan Premium' : website ? 'Daftar Lowongan' : 'Kelola Lowongan Kerja'}</h2>
     <form className="application" onSubmit={event => {
       event.preventDefault();
       setQ(search);
@@ -184,7 +184,7 @@ export function PendingAccounts({ onUpdated, accountsRevision = 0, allAccounts =
   }
 
   return <section className="dashboard-panel">
-    <h2>{allAccounts ? 'Daftar akun pencari kerja dan pemberi kerja' : 'Akun menunggu aktivasi'}</h2>
+    <h2>{allAccounts ? 'Daftar Akun Pencari Kerja dan Pemberi Kerja' : 'Akun Menunggu Aktivasi'}</h2>
     {data?.users.length ? <ul className="company-list">{data.users.map(user => <li key={user.id}>
       <div><strong>{user.email}</strong><p>{roleLabels[user.role]} · {user.active ? 'Aktif' : user.activationPending ? 'Menunggu aktivasi' : 'Nonaktif'}</p>
         <p>Daftar {wibDate(user.registeredAt)} · Aktivasi {wibDate(user.activatedAt)}</p></div>

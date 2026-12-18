@@ -1,7 +1,9 @@
+import { safeArticleHref } from '../../article-content.js';
+
 const blockTypes = ['paragraph', 'bullet', 'numbered'];
 const validText = (text, limit) => typeof text === 'string' && text.length <= limit && !text.includes('\0');
 
-export function readJobContent(blocks, text, limit, required = true) {
+export function readJobContent(blocks, text, limit, required = true, { allowLinks = true } = {}) {
   if (blocks === undefined) {
     const value = text ?? (required ? null : '');
     if (!validText(value, limit) || (required && !value.trim())) return null;
@@ -22,7 +24,31 @@ export function readJobContent(blocks, text, limit, required = true) {
       if (length - 1 > limit) return null;
       lines.push(value);
     }
-    result.push({ type: block.type, lines });
+    const clean = { type: block.type, lines };
+    if (block.inline !== undefined) {
+      if (!Array.isArray(block.inline) || block.inline.length !== lines.length) return null;
+      const inline = [];
+      for (const [index, row] of block.inline.entries()) {
+        if (!Array.isArray(row) || !row.length || row.length > limit) return null;
+        let size = 0;
+        const runs = [];
+        for (const item of row) {
+          if (!validText(item?.text, limit) || !item.text.length) return null;
+          size += item.text.length;
+          if (size > limit) return null;
+          const href = allowLinks && item.href !== undefined ? safeArticleHref(item.href) : undefined;
+          if (href === null) return null;
+          runs.push({ text: item.text, ...(item.bold === true && { bold: true }), ...(item.italic === true && { italic: true }),
+            ...(href && { href }) });
+        }
+        if (runs.map(run => run.text).join('').trim() !== lines[index]) return null;
+        length += size - lines[index].length;
+        if (length - 1 > limit) return null;
+        inline.push(runs);
+      }
+      clean.inline = inline;
+    }
+    result.push(clean);
   }
   if (required && !result.length) return null;
   return { text: result.flatMap(block => block.lines).join('\n'), blocks: result.length ? result : null };

@@ -31,11 +31,11 @@ export default function JobLocationField({ index, location, onChange, onRemove, 
     <legend>Lokasi kerja {index + 1}</legend>
     <LocationRegion region={location} disabled={disabled} required={required} onChange={(values, cityName) =>
       onChange({ ...values, ...(values.cityCode !== undefined ? { cityName } : {}), ...(!canSearchAllTags ? { tagIds: [] } : {}) })} />
-    <label>Alamat kerja (opsional)<input value={location.address} maxLength={300}
+    <label className="job-location-address">Alamat kerja (opsional)<input value={location.address} maxLength={300}
       onChange={event => onChange({ address: event.target.value })} /></label>
     {canSelectTags && (canSearchAllTags ? <JobTagSearch location={location} onChange={onChange} /> :
       <fieldset className="job-location-options tag-picker">
-      <legend>Tag lokasi kerja (opsional)</legend>
+      <legend>Tag Lokasi Kerja (Opsional)</legend>
       {!path ? <p>Pilih provinsi dan kabupaten/kota untuk menampilkan pilihan tag.</p> :
         tags?.error ? <p role="alert">{tags.error}</p> : !tags ? <p role="status">Memuat tag lokasi…</p> : (
         <>

@@ -29,7 +29,7 @@ export default function PromotionSettings() {
 
   const settings = initial?.items;
   return <section className="dashboard-panel">
-    <h2>Pengaturan iklan Cari Kerja</h2>
+    <h2>Pengaturan Iklan Cari Kerja</h2>
     <p>Nomor e-wallet menerima transfer dan nomor WhatsApp Super Admin menerima bukti pembayaran. Kedua kolom boleh diisi dengan nomor HP yang sama.</p>
     {settings ? <form className="application" onSubmit={save}>
       <fieldset className="profile-fields" disabled={busy}>

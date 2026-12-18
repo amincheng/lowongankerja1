@@ -5,7 +5,7 @@ export const promotionEditorPath = '/pasang-iklan-cari-kerja';
 export const promotionManagePath = '/iklan-cari-kerja-saya';
 const dashboardSections = {
   overview: '',
-  postings: 'pasang-lowongan',
+  postings: 'posting-lowongan',
   moderation: 'daftar-lowongan',
   jobs: 'kelola-lowongan-kerja',
   premium: 'iklan-premium',
@@ -15,6 +15,7 @@ const dashboardSections = {
   accounts: 'akun-pengguna',
   companies: 'daftar-perusahaan',
   applications: 'kelola-lamaran-kerja',
+  candidates: 'cari-kandidat',
   chats: 'percakapan-terbaru',
   chat: 'kelola-percakapan',
   access: 'permintaan-akses-cari-kerja',
@@ -42,6 +43,7 @@ const dashboardSections = {
   history: 'riwayat-pembaruan-dan-basis-data'
 };
 const dashboardKeys = new Map(Object.entries(dashboardSections).map(([key, slug]) => [slug, key]));
+dashboardKeys.set('pasang-lowongan', 'postings');
 const accountDetails = new Map([
   ['job_seeker', 'pencari-kerja'], ['employer', 'pemberi-kerja'],
   ['support', 'tim-pendukung'], ['super_admin', 'super-admin']

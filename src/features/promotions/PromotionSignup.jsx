@@ -60,14 +60,14 @@ export default function PromotionSignup({ onSignIn }) {
 
   return <section className="dashboard-panel promotion-signup" aria-labelledby="promotion-signup-title">
     {step === 'account' && <>
-      <h2 id="promotion-signup-title">Sudah punya akun Lowongan1?</h2>
+      <h2 id="promotion-signup-title">Sudah Punya Akun Lowongan1?</h2>
       <div className="account-actions">
         <button className="primary" type="button" onClick={() => onSignIn()}>Sudah, masuk</button>
         <button className="secondary" type="button" onClick={() => go('identity')}>Belum, daftar akun</button>
       </div>
     </>}
     {step === 'identity' && <>
-      <h2 id="promotion-signup-title">Isi data akun pencari kerja</h2>
+      <h2 id="promotion-signup-title">Isi Data Akun Pencari Kerja</h2>
       <form className="application" onSubmit={advance}>
         <label>Nama lengkap<input name="name" autoComplete="name" maxLength={100} required value={fields.name} onChange={update} /></label>
         <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} required value={fields.email} onChange={update} /></label>
@@ -87,7 +87,7 @@ export default function PromotionSignup({ onSignIn }) {
       </form>
     </>}
     {step === 'password' && <>
-      <h2 id="promotion-signup-title">Buat kata sandi</h2>
+      <h2 id="promotion-signup-title">Buat Kata Sandi</h2>
       <p>{fields.email}</p>
       <form className="application" onSubmit={register}>
         <label>Kata sandi (minimal 6 karakter)<input name="password" type="password" autoComplete="new-password"
@@ -104,7 +104,7 @@ export default function PromotionSignup({ onSignIn }) {
       </form>
     </>}
     {step === 'pending' && <>
-      <h2 id="promotion-signup-title">Akun menunggu aktivasi</h2>
+      <h2 id="promotion-signup-title">Akun Menunggu Aktivasi</h2>
       <p>{fields.sent ? 'Buka email dari admin@lowongan1.com di ' + fields.email + ' dan aktifkan akun dalam 24 jam. Setelah masuk, Anda bisa melanjutkan iklan Cari Kerja.' :
         'Akun tersimpan, tetapi email aktivasi gagal dikirim.'}</p>
       <p>Untuk meminta tautan baru, pilih Masuk dan isi email serta kata sandi pendaftaran.</p>

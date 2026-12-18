@@ -36,7 +36,7 @@ export function CompanyCredits({ companies, revision }) {
 
   if (!available.length) return null;
   return <section className="dashboard-panel">
-    <h2>Paket dan kuota iklan</h2>
+    <h2>Paket dan Kuota Iklan</h2>
     <div className="application">
       <label>Perusahaan<select value={selected} onChange={event => {
         setCompanyId(event.target.value);
@@ -47,11 +47,11 @@ export function CompanyCredits({ companies, revision }) {
       </select></label>
     </div>
     {data && <>
-      <h3>Kuota yang bisa digunakan</h3>
+      <h3>Kuota yang Bisa Digunakan</h3>
       {data.options.length ? <ul className="company-list">{data.options.map(option => <li key={option.key}>
         <div>{creditLabel(option)}{option.validUntil && <p>Berlaku sampai {dateFormat.format(new Date(Date.parse(option.validUntil) - 1))}</p>}</div>
       </li>)}</ul> : <p>Perusahaan ini belum memiliki kuota tersedia.</p>}
-      <h3>Riwayat pemakaian</h3>
+      <h3>Riwayat Pemakaian</h3>
       <UsageHistory entries={data.usage} />
       <div className="account-actions">
         {before && <button className="secondary" onClick={() => setBefore('')}>Terbaru</button>}
@@ -59,7 +59,7 @@ export function CompanyCredits({ companies, revision }) {
       </div>
     </>}
     {catalog?.items?.length > 0 && <>
-      <h3>Paket yang ditawarkan</h3>
+      <h3>Paket yang Ditawarkan</h3>
       <ul className="company-list">{catalog.items.map(item => <li key={item.code}>
         <div><strong>{item.name}</strong><p>{item.listingDays ? 'Tayang ' + item.listingDays + ' hari' : 'Masa tayang bawaan'}
           {item.premiumDays ? ' · Premium ' + item.premiumDays + ' hari' : ''}</p></div>
@@ -103,7 +103,7 @@ export function CreditActionDialog({ job, operation, onClose, onDone }) {
 
   return <dialog ref={dialog} onClose={onClose} aria-labelledby="job-credit-title">
     <div className="dialog-heading">
-      <h2 id="job-credit-title">{operation === 'premium' ? 'Upgrade ke Premium' : 'Perpanjang masa tayang'}</h2>
+      <h2 id="job-credit-title">{operation === 'premium' ? 'Upgrade ke Premium' : 'Perpanjang Masa Tayang'}</h2>
       <button className="save-icon" disabled={pending} onClick={() => dialog.current.close()} aria-label="Tutup"><X size={20} /></button>
     </div>
     <p>{job.title} · {job.company}</p>

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { json, Router } from 'express';
 import { pool } from '../../database/pool.js';
 import { positiveId } from '../access/policy.js';
-import { requireWebsitePermission } from '../jobs/publication.js';
+import { hasWebsitePermission, requireWebsitePermission } from '../jobs/publication.js';
 import { deleteObject, putObject, storageEnabled } from '../storage/r2.js';
 import { resizedImageType, shrinkImage } from '../storage/image.js';
 import { coverKey, sendArticleCover } from './covers.js';
@@ -25,7 +25,10 @@ const available = 'a.deleted_at IS NULL';
 const invalid = (res, error) => res.status(400).json({ error });
 const missing = res => res.status(404).json({ error: 'Artikel tidak ditemukan.' });
 
-articleAdmin.use(requireWebsitePermission('manage_articles'));
+const canManageArticles = res => hasWebsitePermission(res, 'manage_articles');
+const articleOwner = res => canManageArticles(res) ? null : res.locals.websiteUser.id;
+
+articleAdmin.use(requireWebsitePermission('manage_articles', 'write_own_articles'));
 articleAdmin.use((_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
 articleAdmin.use(json({ limit: '6mb' }));
 
@@ -36,14 +39,18 @@ articleAdmin.get('/', async (req, res) => {
   const { rows } = await pool.query(
     `SELECT a.id, t.slug, t.title, t.published_at AS "publishedAt", t.planned_publication_at AS "plannedPublicationAt"
      ${source} LEFT JOIN article_translations AS cursor ON cursor.article_id = $2 AND cursor.locale = $1
+       AND ($4::integer IS NULL OR EXISTS (SELECT FROM articles AS cursor_article
+         WHERE cursor_article.id = cursor.article_id AND cursor_article.created_by = $4))
      WHERE ${available} AND t.locale = $1
+       AND ($4::integer IS NULL OR a.created_by = $4)
        AND (cursor.article_id IS NULL OR
          (COALESCE(t.published_at, t.planned_publication_at, '-infinity'), a.id) <
          (COALESCE(cursor.published_at, cursor.planned_publication_at, '-infinity'), cursor.article_id))
        AND strpos(lower(t.title), lower($3)) > 0
-     ORDER BY COALESCE(t.published_at, t.planned_publication_at) DESC NULLS LAST, a.id DESC LIMIT 26`, [locale, cursor, q.trim()]
+     ORDER BY COALESCE(t.published_at, t.planned_publication_at) DESC NULLS LAST, a.id DESC LIMIT 26`,
+    [locale, cursor, q.trim(), articleOwner(res)]
   );
-  res.json({ items: rows.slice(0, 25), next: rows.length > 25 ? rows[24].id : null });
+  res.json({ items: rows.slice(0, 25), next: rows.length > 25 ? rows[24].id : null, canDelete: canManageArticles(res) });
 });
 
 articleAdmin.post('/suggest-links', async (req, res) => {
@@ -69,8 +76,8 @@ articleAdmin.get('/:id/cover', async (req, res) => {
   if (!id) return res.sendStatus(404);
   const { rows: [cover] } = await pool.query(
     `SELECT a.id, t.cover_version AS version, t.cover_data AS data ${source}
-     WHERE a.id = $1 AND t.locale = $2 AND ${available}`,
-    [id, locale]
+     WHERE a.id = $1 AND t.locale = $2 AND ${available} AND ($3::integer IS NULL OR a.created_by = $3)`,
+    [id, locale, articleOwner(res)]
   );
   await sendArticleCover(res, cover);
 });
@@ -78,12 +85,16 @@ articleAdmin.get('/:id/cover', async (req, res) => {
 articleAdmin.get('/:id', async (req, res) => {
   const id = positiveId(req.params.id);
   if (!id) return missing(res);
-  const { rows: [article] } = await pool.query(`SELECT ${fields} ${source} WHERE a.id = $1 AND t.locale = $2 AND ${available}`, [id, locale]);
+  const { rows: [article] } = await pool.query(
+    `SELECT ${fields} ${source} WHERE a.id = $1 AND t.locale = $2 AND ${available}
+       AND ($3::integer IS NULL OR a.created_by = $3)`, [id, locale, articleOwner(res)]
+  );
   if (!article) return missing(res);
   res.json({ article });
 });
 
 articleAdmin.delete('/:id', async (req, res) => {
+  if (!canManageArticles(res)) return res.status(403).json({ error: 'Akun penulis tidak memiliki izin untuk menghapus artikel.' });
   const id = positiveId(req.params.id);
   if (!id) return missing(res);
   const { rowCount } = await pool.query(
@@ -211,14 +222,17 @@ articleAdmin.put('/:id', async (req, res) => {
         `SELECT a.id, t.slug, t.edit_revision AS revision, t.cover_version AS "coverVersion",
            t.cover_data IS NULL AS "externalCover",
            COALESCE(t.published_at, t.planned_publication_at) AS "previousPublicationDate" ${source}
-         WHERE a.id = $1 AND t.locale = $2 AND ${available} FOR UPDATE OF a, t`, [id, locale]
+         WHERE a.id = $1 AND t.locale = $2 AND ${available}
+           AND ($3::integer IS NULL OR a.created_by = $3) FOR UPDATE OF a, t`, [id, locale, articleOwner(res)]
       );
       current = result.rows[0];
       if (!current) return missing(res);
       if (current.revision !== revision) return res.status(409).json({ error: 'Artikel sudah diubah. Muat ulang sebelum menyimpan.' });
     } else {
-      const { rows: [created] } = await client.query('INSERT INTO articles (code, category_code) VALUES ($1, $2) RETURNING id',
-        ['editor-' + randomUUID(), categoryCode]);
+      const { rows: [created] } = await client.query(
+        'INSERT INTO articles (code, category_code, created_by) VALUES ($1, $2, $3) RETURNING id',
+        ['editor-' + randomUUID(), categoryCode, res.locals.websiteUser.id]
+      );
       const base = title.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+/, '').slice(0, 170).replace(/-+$/, '') || 'artikel';
       current = { ...created, slug: base + '-' + created.id };

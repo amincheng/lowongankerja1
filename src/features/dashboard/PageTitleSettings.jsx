@@ -54,7 +54,7 @@ export default function PageTitleSettings({ categories }) {
   }
 
   return <section className="dashboard-panel">
-    <h2>Judul halaman</h2>
+    <h2>Judul Halaman</h2>
     <form className="application" onSubmit={save}>
       <div className="form-columns">
         <label>Beranda atau kategori

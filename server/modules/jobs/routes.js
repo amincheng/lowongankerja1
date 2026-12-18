@@ -4,6 +4,7 @@ import { positiveId } from '../access/policy.js';
 import { publicListing } from '../job-packages/credits.js';
 import { sendPage } from '../../render-page.js';
 import { jobCode } from './public-url.js';
+import { slugText } from '../../public-slug.js';
 import { normalizeArrangement } from './arrangement.js';
 import { jobSearchSynonyms, readSynonymGroups } from './search-synonyms.js';
 import { companyLogoUrl } from '../storage/company-logo.js';
@@ -25,7 +26,7 @@ const publicJobQuery = (includeContent = false) => `SELECT ${includeContent ? `j
        jobs.location, jobs.category, subcategories.name AS subcategory, ${companyLogoUrl} AS "logoUrl",
        employment_type, arrangement, salary, jobs.description, logo, color, posted_at, jobs.employer_id IS NULL AS demo,
        COALESCE(jobs.premium_until > now(), false) AS premium,
-       json_build_object('system', system_apply, 'chat', chat_enabled, 'whatsapp', whatsapp <> '',
+       json_build_object('system', system_apply, 'chat', chat_enabled, 'whatsapp', jobs.whatsapp <> '',
          'email', application_email <> '') AS "applicationOptions",
        json_build_object('gender', required_gender, 'minAge', min_age, 'maxAge', max_age, 'education', min_education,
          'experience', min_experience_months,
@@ -86,11 +87,6 @@ function numberFilter(raw, min, max) {
   return value >= min && value <= max ? value : NaN;
 }
 
-function slugText(value, limit) {
-  return value.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '')
-    .replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, limit).replace(/-+$/, '');
-}
-
 function companyListingPath(name, id, jobId) {
   const reference = id ? (slugText(name, 80) || 'perusahaan') + '-' + id : 'iklan--' + jobId;
   return '/lowongan/perusahaan/' + reference;
@@ -127,7 +123,7 @@ async function findPublicJob(reference) {
 
 export async function renderJobDetail(req, res) {
   const job = await findPublicJob(req.params.reference);
-  if (!job) return sendPage(res.status(404), 'Lowongan tidak ditemukan | Lowongan1');
+  if (!job) return sendPage(res.status(404), 'Lowongan Tidak Ditemukan | Lowongan1');
   if (req.path !== job.url) {
     const { search } = new URL(req.originalUrl, 'http://localhost');
     return res.redirect(301, job.url + search);
@@ -170,7 +166,7 @@ const companyListingTitle = company => 'Lowongan di ' + company.name + ' | Lowon
 export async function renderCompanyListing(req, res) {
   const company = await readCompanyListing(req.params.reference);
   res.set('Cache-Control', 'no-cache');
-  if (!company) return sendPage(res.status(404), 'Lowongan pemberi kerja tidak ditemukan | Lowongan1');
+  if (!company) return sendPage(res.status(404), 'Lowongan Pemberi Kerja Tidak Ditemukan | Lowongan1');
   const path = companyListingPath(company.name, company.id, company.jobId);
   if (req.path !== path) {
     const { search } = new URL(req.originalUrl, 'http://localhost');

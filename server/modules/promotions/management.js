@@ -200,7 +200,7 @@ promotionAdmin.post('/:code/review', async (req, res) => {
   const accept = action === 'approve';
   const { displayName, headline, category, subcategoryId, summaryBlocks, summary } = changes ?? {};
   const validText = (value, limit) => typeof value === 'string' && value.length <= limit && value.trim() && !value.includes('\0');
-  const content = changes === undefined ? null : readJobContent(summaryBlocks, summary, promotionSummaryLength);
+  const content = changes === undefined ? null : readJobContent(summaryBlocks, summary, promotionSummaryLength, true, { allowLinks: false });
   if (changes !== undefined && (!validText(displayName, 100) || !validText(headline, promotionHeadlineLimit) ||
       !validText(category, 150) || !validId(subcategoryId) || !content ||
       [displayName, headline, content.text].some(containsContact) || promotionWordCount(content.text) > promotionWordLimit)) {
