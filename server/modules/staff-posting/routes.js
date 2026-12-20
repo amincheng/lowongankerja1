@@ -32,6 +32,7 @@ const postings = `SELECT jobs.id, jobs.title, jobs.company, users.email, users.i
   JOIN users ON users.id = staff_job_postings.employer_id
   LEFT JOIN employer_setups ON employer_setups.user_id = users.id`;
 const visiblePostings = '($1::integer IS NULL OR staff_job_postings.posted_by = $1)';
+const postingPageSize = 20;
 const actorFilter = user => user.role === 'super_admin' ? null : user.id;
 const displayPosting = ({ id, title, company, email, notifiedAt, testSentAt, needsSetup, isPublic, listingStartsAt, scheduled, logoUrl }) => ({
   id, title, company, email, notifiedAt, testSentAt, needsSetup, isPublic, listingStartsAt, scheduled, logoUrl, url: jobCodePath(id)
@@ -51,11 +52,16 @@ async function readPosting(client, user, jobId) {
   return posting;
 }
 
-staffPosting.get('/', async (_req, res) => {
+staffPosting.get('/', async (req, res) => {
+  const before = req.query.before === undefined ? null : positiveId(req.query.before);
+  if (req.query.before !== undefined && !before) return res.status(400).json({ error: 'Halaman lowongan tidak valid.' });
   const { rows } = await pool.query(
-    postings + ' WHERE jobs.deleted_at IS NULL AND ' + visiblePostings + ' ORDER BY jobs.id DESC LIMIT 20', [actorFilter(res.locals.websiteUser)]
+    `${postings} WHERE jobs.deleted_at IS NULL AND ${visiblePostings} AND ($2::integer IS NULL OR jobs.id < $2)
+      ORDER BY jobs.id DESC LIMIT $3`, [actorFilter(res.locals.websiteUser), before, postingPageSize + 1]
   );
-  res.json({ posts: rows.map(displayPosting), mailEnabled: Boolean(await mailConfig()), logoEnabled: storageEnabled('media') });
+  res.json({ posts: rows.slice(0, postingPageSize).map(displayPosting),
+    next: rows.length > postingPageSize ? rows[postingPageSize - 1].id : null,
+    mailEnabled: Boolean(await mailConfig()), logoEnabled: storageEnabled('media') });
 });
 
 async function employerForPosting(client, email) {

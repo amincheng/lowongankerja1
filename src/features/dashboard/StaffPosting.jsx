@@ -121,7 +121,10 @@ function PostingForm({ categories, logoEnabled, canSearchAllTags, onSaved, onPen
       }}><Plus size={16} /> Tambah lokasi kerja</button>
       <JobContentEditor label="Persyaratan" name="requirementsBlocks" limit={2000} required links disabled={pending} />
       <JobContentEditor label="Deskripsi pekerjaan" name="descriptionBlocks" limit={3000} links disabled={pending} />
-      <label>Petunjuk cara melamar<textarea name="applicationInstructions" rows={3} maxLength={1500} required /></label>
+      <label>Petunjuk cara melamar
+        <textarea name="applicationInstructions" rows={3} maxLength={1500} required />
+        <small>Petunjuk ini tampil di halaman publik setelah lowongan tayang.</small>
+      </label>
       <JobScheduleFields />
       <RecruitmentFields catalog={skills?.items ?? []} skillIds={skillIds} onSkillsChange={setSkillIds} suggestSkills />
     </fieldset>
@@ -219,9 +222,12 @@ function PostingDialog({ categories, initialJob, configured, logoEnabled, canSea
 export default function StaffPosting({ categories, canSearchAllTags = false }) {
   const [dialog, setDialog] = useState(null);
   const [editId, setEditId] = useState(null);
+  const [before, setBefore] = useState(null);
   const [revision, setRevision] = useState(0);
   const [notice, setNotice] = useState('');
-  const data = useLocationList(endpoint + '?revision=' + revision, null);
+  const params = new URLSearchParams({ revision });
+  if (before) params.set('before', before);
+  const data = useLocationList(endpoint + '?' + params, null);
 
   return <section className="dashboard-panel">
     <h2>Posting Lowongan atas Nama Perusahaan</h2>
@@ -236,6 +242,11 @@ export default function StaffPosting({ categories, canSearchAllTags = false }) {
         </div>
       </li>)}
     </ul>}
+    {(before || data?.items?.next) && <nav className="account-actions" aria-label="Halaman posting lowongan">
+      {before && <button className="secondary" type="button" onClick={() => setBefore(null)}>Lowongan terbaru</button>}
+      {data?.items?.next && <button className="secondary" type="button"
+        onClick={() => setBefore(data.items.next)}>Lowongan lebih lama</button>}
+    </nav>}
     {dialog && <PostingDialog categories={categories} initialJob={dialog.job} configured={data?.items?.mailEnabled}
       logoEnabled={data?.items?.logoEnabled} canSearchAllTags={canSearchAllTags}
       onChange={() => setRevision(value => value + 1)} onClose={() => setDialog(null)} />}

@@ -65,7 +65,7 @@ function EditForm({ job, categories, skills, onSaved, onPending }) {
         body: JSON.stringify({
           ...fields, ...content, category, revision: job.revision,
           ...(canEditAdditional ? { subcategoryIds } : { subcategoryId: subcategoryIds[0] ?? null }),
-          recruitment: recruitmentFormValues(fields, skillIds),
+          recruitment: recruitmentFormValues(fields, skillIds, job.recruitment),
           ...(Object.keys(schedule).length ? { schedule } : {}),
           ...(locationsChanged ? {
             locations: locations.map(({ countryCode, provinceCode, cityCode, districtCode, address, tagIds }) =>
@@ -150,6 +150,7 @@ function EditForm({ job, categories, skills, onSaved, onPending }) {
         initialBlocks={job.contentBlocks?.description} initialText={job.description} />
       {job.applicationInstructions !== null && <label>Petunjuk cara melamar
         <textarea name="applicationInstructions" rows={3} maxLength={1500} defaultValue={job.applicationInstructions} />
+        <small>Petunjuk ini tampil di halaman publik saat lowongan tayang.</small>
       </label>}
       <JobScheduleFields startsAt={startsAt} endsAt={endsAt} />
       <RecruitmentFields catalog={skills} skillIds={skillIds} onSkillsChange={setSkillIds} initial={job.recruitment} />

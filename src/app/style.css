@@ -190,7 +190,7 @@ dialog.job-posting-fullscreen > h2 { margin-inline: auto; }
 .job-content-blocks > * { margin: 0 0 .45em; }
 .job-editor-area a, .job-content-blocks a { color: #21634d; text-decoration: underline; text-underline-offset: .16em; }
 .job-company-profile .job-content-blocks { margin-block: 6px 12px; }
-.job-company-profile .job-content-blocks p { font-size: inherit; color: inherit; line-height: inherit; }
+.job-company-profile :is(.job-content-blocks p, .description) { font-size: inherit; color: inherit; line-height: 1.6; }
 dialog::backdrop { background: #102d28a6; }
 .dialog-heading { display: flex; justify-content: space-between; align-items: flex-start; }
 dialog h2 { margin: 14px 0 3px; letter-spacing: -.035em; }

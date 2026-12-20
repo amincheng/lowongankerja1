@@ -13,13 +13,13 @@ export function SelectOptions({ labels, empty }) {
   </>;
 }
 
-export function recruitmentFormValues(fields, skillIds) {
+export function recruitmentFormValues(fields, skillIds, initial) {
   const number = value => value === '' || value === undefined ? null : Number(value);
   return {
     systemApply: fields.systemApply === 'on', chatEnabled: fields.chatEnabled === 'on',
     whatsapp: fields.whatsapp?.trim() ?? '', applicationEmail: fields.applicationEmail?.trim() ?? '',
-    gender: fields.gender || null, education: number(fields.education), minAge: number(fields.minAge),
-    maxAge: number(fields.maxAge), experience: number(fields.experience), skillIds
+    gender: initial?.gender ?? null, education: initial?.education ?? null, experience: initial?.experience ?? null,
+    minAge: number(fields.minAge), maxAge: number(fields.maxAge), skillIds
   };
 }
 
@@ -45,11 +45,8 @@ export function RecruitmentFields({ catalog, skillIds, onSkillsChange, initial, 
     <fieldset className="profile-fields">
       <legend>Persyaratan Kandidat (Opsional)</legend>
       <div className="form-columns">
-        <label>Jenis kelamin<select name="gender" defaultValue={initial?.gender ?? ''}><SelectOptions labels={genderLabels} empty="Semua" /></select></label>
-        <label>Pendidikan minimum<select name="education" defaultValue={initial?.education ?? ''}><SelectOptions labels={educationLabels} empty="Semua" /></select></label>
         <label>Usia minimum<input name="minAge" type="number" min={15} max={100} defaultValue={initial?.minAge} /></label>
         <label>Usia maksimum<input name="maxAge" type="number" min={15} max={100} defaultValue={initial?.maxAge} /></label>
-        <label>Pengalaman kerja minimum (bulan)<input name="experience" type="number" min={0} max={960} defaultValue={initial?.experience} /></label>
       </div>
       {suggestSkills ? <SkillSuggestions catalog={catalog} skillIds={skillIds} onSkillsChange={onSkillsChange}
         label="Keahlian (opsional)" showAllOnOpen limit={30} /> :
