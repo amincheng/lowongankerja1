@@ -13,13 +13,13 @@ const salaryOptions = [
 export default function JobSalaryField({ initial = '' }) {
   const [salary, setSalary] = useState(initial);
   return <div className="form-columns">
-    <label>Opsi gaji
+    <label>Opsi Gaji
       <select value="" onChange={event => setSalary(event.target.value)}>
         <option value="">Pilih opsi untuk mengisi gaji</option>
         {salaryOptions.map(option => <option key={option}>{option}</option>)}
       </select>
     </label>
-    <label>Gaji (opsional)
+    <label>Gaji (Opsional)
       <input name="salary" value={salary} onChange={event => setSalary(event.target.value)}
         maxLength={80} placeholder="Contoh Rp5–8 juta per bulan" />
     </label>

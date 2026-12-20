@@ -173,11 +173,11 @@ export default function JobPostForm({ categories, initialCompanyId, onPublished,
       {published ? (
         <section className="dashboard-panel">
           <p className="success" role="status"><Check size={18} />{published.title} sudah diterbitkan.</p>
-          <button className="primary" type="button" onClick={onPublished}>Kelola lowongan kerja</button>
+          <button className="primary" type="button" onClick={onPublished}>Kelola Lowongan Kerja</button>
         </section>
       ) : companies?.length ? (
         <form className="application account-form dashboard-panel job-posting-form" onSubmit={publish}>
-          <label>Nama posisi
+          <label>Nama Posisi
             <input name="title" maxLength={jobTitleLimit} placeholder="Contoh Admin Gudang" value={title}
               onChange={event => setTitle(event.target.value)} aria-describedby="job-position-help" required />
           </label>
@@ -194,7 +194,7 @@ export default function JobPostForm({ categories, initialCompanyId, onPublished,
               {companies.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </label>
-          {companyId && <label>Paket iklan
+          {companyId && <label>Paket Iklan
             <select value={availableChoice} required disabled={pending || !options.length}
               onChange={event => setPackageChoice(event.target.value)}>
               <option value="">Pilih paket iklan</option>
@@ -228,13 +228,13 @@ export default function JobPostForm({ categories, initialCompanyId, onPublished,
               )}
           </section>
           <div className="form-columns">
-            <label>Tipe pekerjaan
+            <label>Tipe Pekerjaan
               <select value={employmentType} required disabled={pending} onChange={event => setEmploymentType(event.target.value)}>
                 <option value="">Pilih tipe pekerjaan</option>
                 {employmentTypes?.items?.map(item => <option key={item.name}>{item.name}</option>)}
               </select>
             </label>
-            <label>Cara kerja
+            <label>Cara Kerja
               <select value={arrangement} required disabled={pending} onChange={event => setArrangement(event.target.value)}>
                 <option value="">Pilih cara kerja</option>
                 {arrangements.map(item => <option key={item}>{item}</option>)}
@@ -242,7 +242,7 @@ export default function JobPostForm({ categories, initialCompanyId, onPublished,
             </label>
           </div>
           {employmentTypes?.error && <p role="alert">{employmentTypes.error}</p>}
-          <label>Kisaran gaji<input name="salary" placeholder="Rp5–8 juta per bulan" maxLength={80} required /></label>
+          <label>Kisaran Gaji<input name="salary" placeholder="Rp5–8 juta per bulan" maxLength={80} required /></label>
           <label>Template paragraf pembuka (opsional)
             <select value={openingChoice.template} disabled={pending || !company} onChange={event => updateOpening({
               template: event.target.value, draft: null, revision: openingChoice.revision + 1

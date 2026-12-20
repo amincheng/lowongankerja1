@@ -390,7 +390,7 @@ export default function App() {
                 <p>Masuk atau daftar sebagai pemberi kerja untuk memasang iklan lowongan.</p>
                 <div className="account-actions">
                   <button className="primary" type="button" onClick={() => setAccountOpen(true)}>Masuk sebagai pemberi kerja</button>
-                  <button className="secondary" type="button" onClick={openEmployerRegistration}>Daftar sebagai pemberi kerja</button>
+                  <button className="secondary" type="button" onClick={openEmployerRegistration}>Daftar sebagai Pemberi Kerja</button>
                   <JobPostingExamplesButton />
                 </div>
               </>}
@@ -470,14 +470,14 @@ export default function App() {
             <AdvancedJobFilters key={JSON.stringify(advancedValues)} filters={filters} onApply={updateFilters} />
           )}
           <div className="job-list" aria-busy={loading}>
-            {taxonomyMissing ? <div className="empty"><button onClick={clearSearch}>Lihat semua lowongan</button></div> :
+            {taxonomyMissing ? <div className="empty"><button onClick={clearSearch}>Lihat Semua Lowongan</button></div> :
               loading ? <div className="empty"><BriefcaseBusiness size={26} /><p>Memuat daftar lowongan…</p></div> :
               error ? <div className="empty"><p>Pastikan server dan database berjalan.</p><button onClick={() => setRetry(previous => previous + 1)}>Coba lagi</button></div> :
-              visibleJobs.length === 0 ? <div className="empty"><Search size={26} /><p>{view === 'saved' ? 'Belum ada lowongan tersimpan.' : 'Belum ada lowongan yang cocok.'}</p>{view === 'all' && hasFilters && <button onClick={clearSearch}>Atur ulang pencarian</button>}</div> :
+              visibleJobs.length === 0 ? <div className="empty"><Search size={26} /><p>{view === 'saved' ? 'Belum ada lowongan tersimpan.' : 'Belum ada lowongan yang cocok.'}</p>{view === 'all' && hasFilters && <button onClick={clearSearch}>Atur Ulang Pencarian</button>}</div> :
                 visibleJobs.map(job => <JobCard job={job} key={job.id} saved={saved.includes(job.id)} onSave={() => toggleSave(job.id)} />)}
           </div>
           {showFeatured && !loading && !error && visibleJobs.length > 0 && (
-            <button className="secondary more-jobs" onClick={browseJobs}>Lihat semua lowongan <ArrowRight size={16} /></button>
+            <button className="secondary more-jobs" onClick={browseJobs}>Lihat Semua Lowongan <ArrowRight size={16} /></button>
           )}
         </section>
         {!path && view === 'all' && <PromotionList user={user} checkingSession={checkingSession} />}

@@ -54,7 +54,7 @@ export default function AdvancedJobFilters({ filters, onApply }) {
       </div>}
       {catalog?.error && <p role="alert">{catalog.error}</p>}
       <div className="account-actions">
-        <button className="primary">Terapkan filter</button>
+        <button className="primary">Terapkan Filter</button>
         {active && <button className="secondary" type="button" onClick={() => onApply(initialAdvancedFilters)}>Reset filter lanjutan</button>}
       </div>
     </form>

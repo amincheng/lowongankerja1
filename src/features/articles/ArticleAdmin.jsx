@@ -46,7 +46,7 @@ function ArticleAdminList() {
   }
   const items = result?.items?.items;
   return <>
-    <div className="account-actions"><a className="primary" href={page + '/baru'}>Tambah artikel</a></div>
+    <div className="account-actions"><a className="primary" href={page + '/baru'}>Tambah Artikel</a></div>
     <form className="application" onSubmit={event => { event.preventDefault(); setBefore(''); setQuery(search.trim()); }}>
       <label>Cari judul artikel<input type="search" maxLength={120} value={search}
         onChange={event => setSearch(event.target.value)} /></label>
@@ -65,11 +65,11 @@ function ArticleAdminList() {
       <div className="account-actions">
         <a className="secondary" href={page + '/' + item.id} aria-label={'Edit ' + item.title}>Edit</a>
         {result.items.canDelete && <button className="secondary master-delete" type="button" disabled={deleting}
-          aria-label={'Hapus ' + item.title} onClick={() => remove(item)}>Hapus artikel</button>}
+          aria-label={'Hapus ' + item.title} onClick={() => remove(item)}>Hapus Artikel</button>}
       </div>
     </li>)}</ul>}
     {(before || result?.items?.next) && <nav className="account-actions" aria-label="Halaman pengelolaan artikel">
-      {before && <button className="secondary" type="button" onClick={() => setBefore('')}>Halaman pertama</button>}
+      {before && <button className="secondary" type="button" onClick={() => setBefore('')}>Halaman Pertama</button>}
       {result?.items?.next && <button className="secondary" type="button"
         onClick={() => setBefore(String(result.items.next))}>Berikutnya</button>}
     </nav>}
@@ -191,8 +191,8 @@ function ArticleEditor({ initial }) {
 
   return <>
     <div className="account-actions">
-      <a className="dashboard-back" href={page}>← Daftar artikel</a>
-      {hasPublished(saved) && <a className="secondary" href={'/artikel/' + saved.slug} target="_blank" rel="noreferrer">Lihat artikel</a>}
+      <a className="dashboard-back" href={page}>← Daftar Artikel</a>
+      {hasPublished(saved) && <a className="secondary" href={'/artikel/' + saved.slug} target="_blank" rel="noreferrer">Lihat Artikel</a>}
     </div>
     <form className="application article-editor" onSubmit={save}>
       <fieldset className="profile-fields" disabled={busy}>

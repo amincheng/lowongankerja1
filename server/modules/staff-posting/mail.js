@@ -24,12 +24,11 @@ export async function sendPostingEmail(config, { job, to, test, password }) {
   const accountUrl = new URL('/dashboard', site).href;
   const subject = job.title.replace(/\s+/g, ' ');
   const text = [
-    test ? 'Ini email uji coba.' : null,
     'Yth. tim ' + job.company + ',',
     'Lowongan “' + job.title + '” sudah terbit di Lowongan1.',
     'Lihat iklan ' + jobUrl,
     'Nama pengguna (email) ' + job.email,
-    password ? (test ? 'Kata sandi contoh ' : 'Kata sandi awal ') + password : null,
+    password ? 'Kata sandi awal ' + password : null,
     'Masuk di ' + accountUrl + ' untuk melihat lowongan dan lamaran dari dashboard pemberi kerja.',
     password ? 'Kata sandi dapat diubah kapan saja melalui Akun → Ganti Kata Sandi.' : null,
     'Lowongan1'

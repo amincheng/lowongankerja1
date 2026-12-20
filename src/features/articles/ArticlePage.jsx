@@ -173,7 +173,7 @@ export default function ArticlePage({ slug, categoryCode }) {
               {categories.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
             </select>
           </label>
-          <button className="primary">Cari artikel</button>
+          <button className="primary">Cari Artikel</button>
         </form>
         {data ? <ArticleList articles={data.articles} /> : loadingOrError}
         {data && <ArticlePagination page={page} totalPages={data.totalPages}
@@ -183,7 +183,7 @@ export default function ArticlePage({ slug, categoryCode }) {
   }
 
   return <main className="container article-detail">
-    <a className="article-back" href="/artikel"><ArrowLeft size={17} /> Semua artikel</a>
+    <a className="article-back" href="/artikel"><ArrowLeft size={17} /> Semua Artikel</a>
     {article ? (
       <article lang={article.locale}>
         <header className="article-heading">

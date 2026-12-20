@@ -237,7 +237,7 @@ staffPosting.post('/:id/email', async (req, res) => {
 
     await client.query('BEGIN');
     transaction = true;
-    let password = test ? 'CONTOH-KATA-SANDI' : null;
+    let password = test && job.needsSetup ? 'CONTOH-KATA-SANDI' : null;
     if (!test && job.needsSetup) {
       const { rowCount: active } = await client.query(
         `SELECT id FROM users WHERE id = $1 AND email = $2 AND role = 'employer'

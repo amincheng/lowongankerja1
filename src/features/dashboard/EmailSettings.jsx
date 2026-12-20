@@ -89,7 +89,7 @@ export default function EmailSettings() {
         </select></label>}
         <label>Email tujuan<input name="to" type="email" required maxLength={254} placeholder="nama@example.com" /></label>
         {(dirty || settings.source === 'none') && <p>Simpan pengaturan sebelum mengirim email percobaan.</p>}
-        <div className="account-actions"><button className="secondary" disabled={busy || dirty || settings.source === 'none'}>Kirim email percobaan</button></div>
+        <div className="account-actions"><button className="secondary" disabled={busy || dirty || settings.source === 'none'}>Kirim Email Percobaan</button></div>
       </form>
     </>}
     {feedback.error && <p className="error" role="alert">{feedback.error}</p>}

@@ -14,7 +14,7 @@ export default function CompanyJobsPage({ reference, saved, onSave }) {
   }, [listing]);
 
   return <main className="container job-detail company-jobs-page">
-    <a className="job-back" href="/#lowongan"><ArrowLeft size={17} /> Jelajahi lowongan</a>
+    <a className="job-back" href="/#lowongan"><ArrowLeft size={17} /> Jelajahi Lowongan</a>
     <h1>{listing ? 'Lowongan di ' + listing.name : 'Lowongan Pemberi Kerja'}</h1>
     {!result && <p role="status">Memuat lowongan…</p>}
     {result?.error && <div className="empty">

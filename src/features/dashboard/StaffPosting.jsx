@@ -74,16 +74,16 @@ function PostingForm({ categories, logoEnabled, canSearchAllTags, onSaved, onPen
         <label>{employerType === 'individual' ? 'Nama pemberi kerja' : 'Nama perusahaan'}
           <input name="company" maxLength={120} required />
         </label>
-        <label>Email akun pemberi kerja<input name="email" type="email" maxLength={254} required /></label>
-        <label>Alamat website perusahaan (opsional)
+        <label>Email Akun Pemberi Kerja<input name="email" type="email" maxLength={254} required /></label>
+        <label>Alamat Website Perusahaan (Opsional)
           <input name="companyWebsite" type="url" maxLength={500} placeholder="https://perusahaan.co.id" />
         </label>
-        <label>Nomor WhatsApp perusahaan (opsional)
+        <label>Nomor WhatsApp Perusahaan (Opsional)
           <input name="companyWhatsapp" type="tel" maxLength={35} placeholder="081234567890 atau +6281234567890" />
         </label>
       </div>
       <small>Untuk profil yang sudah ada, isian ini melengkapi kontak perusahaan yang masih kosong.</small>
-      <label>Bidang usaha (opsional)<input name="industry" maxLength={120} /></label>
+      <label>Bidang Usaha (Opsional)<input name="industry" maxLength={120} /></label>
       <JobContentEditor label="Profil pemberi kerja" name="companyProfileBlocks" limit={3000} required links disabled={pending} />
       <LogoFileField onChange={setLogo} disabled={pending || !logoEnabled} />
       {!logoEnabled && <p>Unggahan logo tersedia setelah R2 dikonfigurasi.</p>}
@@ -91,7 +91,7 @@ function PostingForm({ categories, logoEnabled, canSearchAllTags, onSaved, onPen
     <fieldset className="profile-fields" disabled={pending}>
       <legend>Detail Lowongan</legend>
       <JobContentEditor label="Kata-kata pembukaan" name="openingBlocks" limit={1000} required links disabled={pending} />
-      <label>Judul posisi (maksimal {jobTitleLimit} karakter)<input name="title" maxLength={jobTitleLimit} required /></label>
+      <label>Judul Posisi (maksimal {jobTitleLimit} karakter)<input name="title" maxLength={jobTitleLimit} required /></label>
       <div className="form-columns">
         <SuggestionInput label="Kategori" name="category" value={category} required showAllOnOpen disabled={pending}
           options={categories.map(({ name }) => ({ value: name, name }))}
@@ -103,10 +103,10 @@ function PostingForm({ categories, logoEnabled, canSearchAllTags, onSaved, onPen
         <SuggestionInput key={category} label="Subkategori" name="subcategoryId" value={subcategory} required showAllOnOpen
           disabled={pending || !category} placeholder={category ? undefined : 'Pilih kategori dahulu'}
           options={subcategories.map(({ id, name }) => ({ value: String(id), name }))} onChange={setSubcategory} />
-        <label>Tipe kerja<select name="employmentType" defaultValue="" required>
+        <label>Tipe Kerja<select name="employmentType" defaultValue="" required>
           <EmploymentTypeOptions empty="Pilih tipe kerja" />
         </select></label>
-        <label>Cara kerja<select name="arrangement"><option>Di kantor</option><option>Hybrid</option><option>Remote</option></select></label>
+        <label>Cara Kerja<select name="arrangement"><option>Di kantor</option><option>Hybrid</option><option>Remote</option></select></label>
       </div>
       <JobSalaryField />
       {locations.map((location, index) => (
@@ -121,7 +121,7 @@ function PostingForm({ categories, logoEnabled, canSearchAllTags, onSaved, onPen
       }}><Plus size={16} /> Tambah lokasi kerja</button>
       <JobContentEditor label="Persyaratan" name="requirementsBlocks" limit={2000} required links disabled={pending} />
       <JobContentEditor label="Deskripsi pekerjaan" name="descriptionBlocks" limit={3000} links disabled={pending} />
-      <label>Petunjuk cara melamar
+      <label>Petunjuk Cara Melamar
         <textarea name="applicationInstructions" rows={3} maxLength={1500} required />
         <small>Petunjuk ini tampil di halaman publik setelah lowongan tayang.</small>
       </label>
@@ -161,12 +161,14 @@ function EmailConfirmation({ job, mailEnabled, onSent, onPending, disabled }) {
 
   return <form className="application" onSubmit={send}>
     <p><strong>{job.title}</strong> · {job.company}</p>
-    {job.isPublic && <a href={job.url} className="dashboard-link" target="_blank" rel="noreferrer">Buka iklan</a>}
-    <label>Alamat email penerima<input type="email" value={to} onChange={event => setTo(event.target.value)}
+    {job.isPublic && <a href={job.url} className="dashboard-link" target="_blank" rel="noreferrer">Buka Iklan</a>}
+    <label>Alamat Email Penerima<input type="email" value={to} onChange={event => setTo(event.target.value)}
       maxLength={254} disabled={pending || disabled} required /></label>
-    {test ? <p>Email tes berisi tautan iklan, email akun, dan kata sandi contoh.</p> :
-      <p>{job.needsSetup ? 'Email berisi tautan iklan, email akun, dan kata sandi awal tanpa masa kedaluwarsa.' :
-        'Email berisi tautan iklan dan alamat akun. Pemberi kerja masuk dengan kata sandinya sendiri.'}</p>}
+    {test && <p>Subjek diberi tanda [TES]. {job.needsSetup
+      ? 'Sandi asli pada email pertama diganti dengan sandi contoh.'
+      : 'Isi email sama dengan yang akan diterima perusahaan.'}</p>}
+    {!test && <p>{job.needsSetup ? 'Email berisi tautan iklan, email akun, dan kata sandi awal tanpa masa kedaluwarsa.' :
+      'Email berisi tautan iklan dan alamat akun. Pemberi kerja masuk dengan kata sandinya sendiri.'}</p>}
     {job.notifiedAt && <p>Terakhir dikirim ke perusahaan {wibDisplay(job.notifiedAt)}.</p>}
     {job.testSentAt && <p>Terakhir dikirim sebagai tes {wibDisplay(job.testSentAt)}.</p>}
     {!job.isPublic && <p role="status">{job.scheduled
@@ -207,7 +209,7 @@ function PostingDialog({ categories, initialJob, configured, logoEnabled, canSea
       <EmailConfirmation key={job.id} job={job} mailEnabled={mailEnabled} onPending={setPending} disabled={pending}
         onSent={updated => { setJob(updated); onChange(); }} />
       <button className="secondary more-jobs" type="button" disabled={pending} onClick={() => dialog.current.close()}>
-        {job.notifiedAt ? 'Selesai' : 'Tutup dan kirim nanti'}
+        {job.notifiedAt ? 'Selesai' : 'Tutup dan Kirim Nanti'}
       </button>
     </> : <PostingForm categories={categories} logoEnabled={canUploadLogo} canSearchAllTags={canSearchAllTags} onPending={setPending} onSaved={data => {
       setJob(data.job);
@@ -231,21 +233,21 @@ export default function StaffPosting({ categories, canSearchAllTags = false }) {
 
   return <section className="dashboard-panel">
     <h2>Posting Lowongan atas Nama Perusahaan</h2>
-    <button className="primary" type="button" onClick={() => setDialog({ job: null })}><Plus size={16} /> Buat iklan lowongan</button>
+    <button className="primary" type="button" onClick={() => setDialog({ job: null })}><Plus size={16} /> Buat Iklan Lowongan</button>
     {data?.error && <p role="alert">{data.error}</p>}
     {data?.items?.posts.length > 0 && <ul className="company-list">
       {data.items.posts.map(post => <li key={post.id}>
         <div><strong>{post.title}</strong><p>{post.company} · {post.notifiedAt ? 'Email sudah dikirim' : 'Email belum dikirim'}</p></div>
         <div className="account-actions">
-          <button className="secondary" type="button" onClick={() => setEditId(post.id)}>Detail dan edit</button>
-          <button className="secondary" type="button" onClick={() => setDialog({ job: post })}>Email iklan</button>
+          <button className="secondary" type="button" onClick={() => setEditId(post.id)}>Detail dan Edit</button>
+          <button className="secondary" type="button" onClick={() => setDialog({ job: post })}>Email Iklan</button>
         </div>
       </li>)}
     </ul>}
     {(before || data?.items?.next) && <nav className="account-actions" aria-label="Halaman posting lowongan">
-      {before && <button className="secondary" type="button" onClick={() => setBefore(null)}>Lowongan terbaru</button>}
+      {before && <button className="secondary" type="button" onClick={() => setBefore(null)}>Lowongan Terbaru</button>}
       {data?.items?.next && <button className="secondary" type="button"
-        onClick={() => setBefore(data.items.next)}>Lowongan lebih lama</button>}
+        onClick={() => setBefore(data.items.next)}>Lowongan Lebih Lama</button>}
     </nav>}
     {dialog && <PostingDialog categories={categories} initialJob={dialog.job} configured={data?.items?.mailEnabled}
       logoEnabled={data?.items?.logoEnabled} canSearchAllTags={canSearchAllTags}

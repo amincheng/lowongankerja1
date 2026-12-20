@@ -45,6 +45,11 @@ export default function DatabaseBackup() {
   return <section className="dashboard-panel">
     <h2>Cadangan PostgreSQL</h2>
     <p>Unduh cadangan database yang diverifikasi sebelum pembaruan VPS terakhir.</p>
+    <details>
+      <summary>Cara Memulihkan Database</summary>
+      <p>Salin file cadangan ke VPS. Dari direktori proyek, jalankan perintah pertama untuk memeriksa cadangan. Jalankan perintah kedua untuk memulihkan database saat maintenance.</p>
+      <pre><code>{'bash scripts/restore-production.sh --check /lokasi/cadangan.dump\nbash scripts/restore-production.sh /lokasi/cadangan.dump'}</code></pre>
+    </details>
     {!read && <p role="status">Memeriksa cadangan…</p>}
     {read?.error && <p role="alert">{read.error}</p>}
     {read && !read.error && !backup && <p>Cadangan belum tersedia pada server ini.</p>}
@@ -57,7 +62,7 @@ export default function DatabaseBackup() {
         </label>
         {downloadError && <p role="alert">{downloadError}</p>}
         <button className="primary" disabled={downloading}>
-          <Download size={17} aria-hidden="true" /> {downloading ? 'Mengunduh…' : 'Unduh cadangan PostgreSQL'}
+          <Download size={17} aria-hidden="true" /> {downloading ? 'Mengunduh…' : 'Unduh Cadangan PostgreSQL'}
         </button>
       </form>
     </>}

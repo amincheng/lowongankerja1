@@ -30,7 +30,7 @@ function usePage(path) {
 
 function Pagination({ cursor, next, setCursor }) {
   return <div className="account-actions">
-    {cursor && <button className="secondary" onClick={() => setCursor(null)}>Halaman pertama</button>}
+    {cursor && <button className="secondary" onClick={() => setCursor(null)}>Halaman Pertama</button>}
     {next && <button className="secondary" onClick={() => setCursor(next)}>Berikutnya</button>}
   </div>;
 }
@@ -158,8 +158,8 @@ export function HiringInbox() {
       }} /> Hanya kandidat yang ditandai cocok</label>}
     </div>
     <div className="account-actions">
-      {jobCursor && <button className="secondary" onClick={() => setJobCursor(null)}>Lowongan terbaru</button>}
-      {jobPage?.next && <button className="secondary" onClick={() => setJobCursor(jobPage.next)}>Lowongan berikutnya</button>}
+      {jobCursor && <button className="secondary" onClick={() => setJobCursor(null)}>Lowongan Terbaru</button>}
+      {jobPage?.next && <button className="secondary" onClick={() => setJobCursor(jobPage.next)}>Lowongan Berikutnya</button>}
     </div>
     {data?.entries.length ? <ul className="company-list">
       {data.entries.map(item => <li key={item.id}>

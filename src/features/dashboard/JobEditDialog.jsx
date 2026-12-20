@@ -89,10 +89,10 @@ function EditForm({ job, categories, skills, onSaved, onPending }) {
       {job.companyId && <dd className="job-edit-company-id">ID profil {job.companyId}</dd>}
     </dl>
     <p>Diinput {dateFormat.format(new Date(job.postedAt))} WIB</p>
-    <a className="dashboard-link" href={job.url} target="_blank" rel="noreferrer">Buka halaman iklan</a>
+    <a className="dashboard-link" href={job.url} target="_blank" rel="noreferrer">Buka Halaman Iklan</a>
     <fieldset className="profile-fields" disabled={pending}>
       <legend>Detail Lowongan</legend>
-      <label>Judul posisi (maksimal {jobTitleLimit} karakter)
+      <label>Judul Posisi (maksimal {jobTitleLimit} karakter)
         <input name="title" maxLength={jobTitleLimit} defaultValue={job.title} required />
       </label>
       <div className="form-columns">
@@ -113,10 +113,10 @@ function EditForm({ job, categories, skills, onSaved, onPending }) {
             </select>
           </label>;
         })}
-        <label>Tipe kerja<select name="employmentType" defaultValue={job.employmentType} required>
+        <label>Tipe Kerja<select name="employmentType" defaultValue={job.employmentType} required>
           <EmploymentTypeOptions empty="Pilih tipe kerja" selected={job.employmentType} />
         </select></label>
-        <label>Cara kerja<select name="arrangement" defaultValue={job.arrangement}>
+        <label>Cara Kerja<select name="arrangement" defaultValue={job.arrangement}>
           {arrangements.map(type => <option key={type}>{type}</option>)}
         </select></label>
       </div>
@@ -148,7 +148,7 @@ function EditForm({ job, categories, skills, onSaved, onPending }) {
         initialBlocks={job.contentBlocks?.requirements} initialText={job.requirementsText} />
       <JobContentEditor emphasis links label="Deskripsi pekerjaan" name="descriptionBlocks" limit={3000} disabled={pending}
         initialBlocks={job.contentBlocks?.description} initialText={job.description} />
-      {job.applicationInstructions !== null && <label>Petunjuk cara melamar
+      {job.applicationInstructions !== null && <label>Petunjuk Cara Melamar
         <textarea name="applicationInstructions" rows={3} maxLength={1500} defaultValue={job.applicationInstructions} />
         <small>Petunjuk ini tampil di halaman publik saat lowongan tayang.</small>
       </label>}

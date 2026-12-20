@@ -67,7 +67,7 @@ export function JobPage({ reference, user, checkingSession, onSignIn, onChat }) 
   }, [reference, retry]);
 
   return <main className="container job-detail">
-    <a className="job-back" href="/#lowongan"><ArrowLeft size={17} /> Jelajahi lowongan</a>
+    <a className="job-back" href="/#lowongan"><ArrowLeft size={17} /> Jelajahi Lowongan</a>
     {job ? <JobDetails job={job} user={user} checkingSession={checkingSession} onSignIn={onSignIn} onChat={onChat} /> :
       error ? <div className="empty">
         <p role="alert">{error}</p>
@@ -144,7 +144,7 @@ function JobDetails({ job, user, checkingSession, onSignIn, onChat }) {
       <h1>{job.title} <span className="job-code">({job.code})</span></h1>
       <p className="company-name">{job.company}<span className="dot" /><MapPin size={14} />{job.location}</p>
       {job.companyUrl && <a className="job-company-link job-company-openings" href={job.companyUrl}>
-        Lihat semua lowongan dari {job.company} <ArrowRight size={16} aria-hidden="true" />
+        Lihat Semua Lowongan dari {job.company} <ArrowRight size={16} aria-hidden="true" />
       </a>}
       <div className="tags">{job.premium && <span className="premium-badge">Premium</span>}
         <span>{job.employment_type}</span><span>{job.arrangement}</span><span>{job.salary}</span>
@@ -198,19 +198,19 @@ function JobDetails({ job, user, checkingSession, onSignIn, onChat }) {
           <h2 id="job-apply-heading">Cara Melamar</h2>
           {job.applicationInstructions && <JobContent text={job.applicationInstructions} />}
         </div>
-        {!user && !checkingSession && <button className="primary" onClick={onSignIn}>Masuk atau daftar untuk melamar</button>}
+        {!user && !checkingSession && <button className="primary" onClick={onSignIn}>Masuk atau Daftar untuk Melamar</button>}
         {user && !seeker && <p>Masuk sebagai pencari kerja untuk melamar.</p>}
         {seeker && <>
           <div className="account-actions">
             {options.system && !applying && !success &&
               <button className="primary" onClick={() => setApplying(true)}>Lamar lewat Lowongan1 <ArrowUpRight size={17} /></button>}
-            {options.chat && <button className="secondary" disabled={contactPending} onClick={() => openContact(true)}>Chat pemberi kerja</button>}
+            {options.chat && <button className="secondary" disabled={contactPending} onClick={() => openContact(true)}>Chat Pemberi Kerja</button>}
             {(options.whatsapp || options.email) && !contact &&
               <button className="secondary" disabled={contactPending} onClick={() => openContact(false)}>
-                Lihat kontak lamaran
+                Lihat Kontak Lamaran
               </button>}
             {contact?.whatsapp && <a className="secondary" href={'https://wa.me/' + contact.whatsapp} target="_blank" rel="nofollow noreferrer">WhatsApp</a>}
-            {contact?.email && <a className="secondary" href={'mailto:' + encodeURIComponent(contact.email).replace('%40', '@')} rel="nofollow">Kirim email lamaran</a>}
+            {contact?.email && <a className="secondary" href={'mailto:' + encodeURIComponent(contact.email).replace('%40', '@')} rel="nofollow">Kirim Email Lamaran</a>}
           </div>
           {success ? <p className="success" role="status"><Check size={18} />{success}</p> : applying && (
             <form className="application" onSubmit={submit}>
@@ -232,7 +232,7 @@ function JobDetails({ job, user, checkingSession, onSignIn, onChat }) {
               </label>}
               <label>Tautan portofolio (opsional)<input name="portfolio" type="url" maxLength={500} placeholder="https://…" /></label>
               <label>Pesan lamaran<textarea name="message" rows={3} maxLength={3000} required /></label>
-              <button className="primary" disabled={sending}>{sending ? 'Mengirim…' : 'Kirim lamaran'}<ArrowRight size={17} /></button>
+              <button className="primary" disabled={sending}>{sending ? 'Mengirim…' : 'Kirim Lamaran'}<ArrowRight size={17} /></button>
             </form>
           )}
         </>}
@@ -246,7 +246,7 @@ function JobDetails({ job, user, checkingSession, onSignIn, onChat }) {
           {job.contentBlocks?.companyProfile?.length > 0
             ? <JobContent blocks={job.contentBlocks.companyProfile} />
             : job.company_profile.description && <p className="company-description">{job.company_profile.description}</p>}
-          {job.company_profile.website && <a className="dashboard-link" href={job.company_profile.website} target="_blank" rel="nofollow noreferrer">Situs perusahaan</a>}
+          {job.company_profile.website && <a className="dashboard-link" href={job.company_profile.website} target="_blank" rel="nofollow noreferrer">Situs Perusahaan</a>}
         </section>
       )}
     </article>

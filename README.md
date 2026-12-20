@@ -192,6 +192,24 @@ docker compose -f compose.production.yaml run --rm -T -e RELEASE_VERSION=v1.2.3 
 
 Jalankan skrip SQL yang telah diperiksa. Untuk beberapa perintah yang harus berhasil bersama, gunakan satu transaksi. **Dashboard Super Admin → Riwayat deploy dan database** menampilkan versi, tahap terakhir, status, serta waktu mulai dan selesai dalam WIB. Role runtime hanya dapat membaca riwayat. Catatan tersedia sejak pemakaian alur ini. Operasi yang terputus sebelum status terakhir tersimpan tetap tercatat sebagai sedang berjalan.
 
+## Pemulihan database produksi
+
+Unduh file `.dump` dari **Dashboard Super Admin → Pemeliharaan → Cadangan PostgreSQL**. Salin cadangan milik Lowongan1 ke VPS melalui SSH, lalu buka terminal VPS di direktori proyek dengan akun yang berhak menjalankan Docker.
+
+```sh
+bash scripts/restore-production.sh --check /lokasi/cadangan.dump
+```
+
+Pemeriksaan memulihkan arsip ke database sementara, mencocokkan skema dengan produksi, dan menampilkan jumlah akun, lowongan, lamaran, dan artikel. Gunakan cadangan dengan skema yang kompatibel. Cadangan yang lebih lama bisa perlu dimigrasikan secara terpisah.
+
+```sh
+bash scripts/restore-production.sh /lokasi/cadangan.dump
+```
+
+Skrip mengulangi pemeriksaan sebelum meminta konfirmasi `PULIHKAN loker1`. Setelah dikonfirmasi, skrip mengaktifkan mode maintenance, menghentikan web, dan membuat cadangan tambahan di `/var/backups/lowongan1/restore` sebelum mengganti database. Database sebelumnya tetap disimpan. Jika aplikasi gagal sehat, skrip mencoba mengaktifkan database sebelumnya. Jika pemulihan balik juga gagal, mode maintenance tetap aktif dan terminal menampilkan nama database yang terlibat.
+
+Pemulihan penuh mengembalikan data ke waktu cadangan dibuat. Semua pengguna harus masuk kembali. Foto dan CV di Cloudflare R2 dikelola terpisah dari file `.dump`.
+
 ## Struktur proyek
 
 - Menu **Artikel** tersedia di `/artikel` dengan 16 kategori, pencarian judul dan ringkasan, serta 12 artikel per halaman. Halaman kategori memakai URL `/artikel/kategori/<kode>`. Tabel `articles` menyimpan identitas dan kategori utama. Tabel `article_translations` menyimpan judul, slug, ringkasan, isi, dan tanggal terbit per bahasa. Nama kategori disimpan per bahasa di `article_category_translations`. API menerima parameter `lang` untuk memilih terjemahan yang sudah terbit. Artikel tambahan diimpor dari `server/database/seeds/articles/` saat inisialisasi.

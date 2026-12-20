@@ -166,7 +166,7 @@ export function MyPromotionList() {
         {ad.reviewMessage && <p>Pesan admin · {ad.reviewMessage}</p>}
       </div>
       <a className="secondary" href={promotionManagePath + '/' + ad.code}>
-        {['changes_requested', 'rejected'].includes(ad.status) ? 'Perbaiki iklan' : 'Edit iklan'}</a>
+        {['changes_requested', 'rejected'].includes(ad.status) ? 'Perbaiki Iklan' : 'Edit Iklan'}</a>
     </li>)}</ul>}
     {(before || listing?.items?.next) && <nav className="account-actions" aria-label="Halaman iklan saya">
       {before && <button className="secondary" type="button" onClick={() => setBefore(null)}>Halaman pertama</button>}
@@ -215,8 +215,8 @@ function PromotionContact({ promotion, user, onSignIn, onRegister, checkingSessi
   const selected = companyId || (initial ? String(initial.id) : '');
   if (checkingSession) return null;
   if (!user) return <div className="account-actions">
-    <button className="primary" type="button" onClick={onSignIn}>Masuk sebagai pemberi kerja</button>
-    <button className="secondary" type="button" onClick={onRegister}>Daftar sebagai pemberi kerja</button>
+    <button className="primary" type="button" onClick={onSignIn}>Masuk sebagai Pemberi Kerja</button>
+    <button className="secondary" type="button" onClick={onRegister}>Daftar sebagai Pemberi Kerja</button>
   </div>;
   if (!employer) return null;
 
@@ -313,8 +313,8 @@ function OwnerAdDetails({ promotion }) {
       <div><dt>Kontak yang dibagikan</dt><dd>{contact.join(', ') || 'Belum ada'}</dd></div>
     </dl>
     <div className="account-actions">
-      <a className="secondary" href={promotionManagePath + '/' + promotion.code}>Edit iklan saya</a>
-      {own.sharesCv && <a className="secondary" href={ownApi + '/cv/download'}>Unduh CV saya</a>}
+      <a className="secondary" href={promotionManagePath + '/' + promotion.code}>Edit Iklan Saya</a>
+      {own.sharesCv && <a className="secondary" href={ownApi + '/cv/download'}>Unduh CV Saya</a>}
     </div>
   </section>;
 }
