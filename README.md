@@ -101,7 +101,7 @@ export R2_BACKUP_AGE_RECIPIENT='<PUBLIC_RECIPIENT_AGE>'
 bash scripts/backup-r2.sh
 ```
 
-Skrip memeriksa arsip dump, mengenkripsinya, dan memeriksa ukuran objek setelah unggah. Jika unggah gagal, skrip menampilkan lokasi salinan terenkripsi di VPS. Uji pemulihan dengan mengunduh objek, mendekripsi menggunakan `age -d -i` dan kunci privat, lalu jalankan `pg_restore` ke database terpisah. Jalankan skrip sesuai jadwal yang dipilih setelah uji pemulihan. [Siklus hidup objek R2](https://developers.cloudflare.com/r2/buckets/object-lifecycles/)
+Skrip memeriksa arsip `.sql.gz`, mengenkripsinya, dan memeriksa ukuran objek setelah unggah. Jika unggah gagal, skrip menampilkan lokasi salinan terenkripsi di VPS. Untuk menguji pemulihan, unduh objek, dekripsi menggunakan `age -d -i` dan kunci privat, lalu jalankan skrip pemulihan dengan `--check`. Jalankan skrip sesuai jadwal yang dipilih setelah uji pemulihan. [Siklus hidup objek R2](https://developers.cloudflare.com/r2/buckets/object-lifecycles/)
 
 ### Cadangan harian di VPS
 
@@ -194,21 +194,21 @@ Jalankan skrip SQL yang telah diperiksa. Untuk beberapa perintah yang harus berh
 
 ## Pemulihan database produksi
 
-Unduh file `.dump` dari **Dashboard Super Admin → Pemeliharaan → Cadangan PostgreSQL**. Salin cadangan milik Lowongan1 ke VPS melalui SSH, lalu buka terminal VPS di direktori proyek dengan akun yang berhak menjalankan Docker.
+Unduh file `.sql.gz` dari **Dashboard Super Admin → Pemeliharaan → Cadangan PostgreSQL**. Salin cadangan milik Lowongan1 ke VPS melalui SSH, lalu buka terminal VPS di direktori proyek dengan akun yang berhak menjalankan Docker.
 
 ```sh
-bash scripts/restore-production.sh --check /lokasi/cadangan.dump
+bash scripts/restore-production.sh --check /lokasi/cadangan.sql.gz
 ```
 
 Pemeriksaan memulihkan arsip ke database sementara, mencocokkan skema dengan produksi, dan menampilkan jumlah akun, lowongan, lamaran, dan artikel. Gunakan cadangan dengan skema yang kompatibel. Cadangan yang lebih lama bisa perlu dimigrasikan secara terpisah.
 
 ```sh
-bash scripts/restore-production.sh /lokasi/cadangan.dump
+bash scripts/restore-production.sh /lokasi/cadangan.sql.gz
 ```
 
 Skrip mengulangi pemeriksaan sebelum meminta konfirmasi `PULIHKAN loker1`. Setelah dikonfirmasi, skrip mengaktifkan mode maintenance, menghentikan web, dan membuat cadangan tambahan di `/var/backups/lowongan1/restore` sebelum mengganti database. Database sebelumnya tetap disimpan. Jika aplikasi gagal sehat, skrip mencoba mengaktifkan database sebelumnya. Jika pemulihan balik juga gagal, mode maintenance tetap aktif dan terminal menampilkan nama database yang terlibat.
 
-Pemulihan penuh mengembalikan data ke waktu cadangan dibuat. Semua pengguna harus masuk kembali. Foto dan CV di Cloudflare R2 dikelola terpisah dari file `.dump`.
+Pemulihan penuh mengembalikan data ke waktu cadangan dibuat. Semua pengguna harus masuk kembali. Foto dan CV di Cloudflare R2 dikelola terpisah dari cadangan PostgreSQL. Skrip juga menerima arsip lama berformat `.dump`.
 
 ## Struktur proyek
 

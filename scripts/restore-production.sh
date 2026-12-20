@@ -3,7 +3,7 @@ set -Eeuo pipefail
 umask 077
 
 usage() {
-  printf 'Gunakan bash scripts/restore-production.sh [--check] /lokasi/cadangan.dump\n' >&2
+  printf 'Gunakan bash scripts/restore-production.sh [--check] /lokasi/cadangan.sql.gz\n' >&2
   exit 2
 }
 
@@ -13,6 +13,11 @@ if [[ ${1:-} == --check ]]; then
   shift
 fi
 [[ $# == 1 && -f $1 && -r $1 ]] || usage
+case "$1" in
+  *.sql.gz) format=sql ;;
+  *.dump) format=custom ;;
+  *) usage ;;
+esac
 archive=$(realpath -- "$1")
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
@@ -100,12 +105,20 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-compose exec -T db pg_restore --list < "$archive" > /dev/null
+if [[ $format == sql ]]; then
+  gzip -t -- "$archive"
+else
+  compose exec -T db pg_restore --list < "$archive" > /dev/null
+fi
 database postgres -v name="$candidate" <<'SQL'
 CREATE DATABASE :"name" WITH TEMPLATE template0 OWNER karir;
 SQL
 created=1
-compose exec -T db pg_restore -U karir --dbname="$candidate" --single-transaction < "$archive"
+if [[ $format == sql ]]; then
+  gzip -dc -- "$archive" | database "$candidate" --single-transaction --file=- > /dev/null
+else
+  compose exec -T db pg_restore -U karir --dbname="$candidate" --single-transaction < "$archive"
+fi
 
 schema loker1 > "$work/live.sql"
 schema "$candidate" > "$work/restored.sql"
@@ -150,9 +163,9 @@ backup_temp=$(mktemp -- "$backup_directory/.loker1.XXXXXXXX")
 maintenance=1
 docker exec "$proxy" touch "$marker"
 compose stop web
-compose exec -T db pg_dump -U karir -Fc loker1 > "$backup_temp"
-compose exec -T db pg_restore --list < "$backup_temp" > /dev/null
-emergency_archive="$backup_directory/loker1-before-$suffix.dump"
+compose exec -T db pg_dump -U karir --format=plain loker1 | gzip -c > "$backup_temp"
+gzip -t -- "$backup_temp"
+emergency_archive="$backup_directory/loker1-before-$suffix.sql.gz"
 mv -- "$backup_temp" "$emergency_archive"
 backup_temp=
 printf 'Cadangan sebelum pemulihan tersedia di %s.\n' "$emergency_archive"

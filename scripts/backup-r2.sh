@@ -8,12 +8,12 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 bucket=${R2_BACKUP_BUCKET:-lowongankerja1-backups}
 profile=${R2_BACKUP_AWS_PROFILE:-lowongankerja1-backup}
 
-for executable in docker age aws; do
+for executable in docker gzip age aws; do
   command -v "$executable" >/dev/null || { printf '%s belum terpasang.\n' "$executable" >&2; exit 1; }
 done
 
 backup_dir=$(mktemp -d "${TMPDIR:-/tmp}/lowongankerja1-backup.XXXXXXXX")
-dump="$backup_dir/loker1.dump"
+dump="$backup_dir/loker1.sql.gz"
 encrypted="$dump.age"
 uploaded=false
 encrypted_ready=false
@@ -32,13 +32,13 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 compose=(docker compose -f compose.production.yaml)
-"${compose[@]}" exec -T db pg_dump -U karir -Fc loker1 > "$dump"
-"${compose[@]}" exec -T db pg_restore --list < "$dump" > /dev/null
+"${compose[@]}" exec -T db pg_dump -U karir --format=plain loker1 | gzip -c > "$dump"
+gzip -t -- "$dump"
 age -r "$R2_BACKUP_AGE_RECIPIENT" -o "$encrypted" "$dump"
 encrypted_ready=true
 rm -f -- "$dump"
 
-key="postgresql/loker1/$(date -u +%Y%m%dT%H%M%SZ)-${backup_dir##*.}.dump.age"
+key="postgresql/loker1/$(date -u +%Y%m%dT%H%M%SZ)-${backup_dir##*.}.sql.gz.age"
 s3=(aws --profile "$profile" --region auto --endpoint-url "$R2_BACKUP_ENDPOINT")
 "${s3[@]}" s3 cp "$encrypted" "s3://$bucket/$key" --only-show-errors
 remote_size=$("${s3[@]}" s3api head-object --bucket "$bucket" --key "$key" --query ContentLength --output text)

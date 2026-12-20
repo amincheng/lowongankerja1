@@ -10,8 +10,10 @@ export const databaseBackup = Router();
 databaseBackup.use(requireSuperAdmin);
 
 const folder = process.env.PG_BACKUP_DIRECTORY;
-const path = folder && resolve(folder, 'latest.dump');
-const filename = time => 'loker1-' + time.toISOString().replace(/[:.]/g, '-') + '.dump';
+const path = folder && resolve(folder, 'latest.sql.gz');
+const filename = time => 'loker1-' + time.toISOString().replace(/[:.]/g, '-') + '.sql.gz';
+const gzipHeader = Buffer.from([0x1f, 0x8b, 0x08]);
+const minimumGzipSize = 18;
 const confirmationAttempts = new Map();
 const confirmationWindowMs = 15 * 60 * 1000;
 
@@ -19,7 +21,7 @@ databaseBackup.get('/', async (_req, res) => {
   if (!path) return res.json({ backup: null });
   try {
     const file = await stat(path);
-    res.json({ backup: file.isFile() && file.size > 5
+    res.json({ backup: file.isFile() && file.size > minimumGzipSize
       ? { name: filename(file.mtime), date: file.mtime, bytes: file.size }
       : null });
   } catch (error) {
@@ -59,13 +61,13 @@ databaseBackup.post('/download', async (req, res) => {
   try {
     file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
     const info = await file.stat();
-    const header = Buffer.alloc(5);
-    if (!info.isFile() || info.size <= header.length) return res.status(404).json({ error: 'Cadangan PostgreSQL belum tersedia.' });
+    const header = Buffer.alloc(gzipHeader.length);
+    if (!info.isFile() || info.size <= minimumGzipSize) return res.status(404).json({ error: 'Cadangan PostgreSQL belum tersedia.' });
     await file.read(header, 0, header.length, 0);
-    if (!header.equals(Buffer.from('PGDMP'))) return res.status(404).json({ error: 'Arsip cadangan PostgreSQL tidak valid.' });
+    if (!header.equals(gzipHeader)) return res.status(404).json({ error: 'Arsip cadangan PostgreSQL tidak valid.' });
     const name = filename(info.mtime);
     await pool.query('INSERT INTO database_backup_downloads (admin_id, filename) VALUES ($1, $2)', [res.locals.adminId, name]);
-    res.attachment(name).type('application/octet-stream').set({
+    res.attachment(name).type('application/gzip').set({
       'Cache-Control': 'private, no-store', 'Content-Length': String(info.size)
     });
     await pipeline(file.createReadStream({ start: 0, autoClose: false }), res);

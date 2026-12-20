@@ -122,11 +122,11 @@ stage 'Cadangan PostgreSQL'
 install -d -m 0750 .database-backups
 chgrp -- "$DB_BACKUP_READER_GID" .database-backups
 backup_temp=$(mktemp .database-backups/.loker1.XXXXXXXX)
-compose exec -T db pg_dump -U karir -Fc loker1 > "$backup_temp"
-compose exec -T db pg_restore --list < "$backup_temp" >/dev/null
+compose exec -T db pg_dump -U karir --format=plain loker1 | gzip -c > "$backup_temp"
+gzip -t -- "$backup_temp"
 chmod 0640 "$backup_temp"
 chgrp -- "$DB_BACKUP_READER_GID" "$backup_temp"
-mv -f -- "$backup_temp" .database-backups/latest.dump
+mv -f -- "$backup_temp" .database-backups/latest.sql.gz
 backup_temp=
 stage 'Migrasi database'
 migration_started=1

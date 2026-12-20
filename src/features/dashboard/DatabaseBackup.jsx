@@ -48,7 +48,7 @@ export default function DatabaseBackup() {
     <details>
       <summary>Cara Memulihkan Database</summary>
       <p>Salin file cadangan ke VPS. Dari direktori proyek, jalankan perintah pertama untuk memeriksa cadangan. Jalankan perintah kedua untuk memulihkan database saat maintenance.</p>
-      <pre><code>{'bash scripts/restore-production.sh --check /lokasi/cadangan.dump\nbash scripts/restore-production.sh /lokasi/cadangan.dump'}</code></pre>
+      <pre><code>{'bash scripts/restore-production.sh --check /lokasi/cadangan.sql.gz\nbash scripts/restore-production.sh /lokasi/cadangan.sql.gz'}</code></pre>
     </details>
     {!read && <p role="status">Memeriksa cadangan…</p>}
     {read?.error && <p role="alert">{read.error}</p>}
