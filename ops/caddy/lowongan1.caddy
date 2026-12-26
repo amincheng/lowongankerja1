@@ -59,9 +59,66 @@ pesanmakanan.com {
     redir https://www.pesanmakanan.com{uri} permanent
 }
 
+# Halaman pemeliharaan PesanMakanan: tampil saat penanda /config/pesanmakanan-maintenance ada
+# (lihat deploy/maintenance.sh) atau saat aplikasi tidak bisa dihubungi.
+(pesanmakanan_pemeliharaan) {
+	header Cache-Control "no-store, max-age=0"
+	header Retry-After "60"
+	@api path /api/*
+	handle @api {
+		header Content-Type "application/json; charset=utf-8"
+		respond `{"error":"PesanMakanan sedang diperbarui. Coba lagi beberapa saat lagi."}` 503
+	}
+	handle {
+		header Content-Type "text/html; charset=utf-8"
+		respond <<HTML
+			<!doctype html>
+			<html lang="id">
+			<head>
+			  <meta charset="utf-8">
+			  <meta name="viewport" content="width=device-width, initial-scale=1">
+			  <meta http-equiv="refresh" content="30">
+			  <title>Sedang Pemeliharaan · PesanMakanan</title>
+			  <style>
+			    * { box-sizing: border-box; }
+			    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+			      background: #fff7f0; color: #2b211c; font: 1rem/1.6 system-ui, sans-serif; text-align: center; }
+			    main { width: min(100%, 32rem); }
+			    .ikon { font-size: 4rem; line-height: 1; }
+			    h1 { margin: .5em 0 .4em; font-size: clamp(1.6rem, 6vw, 2.4rem); line-height: 1.2; }
+			    p { margin: 0 0 .8em; color: #6b5a50; }
+			    strong { color: #c2410c; }
+			  </style>
+			</head>
+			<body>
+			  <main>
+			    <div class="ikon" aria-hidden="true">🍲</div>
+			    <strong>PesanMakanan.com</strong>
+			    <h1>Sedang dalam pemeliharaan</h1>
+			    <p>Kami sedang memasang pembaruan. Biasanya selesai dalam beberapa menit.</p>
+			    <p>Halaman ini akan dimuat ulang otomatis.</p>
+			  </main>
+			</body>
+			</html>
+			HTML 503
+	}
+}
+
 www.pesanmakanan.com {
-    encode zstd gzip
-    reverse_proxy pesanmakanan-web:3000 {
-        header_up X-Forwarded-For {client_ip}
-    }
+	encode zstd gzip
+	@pemeliharaan file {
+		root /config
+		try_files /pesanmakanan-maintenance
+	}
+	handle @pemeliharaan {
+		import pesanmakanan_pemeliharaan
+	}
+	handle {
+		reverse_proxy pesanmakanan-web:3000 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+	handle_errors 502 503 504 {
+		import pesanmakanan_pemeliharaan
+	}
 }
